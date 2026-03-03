@@ -64,80 +64,88 @@ const Index = () => {
   }, [leads, search, statusFilter, consentFilter]);
 
   const makeWebCall = useCallback(async (lead: Lead): Promise<{ transcript: string; durationSeconds: number; recordingUrl: string } | null> => {
-    return new Promise(async (resolve) => {
-      try {
-        // 1. Get web call access token from our edge function
-        const { data, error } = await supabase.functions.invoke("retell-web-call", {
-          body: {
-            metadata: {
-              lead_id: lead.id,
-              first_name: lead.firstName,
-              last_name: lead.lastName,
-              phone: lead.phone,
-              reason: lead.reason,
-            },
+    try {
+      // 1. Get web call access token from our edge function
+      const { data, error } = await supabase.functions.invoke("retell-web-call", {
+        body: {
+          metadata: {
+            lead_id: lead.id,
+            first_name: lead.firstName,
+            last_name: lead.lastName,
+            phone: lead.phone,
+            reason: lead.reason,
           },
-        });
+        },
+      });
 
-        if (error || !data?.access_token) {
-          const errorMsg = data?.error || error?.message || "Failed to create web call";
-          toast.error(`Failed: ${lead.firstName} — ${errorMsg}`);
-          resolve(null);
-          return;
-        }
-
-        // 2. Create RetellWebClient and start call with browser audio
-        const retellClient = new RetellWebClient();
-        retellClientRef.current = retellClient;
-        let callTranscript = "";
-        let callStartTime = Date.now();
-
-        retellClient.on("call_started", () => {
-          setCallStatus("Connected — listening...");
-          callStartTime = Date.now();
-          toast.success(`📞 Connected to ${lead.firstName} — audio playing through speakers`);
-        });
-
-        retellClient.on("call_ended", () => {
-          setCallStatus("");
-          const durationSeconds = Math.round((Date.now() - callStartTime) / 1000);
-          retellClientRef.current = null;
-          resolve({
-            transcript: callTranscript || "Call ended — no transcript captured.",
-            durationSeconds,
-            recordingUrl: "",
-          });
-        });
-
-        retellClient.on("update", (update: any) => {
-          // Capture transcript from updates
-          if (update.transcript) {
-            callTranscript = update.transcript
-              .map((entry: any) => `${entry.role === "agent" ? "Agent" : "User"}: ${entry.content}`)
-              .join("\n");
-          }
-        });
-
-        retellClient.on("error", (error: any) => {
-          console.error("Retell WebRTC error:", error);
-          setCallStatus("");
-          retellClientRef.current = null;
-          resolve(null);
-        });
-
-        // 3. Start the call — this enables browser audio
-        await retellClient.startCall({
-          accessToken: data.access_token,
-          sampleRate: 24000,
-          emitRawAudioSamples: false,
-        });
-
-        setCallStatus("Ringing...");
-      } catch (err) {
-        console.error("Web call error:", err);
-        resolve(null);
+      if (error || !data?.access_token) {
+        const errorMsg = data?.error || error?.message || "Failed to create web call";
+        toast.error(`Failed: ${lead.firstName} — ${errorMsg}`);
+        return null;
       }
-    });
+
+      // 2. Create RetellWebClient and start call with browser audio
+      return await new Promise<{ transcript: string; durationSeconds: number; recordingUrl: string } | null>((resolve) => {
+        try {
+          const retellClient = new RetellWebClient();
+          retellClientRef.current = retellClient;
+          let callTranscript = "";
+          let callStartTime = Date.now();
+
+          retellClient.on("call_started", () => {
+            setCallStatus("Connected — listening...");
+            callStartTime = Date.now();
+            toast.success(`📞 Connected to ${lead.firstName} — audio playing through speakers`);
+          });
+
+          retellClient.on("call_ended", () => {
+            setCallStatus("");
+            const durationSeconds = Math.round((Date.now() - callStartTime) / 1000);
+            retellClientRef.current = null;
+            resolve({
+              transcript: callTranscript || "Call ended — no transcript captured.",
+              durationSeconds,
+              recordingUrl: "",
+            });
+          });
+
+          retellClient.on("update", (update: any) => {
+            if (update.transcript) {
+              callTranscript = update.transcript
+                .map((entry: any) => `${entry.role === "agent" ? "Agent" : "User"}: ${entry.content}`)
+                .join("\n");
+            }
+          });
+
+          retellClient.on("error", (err: any) => {
+            console.error("Retell WebRTC error:", err);
+            setCallStatus("");
+            retellClientRef.current = null;
+            resolve(null);
+          });
+
+          retellClient.startCall({
+            accessToken: data.access_token,
+            sampleRate: 24000,
+            emitRawAudioSamples: false,
+          }).catch((err: any) => {
+            console.error("startCall failed:", err);
+            setCallStatus("");
+            retellClientRef.current = null;
+            resolve(null);
+          });
+
+          setCallStatus("Ringing...");
+        } catch (innerErr) {
+          console.error("RetellWebClient init error:", innerErr);
+          retellClientRef.current = null;
+          resolve(null);
+        }
+      });
+    } catch (err) {
+      console.error("Web call error:", err);
+      return null;
+    }
   }, []);
 
   const handleStartCalling = useCallback(async () => {
