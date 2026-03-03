@@ -15,7 +15,7 @@ const AnalyticsBar = ({ leads }: AnalyticsBarProps) => {
 
   const stats = [
     {
-      label: "Total Leads",
+      label: "Total Contacts",
       value: total,
       icon: Users,
       color: "text-foreground",

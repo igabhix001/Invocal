@@ -23,7 +23,7 @@ import VoicemailDrops from "./pages/VoicemailDrops";
 
 import Lists from "./pages/Lists";
 import Tags from "./pages/Tags";
-import ImportExport from "./pages/ImportExport";
+
 import DncList from "./pages/DncList";
 import LeadScoring from "./pages/LeadScoring";
 import SmsTexting from "./pages/SmsTexting";
@@ -93,7 +93,7 @@ const App = () => (
             
             <Route path="/lists" element={<P><Lists /></P>} />
             <Route path="/tags" element={<P><Tags /></P>} />
-            <Route path="/import-export" element={<P><ImportExport /></P>} />
+            
             <Route path="/dnc-list" element={<P><DncList /></P>} />
             <Route path="/lead-scoring" element={<P><LeadScoring /></P>} />
             {/* Communication & AI */}

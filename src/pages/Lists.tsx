@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Users, Pencil, Trash2, Settings2, Eye } from "lucide-react";
+import { Plus, Users, Pencil, Trash2, Settings2, Eye, Download } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -85,6 +85,28 @@ const Lists = () => {
     return (customValues || []).find(v => v.list_member_id === memberId && v.field_id === fieldId)?.value || "";
   };
 
+  const exportList = (list: any) => {
+    const listMembers = (members || []).filter(m => m.list_id === list.id);
+    const fields = (customFields || []).filter(f => f.list_id === list.id);
+    const headers = ["First Name", "Last Name", "Phone", "Status", ...fields.map(f => f.field_name)];
+    const rows = listMembers.map((m: any) => [
+      m.leads?.first_name || "",
+      m.leads?.last_name || "",
+      m.leads?.phone || "",
+      m.leads?.status || "",
+      ...fields.map(f => getCustomValue(m.id, f.id)),
+    ]);
+    const csv = [headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${list.name.replace(/[^a-z0-9]/gi, "_")}_export.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${listMembers.length} contacts`);
+  };
+
   const invalidateAll = () => {
     qc.invalidateQueries({ queryKey: ["contact-lists"] });
     qc.invalidateQueries({ queryKey: ["list-members"] });
@@ -110,6 +132,7 @@ const Lists = () => {
                     <div><p className="font-medium text-sm">{l.name}</p><p className="text-xs text-muted-foreground">Created {format(new Date(l.created_at), "MMM d")}</p></div>
                     <div className="flex gap-1">
                       <CsvImport listId={l.id} onComplete={invalidateAll} />
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => exportList(l)} title="Export CSV"><Download className="h-4 w-4" /></Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setViewingList(l)} title="View contacts"><Eye className="h-4 w-4" /></Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openFields(l)} title="Custom fields"><Settings2 className="h-4 w-4" /></Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(l)}><Pencil className="h-4 w-4" /></Button>
