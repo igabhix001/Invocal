@@ -42,6 +42,7 @@ import RolesPermissions from "./pages/RolesPermissions";
 import Integrations from "./pages/Integrations";
 import Billing from "./pages/Billing";
 import AuditLog from "./pages/AuditLog";
+import RetellDashboard from "./pages/RetellDashboard";
 
 const queryClient = new QueryClient();
 
@@ -102,6 +103,7 @@ const App = () => (
             <Route path="/calendar" element={<P><CalendarPage /></P>} />
             <Route path="/follow-ups" element={<P><FollowUps /></P>} />
             <Route path="/ai-agents" element={<P><AiAgents /></P>} />
+            <Route path="/retell" element={<P><RetellDashboard /></P>} />
             <Route path="/workflows" element={<P><Workflows /></P>} />
             <Route path="/triggers" element={<P><Triggers /></P>} />
             <Route path="/training" element={<P><Training /></P>} />

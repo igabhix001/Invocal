@@ -74,6 +74,7 @@ const commAi = [
   { title: "Calendar", url: "/calendar", icon: Calendar },
   { title: "Follow-Ups", url: "/follow-ups", icon: Clock },
   { title: "AI Agents", url: "/ai-agents", icon: Cpu },
+  { title: "Retell AI", url: "/retell", icon: Bot },
   { title: "Workflows", url: "/workflows", icon: GitBranch },
   { title: "Triggers", url: "/triggers", icon: Zap },
   { title: "Training", url: "/training", icon: GraduationCap },
