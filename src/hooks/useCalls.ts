@@ -38,13 +38,14 @@ export const useCalls = () => {
   }, []);
 
   const addCall = useCallback(
-    async (leadId: string, transcript: string, durationSeconds: number) => {
+    async (leadId: string, transcript: string, durationSeconds: number, recordingUrl?: string) => {
       const { data, error } = await supabase
         .from("calls")
         .insert({
           lead_id: leadId,
           transcript,
           duration_seconds: durationSeconds,
+          recording_url: recordingUrl || "",
         })
         .select()
         .single();

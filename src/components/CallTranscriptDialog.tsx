@@ -6,7 +6,7 @@ import {
 } from "@/components/ui/dialog";
 import type { Lead } from "@/components/LeadsTable";
 import type { CallRecord } from "@/hooks/useCalls";
-import { FileText, Clock } from "lucide-react";
+import { FileText, Clock, Play } from "lucide-react";
 
 interface Props {
   open: boolean;
@@ -42,6 +42,20 @@ const CallTranscriptDialog = ({ open, onOpenChange, lead, calls }: Props) => {
                   <span>•</span>
                   <span>{call.durationSeconds}s</span>
                 </div>
+
+                {call.recordingUrl && (
+                  <div className="mb-3">
+                    <div className="flex items-center gap-2 mb-1 text-xs font-medium text-foreground">
+                      <Play className="h-3.5 w-3.5" />
+                      <span>Recording</span>
+                    </div>
+                    <audio controls className="w-full h-8" preload="none">
+                      <source src={call.recordingUrl} />
+                      Your browser does not support audio playback.
+                    </audio>
+                  </div>
+                )}
+
                 <pre className="text-sm whitespace-pre-wrap font-body leading-relaxed text-foreground/90">
                   {call.transcript || "No transcript available."}
                 </pre>

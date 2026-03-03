@@ -74,7 +74,7 @@ const Index = () => {
         }
         await updateLead(lead.id, "status", "Called");
         const callData = data.call || {};
-        await addCall(lead.id, callData.transcript || "", callData.duration_seconds || 0);
+        await addCall(lead.id, callData.transcript || "", callData.duration_seconds || 0, callData.recording_url || "");
         toast.success(`Called ${lead.firstName} ${lead.lastName}`);
       } catch (err) {
         await updateLead(lead.id, "status", "Failed");

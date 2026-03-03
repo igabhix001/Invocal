@@ -1,9 +1,12 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
 };
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -49,7 +52,7 @@ serve(async (req) => {
     }
 
     // Create outbound call via Retell AI
-    const response = await fetch('https://api.retellai.com/v2/create-phone-call', {
+    const createResponse = await fetch('https://api.retellai.com/v2/create-phone-call', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${RETELL_API_KEY}`,
@@ -63,17 +66,64 @@ serve(async (req) => {
       }),
     });
 
-    const data = await response.json();
+    const createData = await createResponse.json();
 
-    if (!response.ok) {
+    if (!createResponse.ok) {
       return new Response(
-        JSON.stringify({ error: 'Retell API error', details: data }),
-        { status: response.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({ error: 'Retell API error', details: createData }),
+        { status: createResponse.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
+    const callId = createData.call_id;
+    if (!callId) {
+      return new Response(
+        JSON.stringify({ success: true, call: createData }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Poll Retell for call completion (up to 5 minutes, checking every 5s)
+    let callDetails = createData;
+    const maxAttempts = 60;
+    for (let i = 0; i < maxAttempts; i++) {
+      await sleep(5000);
+
+      try {
+        const pollResponse = await fetch(`https://api.retellai.com/v2/get-call/${callId}`, {
+          headers: { 'Authorization': `Bearer ${RETELL_API_KEY}` },
+        });
+
+        if (pollResponse.ok) {
+          callDetails = await pollResponse.json();
+          const status = callDetails.call_status || callDetails.status;
+          if (status === 'ended' || status === 'error' || status === 'completed') {
+            break;
+          }
+        }
+      } catch (pollErr) {
+        console.error('Poll error:', pollErr);
+      }
+    }
+
+    // Extract transcript and recording from completed call
+    const transcript = callDetails.transcript || callDetails.call_analysis?.transcript || '';
+    const recordingUrl = callDetails.recording_url || '';
+    const durationMs = callDetails.end_timestamp && callDetails.start_timestamp
+      ? callDetails.end_timestamp - callDetails.start_timestamp
+      : 0;
+    const durationSeconds = Math.round(durationMs / 1000);
+
     return new Response(
-      JSON.stringify({ success: true, call: data }),
+      JSON.stringify({
+        success: true,
+        call: {
+          ...callDetails,
+          transcript,
+          recording_url: recordingUrl,
+          duration_seconds: durationSeconds,
+        },
+      }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (error) {
