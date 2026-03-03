@@ -51,6 +51,8 @@ export type Database = {
       }
       leads: {
         Row: {
+          ai_score: number | null
+          ai_summary: string | null
           consent: boolean | null
           created_at: string
           first_name: string
@@ -68,6 +70,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          ai_score?: number | null
+          ai_summary?: string | null
           consent?: boolean | null
           created_at?: string
           first_name: string
@@ -85,6 +89,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          ai_score?: number | null
+          ai_summary?: string | null
           consent?: boolean | null
           created_at?: string
           first_name?: string

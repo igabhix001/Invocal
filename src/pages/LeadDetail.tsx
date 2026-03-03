@@ -9,8 +9,9 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Phone, Clock, FileText, User, Calendar, MessageSquare,
+  ArrowLeft, Phone, Clock, User, Calendar, MessageSquare, Sparkles, Brain, Loader2,
 } from "lucide-react";
+import AIChatPanel from "@/components/AIChatPanel";
 import type { CallRecord } from "@/hooks/useCalls";
 
 const LeadDetail = () => {
@@ -22,6 +23,9 @@ const LeadDetail = () => {
   const [note, setNote] = useState("");
   const [followUp, setFollowUp] = useState("");
   const [timePreference, setTimePreference] = useState("");
+  const [showChat, setShowChat] = useState(false);
+  const [scoring, setScoring] = useState(false);
+  const [summarizing, setSummarizing] = useState<string | null>(null);
 
   const fetchLead = useCallback(async () => {
     if (!id) return;
@@ -78,6 +82,53 @@ const LeadDetail = () => {
     }
   };
 
+  const handleAIScore = async () => {
+    if (!lead) return;
+    setScoring(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-assistant", {
+        body: { type: "score", lead },
+      });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      const score = data.score;
+      const reasoning = data.reasoning;
+
+      await supabase.from("leads").update({ ai_score: score }).eq("id", lead.id);
+      setLead((prev: any) => ({ ...prev, ai_score: score }));
+      toast.success(`Score: ${score}/100 — ${reasoning}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to score lead");
+    }
+    setScoring(false);
+  };
+
+  const handleSummarize = async (call: CallRecord) => {
+    if (!call.transcript) {
+      toast.info("No transcript to summarize");
+      return;
+    }
+    setSummarizing(call.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-assistant", {
+        body: { type: "summarize", transcript: call.transcript },
+      });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      const summary = data.result;
+      await supabase.from("leads").update({ ai_summary: summary }).eq("id", lead.id);
+      setLead((prev: any) => ({ ...prev, ai_summary: summary }));
+      toast.success("Summary generated!");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to summarize");
+    }
+    setSummarizing(null);
+  };
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
@@ -95,8 +146,8 @@ const LeadDetail = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-3xl mx-auto px-4 py-8">
+    <div className="min-h-screen bg-background flex">
+      <div className={`flex-1 ${showChat ? "max-w-3xl" : "max-w-3xl mx-auto"} px-4 py-8`}>
         <div className="flex items-center gap-3 mb-8">
           <Button variant="ghost" size="icon" onClick={() => navigate("/")}>
             <ArrowLeft className="h-5 w-5" />
@@ -110,7 +161,37 @@ const LeadDetail = () => {
           <Badge className={statusColor[lead.status] || "bg-secondary text-secondary-foreground"}>
             {lead.status}
           </Badge>
+          {lead.ai_score != null && (
+            <Badge variant="outline" className="border-primary/30 text-primary">
+              Score: {lead.ai_score}/100
+            </Badge>
+          )}
         </div>
+
+        {/* AI Actions */}
+        <div className="flex gap-2 mb-6 flex-wrap">
+          <Button variant="outline" size="sm" onClick={handleAIScore} disabled={scoring}>
+            {scoring ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Brain className="h-4 w-4 mr-1" />}
+            AI Score
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowChat(!showChat)}>
+            <Sparkles className="h-4 w-4 mr-1" />
+            {showChat ? "Hide AI Chat" : "AI Call Prep"}
+          </Button>
+        </div>
+
+        {/* AI Summary */}
+        {lead.ai_summary && (
+          <Card className="mb-6 border-primary/20">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-2 mb-2 text-xs text-primary font-medium">
+                <Sparkles className="h-3.5 w-3.5" />
+                AI Summary
+              </div>
+              <p className="text-sm text-foreground/90">{lead.ai_summary}</p>
+            </CardContent>
+          </Card>
+        )}
 
         <div className="grid gap-6 md:grid-cols-2">
           {/* Info card */}
@@ -156,28 +237,15 @@ const LeadDetail = () => {
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label className="text-xs">Follow-up Date</Label>
-                <Input
-                  type="date"
-                  value={followUp}
-                  onChange={(e) => setFollowUp(e.target.value)}
-                />
+                <Input type="date" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label className="text-xs">Time Preference</Label>
-                <Input
-                  value={timePreference}
-                  onChange={(e) => setTimePreference(e.target.value)}
-                  placeholder="e.g. Morning, Afternoon"
-                />
+                <Input value={timePreference} onChange={(e) => setTimePreference(e.target.value)} placeholder="e.g. Morning, Afternoon" />
               </div>
               <div className="space-y-2">
                 <Label className="text-xs">Notes</Label>
-                <Textarea
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Add notes about this lead..."
-                  rows={3}
-                />
+                <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add notes about this lead..." rows={3} />
               </div>
               <Button onClick={handleSave} className="w-full">Save Changes</Button>
             </CardContent>
@@ -207,13 +275,21 @@ const LeadDetail = () => {
                       <span>{new Date(call.createdAt).toLocaleString()}</span>
                       <span>•</span>
                       <span>{call.durationSeconds}s</span>
-                      {call.recordingUrl && (
-                        <>
-                          <span>•</span>
-                          <a href={call.recordingUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                            Play Recording
-                          </a>
-                        </>
+                      {call.transcript && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 text-xs ml-auto"
+                          onClick={() => handleSummarize(call)}
+                          disabled={summarizing === call.id}
+                        >
+                          {summarizing === call.id ? (
+                            <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                          ) : (
+                            <Sparkles className="h-3 w-3 mr-1" />
+                          )}
+                          Summarize
+                        </Button>
                       )}
                     </div>
                     <pre className="text-sm whitespace-pre-wrap font-body leading-relaxed text-foreground/90">
@@ -226,6 +302,16 @@ const LeadDetail = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* AI Chat Panel */}
+      {showChat && (
+        <div className="w-[380px] h-screen sticky top-0">
+          <AIChatPanel
+            lead={lead}
+            onClose={() => setShowChat(false)}
+          />
+        </div>
+      )}
     </div>
   );
 };
