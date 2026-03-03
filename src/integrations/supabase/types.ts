@@ -642,6 +642,45 @@ export type Database = {
         }
         Relationships: []
       }
+      retell_agents: {
+        Row: {
+          agent_id: string
+          created_at: string
+          description: string | null
+          id: string
+          is_default: boolean | null
+          language: string | null
+          name: string
+          updated_at: string
+          user_id: string
+          voice: string | null
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_default?: boolean | null
+          language?: string | null
+          name: string
+          updated_at?: string
+          user_id: string
+          voice?: string | null
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_default?: boolean | null
+          language?: string | null
+          name?: string
+          updated_at?: string
+          user_id?: string
+          voice?: string | null
+        }
+        Relationships: []
+      }
       sms_messages: {
         Row: {
           body: string
