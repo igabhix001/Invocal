@@ -53,12 +53,12 @@ const ConsentBadge = ({ value }: { value: boolean }) => (
 type CellAddress = { row: number; col: number };
 
 const columns = [
-  { key: "firstName", label: "First Name", width: "w-28", editable: false },
-  { key: "lastName", label: "Last Name", width: "w-28", editable: false },
-  { key: "phone", label: "Phone Number", width: "w-32", editable: false },
-  { key: "reason", label: "Reason", width: "w-48", editable: false },
-  { key: "consent", label: "Consent", width: "w-20", editable: false },
-  { key: "status", label: "Status", width: "w-40", editable: false },
+  { key: "firstName", label: "First Name", width: "w-28", editable: true },
+  { key: "lastName", label: "Last Name", width: "w-28", editable: true },
+  { key: "phone", label: "Phone Number", width: "w-32", editable: true },
+  { key: "reason", label: "Reason", width: "w-48", editable: true },
+  { key: "consent", label: "Consent", width: "w-20", editable: true },
+  { key: "status", label: "Status", width: "w-40", editable: true },
   { key: "reached", label: "Reached?", width: "w-24", editable: true },
   { key: "interested", label: "Interested?", width: "w-24", editable: true },
   { key: "timePreference", label: "Time Preference", width: "w-32", editable: true },
@@ -215,10 +215,17 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
       else if (colIdx === 0) onLeadClick?.(lead);
     };
 
-    if (col.key === "consent") return <td key={col.key} className={`${baseClass} text-center`} onClick={handleClick}><ConsentBadge value={lead.consent} /></td>;
-    if (col.key === "status") return <td key={col.key} className={baseClass} onClick={handleClick}><StatusBadge status={lead.status} /></td>;
+    if (col.key === "consent") {
+      const toggleConsent = () => { onUpdateLead?.(lead.id, "consent", String(!lead.consent)); };
+      return (
+        <td key={col.key} className={`${baseClass} text-center cursor-pointer`} onClick={handleClick} onDoubleClick={toggleConsent}>
+          <ConsentBadge value={lead.consent} />
+        </td>
+      );
+    }
+    if (col.key === "status") return <td key={col.key} className={baseClass} onClick={handleClick} onDoubleClick={handleDoubleClick}><StatusBadge status={lead.status} /></td>;
     if (col.key === "firstName") return <td key={col.key} className={`${baseClass} font-medium`} onClick={handleClick} onDoubleClick={handleDoubleClick}>{lead.firstName}</td>;
-    if (col.key === "phone") return <td key={col.key} className={`${baseClass} font-mono`} onClick={handleClick}>{lead.phone}</td>;
+    if (col.key === "phone") return <td key={col.key} className={`${baseClass} font-mono`} onClick={handleClick} onDoubleClick={handleDoubleClick}>{lead.phone}</td>;
 
     return (
       <td key={col.key} className={`${baseClass} text-muted-foreground`} onClick={handleClick} onDoubleClick={handleDoubleClick}>
