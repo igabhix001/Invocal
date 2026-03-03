@@ -29,6 +29,7 @@ const Index = () => {
   const [statusFilter, setStatusFilter] = useState("all");
   const [consentFilter, setConsentFilter] = useState("all");
   const [tagFilter, setTagFilter] = useState("all");
+  const [listFilter, setListFilter] = useState("all");
 
   const [transcriptLead, setTranscriptLead] = useState<Lead | null>(null);
   const [transcriptCalls, setTranscriptCalls] = useState<CallRecord[]>([]);
@@ -153,6 +154,12 @@ const Index = () => {
     return new Set(leadTags.filter(lt => lt.tag_id === tagFilter).map(lt => lt.lead_id));
   }, [tagFilter, leadTags]);
 
+  // Build set of lead IDs in the selected list
+  const listFilteredIds = useMemo(() => {
+    if (listFilter === "all" || !listMembers) return null;
+    return new Set(listMembers.filter(m => m.list_id === listFilter).map(m => m.lead_id));
+  }, [listFilter, listMembers]);
+
   const filteredLeads = useMemo(() => {
     return leads.filter((lead) => {
       const matchesSearch =
@@ -165,9 +172,10 @@ const Index = () => {
         consentFilter === "all" ||
         (consentFilter === "true" ? lead.consent : !lead.consent);
       const matchesTag = !tagFilteredIds || tagFilteredIds.has(lead.id);
-      return matchesSearch && matchesStatus && matchesConsent && matchesTag;
+      const matchesList = !listFilteredIds || listFilteredIds.has(lead.id);
+      return matchesSearch && matchesStatus && matchesConsent && matchesTag && matchesList;
     });
-  }, [leads, search, statusFilter, consentFilter, tagFilteredIds]);
+  }, [leads, search, statusFilter, consentFilter, tagFilteredIds, listFilteredIds]);
 
   const handleViewTranscript = useCallback(async (lead: Lead) => {
     const calls = await fetchCallsForLead(lead.id);
@@ -218,6 +226,8 @@ const Index = () => {
           consentFilter={consentFilter} onConsentFilterChange={setConsentFilter}
           tagFilter={tagFilter} onTagFilterChange={setTagFilter}
           availableTags={allTags}
+          listFilter={listFilter} onListFilterChange={setListFilter}
+          availableLists={availableLists}
         />
       </div>
 
