@@ -16,7 +16,7 @@ import ScriptManager from "./pages/ScriptManager";
 import NotFound from "./pages/NotFound";
 import Dashboard from "./pages/Dashboard";
 import Campaigns from "./pages/Campaigns";
-import CallQueue from "./pages/CallQueue";
+import CampaignDetail from "./pages/CampaignDetail";
 import CallHistory from "./pages/CallHistory";
 import Recordings from "./pages/Recordings";
 import VoicemailDrops from "./pages/VoicemailDrops";
@@ -84,7 +84,7 @@ const App = () => (
             <Route path="/" element={<P><Index /></P>} />
             <Route path="/dashboard" element={<P><Dashboard /></P>} />
             <Route path="/campaigns" element={<P><Campaigns /></P>} />
-            <Route path="/call-queue" element={<P><CallQueue /></P>} />
+            <Route path="/campaigns/:id" element={<P><CampaignDetail /></P>} />
             <Route path="/call-history" element={<P><CallHistory /></P>} />
             <Route path="/recordings" element={<P><Recordings /></P>} />
             <Route path="/voicemail-drops" element={<P><VoicemailDrops /></P>} />
