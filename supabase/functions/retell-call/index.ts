@@ -41,17 +41,32 @@ serve(async (req) => {
       );
     }
 
-    const retellAgentId = agent_id || Deno.env.get('RETELL_AGENT_ID');
+    // Get agent_id from: request body -> database settings -> env var
+    let retellAgentId = agent_id;
+    if (!retellAgentId) {
+      const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+      const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+      const supabase = createClient(supabaseUrl, supabaseKey);
+
+      const { data } = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('key', 'retell_agent_id')
+        .maybeSingle();
+
+      retellAgentId = data?.value || Deno.env.get('RETELL_AGENT_ID');
+    }
+
     const fromNumber = Deno.env.get('RETELL_FROM_NUMBER');
 
     if (!retellAgentId) {
       return new Response(
-        JSON.stringify({ error: 'RETELL_AGENT_ID not configured. Add it in Settings.' }),
+        JSON.stringify({ error: 'RETELL_AGENT_ID not configured. Set it in Admin > Settings.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    // Create outbound call via Retell AI
+    // Create outbound phone call via Retell AI
     const createResponse = await fetch('https://api.retellai.com/v2/create-phone-call', {
       method: 'POST',
       headers: {

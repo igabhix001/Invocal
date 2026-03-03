@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useMemo, useEffect } from "react";
+import { useState, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "@/components/DashboardLayout";
 import LeadsTable from "@/components/LeadsTable";
@@ -14,8 +14,7 @@ import type { Lead } from "@/components/LeadsTable";
 import type { CallRecord } from "@/hooks/useCalls";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Phone, Sparkles, Volume2, VolumeX } from "lucide-react";
-import { RetellWebClient } from "retell-client-js-sdk";
+import { Phone, Sparkles } from "lucide-react";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -28,7 +27,6 @@ const Index = () => {
   const [currentCallId, setCurrentCallId] = useState<string | null>(null);
   const [callStatus, setCallStatus] = useState<string>("");
   const stopRef = useRef(false);
-  const retellClientRef = useRef<RetellWebClient | null>(null);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -38,15 +36,6 @@ const Index = () => {
   const [transcriptCalls, setTranscriptCalls] = useState<CallRecord[]>([]);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [showAI, setShowAI] = useState(false);
-
-  // Cleanup retell client on unmount
-  useEffect(() => {
-    return () => {
-      if (retellClientRef.current) {
-        retellClientRef.current.stopCall();
-      }
-    };
-  }, []);
 
   const filteredLeads = useMemo(() => {
     return leads.filter((lead) => {
@@ -63,21 +52,13 @@ const Index = () => {
     });
   }, [leads, search, statusFilter, consentFilter]);
 
-  const makeWebCall = useCallback(async (lead: Lead): Promise<{ transcript: string; durationSeconds: number; recordingUrl: string } | null> => {
+  const makeOutboundCall = useCallback(async (lead: Lead): Promise<{ transcript: string; durationSeconds: number; recordingUrl: string } | null> => {
     try {
-      // Request microphone permission before starting the call
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stream.getTracks().forEach(track => track.stop()); // Release immediately, SDK will request its own
-      } catch (micErr) {
-        console.error("Microphone permission denied:", micErr);
-        toast.error("Microphone access is required for calls. Please allow microphone access and try again.");
-        return null;
-      }
+      setCallStatus(`Calling ${lead.firstName} at ${lead.phone}...`);
 
-      // 1. Get web call access token from our edge function
-      const { data, error } = await supabase.functions.invoke("retell-web-call", {
+      const { data, error } = await supabase.functions.invoke("retell-call", {
         body: {
+          phone_number: lead.phone,
           metadata: {
             lead_id: lead.id,
             first_name: lead.firstName,
@@ -88,72 +69,24 @@ const Index = () => {
         },
       });
 
-      if (error || !data?.access_token) {
-        const errorMsg = data?.error || error?.message || "Failed to create web call";
+      if (error || !data?.success) {
+        const errorMsg = data?.error || error?.message || "Failed to place call";
         toast.error(`Failed: ${lead.firstName} — ${errorMsg}`);
+        setCallStatus("");
         return null;
       }
 
-      // 2. Create RetellWebClient and start call with browser audio
-      return await new Promise<{ transcript: string; durationSeconds: number; recordingUrl: string } | null>((resolve) => {
-        try {
-          const retellClient = new RetellWebClient();
-          retellClientRef.current = retellClient;
-          let callTranscript = "";
-          let callStartTime = Date.now();
+      const call = data.call;
+      setCallStatus("");
 
-          retellClient.on("call_started", () => {
-            setCallStatus("Connected — listening...");
-            callStartTime = Date.now();
-            toast.success(`📞 Connected to ${lead.firstName} — audio playing through speakers`);
-          });
-
-          retellClient.on("call_ended", () => {
-            setCallStatus("");
-            const durationSeconds = Math.round((Date.now() - callStartTime) / 1000);
-            retellClientRef.current = null;
-            resolve({
-              transcript: callTranscript || "Call ended — no transcript captured.",
-              durationSeconds,
-              recordingUrl: "",
-            });
-          });
-
-          retellClient.on("update", (update: any) => {
-            if (update.transcript) {
-              callTranscript = update.transcript
-                .map((entry: any) => `${entry.role === "agent" ? "Agent" : "User"}: ${entry.content}`)
-                .join("\n");
-            }
-          });
-
-          retellClient.on("error", (err: any) => {
-            console.error("Retell WebRTC error:", err);
-            setCallStatus("");
-            retellClientRef.current = null;
-            resolve(null);
-          });
-
-          retellClient.startCall({
-            accessToken: data.access_token,
-            sampleRate: 24000,
-            emitRawAudioSamples: false,
-          }).catch((err: any) => {
-            console.error("startCall failed:", err);
-            setCallStatus("");
-            retellClientRef.current = null;
-            resolve(null);
-          });
-
-          setCallStatus("Ringing...");
-        } catch (innerErr) {
-          console.error("RetellWebClient init error:", innerErr);
-          retellClientRef.current = null;
-          resolve(null);
-        }
-      });
+      return {
+        transcript: call.transcript || "No transcript captured.",
+        durationSeconds: call.duration_seconds || 0,
+        recordingUrl: call.recording_url || "",
+      };
     } catch (err) {
-      console.error("Web call error:", err);
+      console.error("Outbound call error:", err);
+      setCallStatus("");
       return null;
     }
   }, []);
@@ -161,10 +94,6 @@ const Index = () => {
   const handleStartCalling = useCallback(async () => {
     if (isCalling) {
       stopRef.current = true;
-      // Stop any active web call
-      if (retellClientRef.current) {
-        retellClientRef.current.stopCall();
-      }
       return;
     }
     stopRef.current = false;
@@ -175,14 +104,14 @@ const Index = () => {
       setIsCalling(false);
       return;
     }
-    toast.success(`Starting calls — ${waitingLeads.length} leads in queue. Audio will play through your speakers.`);
+    toast.success(`Starting outbound calls — ${waitingLeads.length} leads in queue.`);
 
     for (const lead of waitingLeads) {
       if (stopRef.current) { toast.info("Calling stopped."); break; }
       setCurrentCallId(lead.id);
       updateLeadLocal(lead.id, { status: "Calling..." });
 
-      const result = await makeWebCall(lead);
+      const result = await makeOutboundCall(lead);
 
       if (result) {
         await updateLead(lead.id, "status", "Called");
@@ -201,7 +130,7 @@ const Index = () => {
     setCallStatus("");
     setIsCalling(false);
     if (!stopRef.current) toast.success("All leads have been called!");
-  }, [isCalling, leads, updateLead, updateLeadLocal, addCall, makeWebCall]);
+  }, [isCalling, leads, updateLead, updateLeadLocal, addCall, makeOutboundCall]);
 
   const handleViewTranscript = useCallback(async (lead: Lead) => {
     const calls = await fetchCallsForLead(lead.id);
@@ -227,7 +156,7 @@ const Index = () => {
     <div className="flex items-center gap-2">
       {callStatus && (
         <div className="flex items-center gap-1.5 text-xs text-primary animate-pulse">
-          <Volume2 className="h-3.5 w-3.5" />
+          <Phone className="h-3.5 w-3.5" />
           <span>{callStatus}</span>
         </div>
       )}
