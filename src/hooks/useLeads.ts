@@ -20,6 +20,32 @@ const mapRow = (row: any): Lead => ({
   note: row.note || "",
 });
 
+// Fetch all rows in pages of 1000 to bypass Supabase default limit
+async function fetchAllLeads() {
+  const PAGE_SIZE = 1000;
+  let allData: any[] = [];
+  let from = 0;
+  let done = false;
+
+  while (!done) {
+    const { data, error } = await supabase
+      .from("leads")
+      .select("*")
+      .order("created_at", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+
+    if (error) throw error;
+    if (!data || data.length === 0) {
+      done = true;
+    } else {
+      allData = allData.concat(data);
+      if (data.length < PAGE_SIZE) done = true;
+      else from += PAGE_SIZE;
+    }
+  }
+  return allData;
+}
+
 export const useLeads = () => {
   const { user } = useAuth();
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -27,16 +53,12 @@ export const useLeads = () => {
 
   const fetchLeads = useCallback(async () => {
     if (!user) return;
-    const { data, error } = await supabase
-      .from("leads")
-      .select("*")
-      .order("created_at", { ascending: true });
-
-    if (error) {
-      toast.error("Failed to load leads");
-      console.error(error);
-    } else {
+    try {
+      const data = await fetchAllLeads();
       setLeads((data || []).map(mapRow));
+    } catch (error) {
+      toast.error("Failed to load contacts");
+      console.error(error);
     }
     setLoading(false);
   }, [user]);
@@ -68,7 +90,7 @@ export const useLeads = () => {
         .single();
 
       if (error) {
-        toast.error("Failed to add lead");
+        toast.error("Failed to add contact");
         return null;
       }
       const newLead = mapRow(data);
@@ -98,11 +120,11 @@ export const useLeads = () => {
 
       const { data, error } = await supabase.from("leads").insert(rows).select();
       if (error) {
-        toast.error("Failed to import leads");
+        toast.error("Failed to import contacts");
         return;
       }
       setLeads((prev) => [...prev, ...(data || []).map(mapRow)]);
-      toast.success(`Imported ${data?.length || 0} leads`);
+      toast.success(`Imported ${data?.length || 0} contacts`);
     },
     [user]
   );
@@ -123,7 +145,7 @@ export const useLeads = () => {
         .eq("id", id);
 
       if (error) {
-        toast.error("Failed to update lead");
+        toast.error("Failed to update contact");
         return;
       }
 
@@ -143,11 +165,11 @@ export const useLeads = () => {
   const deleteLead = useCallback(async (id: string) => {
     const { error } = await supabase.from("leads").delete().eq("id", id);
     if (error) {
-      toast.error("Failed to delete lead");
+      toast.error("Failed to delete contact");
       return false;
     }
     setLeads((prev) => prev.filter((l) => l.id !== id));
-    toast.success("Lead deleted");
+    toast.success("Contact deleted");
     return true;
   }, []);
 
@@ -155,11 +177,11 @@ export const useLeads = () => {
     if (ids.length === 0) return;
     const { error } = await supabase.from("leads").delete().in("id", ids);
     if (error) {
-      toast.error("Failed to delete leads");
+      toast.error("Failed to delete contacts");
       return;
     }
     setLeads((prev) => prev.filter((l) => !ids.includes(l.id)));
-    toast.success(`Deleted ${ids.length} leads`);
+    toast.success(`Deleted ${ids.length} contacts`);
   }, []);
 
   return { leads, loading, addLead, importLeads, updateLead, updateLeadLocal, fetchLeads, deleteLead, deleteLeads };

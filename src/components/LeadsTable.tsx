@@ -1,11 +1,11 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { FileText, Trash2, Plus, X, Users, Tag } from "lucide-react";
+import { FileText, Trash2, Plus, X, Users, Tag, ChevronLeft, ChevronRight } from "lucide-react";
 import LeadTagPicker, { type TagInfo } from "@/components/LeadTagPicker";
 
 export interface Lead {
@@ -51,6 +51,8 @@ interface LeadsTableProps {
   /** Called when bulk assigning tags */
   onBulkAssignTag?: (leadIds: string[], tagId: string) => void;
 }
+
+const PAGE_SIZE = 100;
 
 const StatusBadge = ({ status }: { status: string }) => {
   const variants: Record<string, string> = {
@@ -107,7 +109,16 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
   const [assignListId, setAssignListId] = useState("");
   const [bulkTagOpen, setBulkTagOpen] = useState(false);
   const [bulkTagId, setBulkTagId] = useState("");
+  const [page, setPage] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const totalPages = Math.max(1, Math.ceil(leads.length / PAGE_SIZE));
+  const pagedLeads = useMemo(() => leads.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), [leads, page]);
+
+  // Reset page when leads change significantly
+  useEffect(() => {
+    if (page >= totalPages) setPage(Math.max(0, totalPages - 1));
+  }, [totalPages, page]);
 
   const isEditable = (col: number) => columns[col]?.editable && !!onUpdateLead;
 
@@ -366,7 +377,9 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
             </tr>
           </thead>
           <tbody>
-            {leads.map((lead, rowIdx) => (
+            {pagedLeads.map((lead, rowIdx) => {
+              const globalIdx = page * PAGE_SIZE + rowIdx;
+              return (
               <tr
                 key={lead.id}
                 className={`border-b border-border transition-colors ${
@@ -387,7 +400,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
                   className="px-2 py-1.5 border-r border-border text-xs text-muted-foreground font-mono cursor-pointer"
                   onClick={() => onLeadClick?.(lead)}
                 >
-                  {rowIdx + 1}
+                  {globalIdx + 1}
                 </td>
                 {columns.map((col, colIdx) => renderCell(lead, rowIdx, col, colIdx))}
                 {onViewTranscript && (
@@ -400,7 +413,8 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
                   </td>
                 )}
               </tr>
-            ))}
+              );
+            })}
 
             {/* Inline add row */}
             {showAddRow && (
@@ -438,7 +452,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
             {leads.length === 0 && !showAddRow && (
               <tr>
                 <td colSpan={columns.length + 3} className="px-4 py-12 text-center text-muted-foreground">
-                  No leads found. Import a CSV or add one manually.
+                  No contacts found. Import a CSV or add one manually.
                 </td>
               </tr>
             )}
@@ -446,21 +460,41 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
         </table>
       </div>
 
-      {/* Bottom bar */}
+      {/* Bottom bar with pagination */}
       <div className="flex items-center gap-3 px-4 py-2 bg-card border-t border-border">
         <button
           className="text-muted-foreground hover:text-primary text-lg leading-none transition-colors"
           onClick={() => setShowAddRow(true)}
-          title="Add lead"
+          title="Add contact"
         >
           +
         </button>
         <Badge variant="outline" className="text-xs font-medium bg-primary/5 text-primary border-primary/20">
-          leads
+          contacts
         </Badge>
-        <span className="text-xs text-muted-foreground ml-auto">
-          {selected ? `${columns[selected.col]?.label || ""} · Row ${selected.row + 1}` : `${leads.length} leads`}
+        <span className="text-xs text-muted-foreground">
+          {leads.length.toLocaleString()} total
         </span>
+
+        {totalPages > 1 && (
+          <div className="flex items-center gap-1.5 ml-auto">
+            <Button variant="ghost" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span className="text-xs text-muted-foreground min-w-[80px] text-center">
+              Page {page + 1} of {totalPages}
+            </span>
+            <Button variant="ghost" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
+
+        {totalPages <= 1 && (
+          <span className="text-xs text-muted-foreground ml-auto">
+            {selected ? `${columns[selected.col]?.label || ""} · Row ${selected.row + 1}` : ""}
+          </span>
+        )}
       </div>
 
       {/* Assign to List dialog */}

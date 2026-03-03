@@ -1,4 +1,4 @@
-import { Search, Filter, Tag } from "lucide-react";
+import { Search, Filter, Tag, List } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -14,6 +14,11 @@ export interface TagOption {
   color: string;
 }
 
+export interface ListOption {
+  id: string;
+  name: string;
+}
+
 interface LeadsFilterProps {
   search: string;
   onSearchChange: (value: string) => void;
@@ -24,6 +29,9 @@ interface LeadsFilterProps {
   tagFilter?: string;
   onTagFilterChange?: (value: string) => void;
   availableTags?: TagOption[];
+  listFilter?: string;
+  onListFilterChange?: (value: string) => void;
+  availableLists?: ListOption[];
 }
 
 const LeadsFilter = ({
@@ -36,9 +44,12 @@ const LeadsFilter = ({
   tagFilter,
   onTagFilterChange,
   availableTags,
+  listFilter,
+  onListFilterChange,
+  availableLists,
 }: LeadsFilterProps) => {
   return (
-    <div className="flex items-center gap-3 flex-1">
+    <div className="flex items-center gap-3 flex-1 flex-wrap">
       <div className="relative flex-1 max-w-xs">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
@@ -73,6 +84,21 @@ const LeadsFilter = ({
           <SelectItem value="false">No Consent</SelectItem>
         </SelectContent>
       </Select>
+
+      {onListFilterChange && availableLists && availableLists.length > 0 && (
+        <Select value={listFilter || "all"} onValueChange={onListFilterChange}>
+          <SelectTrigger className="w-[160px] h-9 text-sm">
+            <List className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
+            <SelectValue placeholder="List" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Lists</SelectItem>
+            {availableLists.map(l => (
+              <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
 
       {onTagFilterChange && availableTags && availableTags.length > 0 && (
         <Select value={tagFilter || "all"} onValueChange={onTagFilterChange}>
