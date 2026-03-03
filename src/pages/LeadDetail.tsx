@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import {
-  Phone, Clock, User, Calendar, MessageSquare, Sparkles, Brain, Loader2, Search,
+  Phone, Clock, User, Calendar, MessageSquare, Sparkles, Brain, Loader2, Search, Trash2,
 } from "lucide-react";
 import AIChatPanel from "@/components/AIChatPanel";
 import type { CallRecord } from "@/hooks/useCalls";
@@ -83,6 +83,15 @@ const LeadDetail = () => {
     } else {
       toast.success("Lead updated");
     }
+  };
+
+  const handleDelete = async () => {
+    if (!id) return;
+    if (!confirm("Are you sure you want to delete this lead?")) return;
+    const { error } = await supabase.from("leads").delete().eq("id", id);
+    if (error) { toast.error("Failed to delete lead"); return; }
+    toast.success("Lead deleted");
+    navigate("/");
   };
 
   const handleAIScore = async () => {
@@ -180,6 +189,9 @@ const LeadDetail = () => {
           Score: {lead.ai_score}/100
         </Badge>
       )}
+      <Button variant="destructive" size="sm" className="gap-1.5 ml-2" onClick={handleDelete}>
+        <Trash2 className="h-3.5 w-3.5" /> Delete
+      </Button>
     </div>
   );
 

@@ -140,5 +140,27 @@ export const useLeads = () => {
     );
   }, []);
 
-  return { leads, loading, addLead, importLeads, updateLead, updateLeadLocal, fetchLeads };
+  const deleteLead = useCallback(async (id: string) => {
+    const { error } = await supabase.from("leads").delete().eq("id", id);
+    if (error) {
+      toast.error("Failed to delete lead");
+      return false;
+    }
+    setLeads((prev) => prev.filter((l) => l.id !== id));
+    toast.success("Lead deleted");
+    return true;
+  }, []);
+
+  const deleteLeads = useCallback(async (ids: string[]) => {
+    if (ids.length === 0) return;
+    const { error } = await supabase.from("leads").delete().in("id", ids);
+    if (error) {
+      toast.error("Failed to delete leads");
+      return;
+    }
+    setLeads((prev) => prev.filter((l) => !ids.includes(l.id)));
+    toast.success(`Deleted ${ids.length} leads`);
+  }, []);
+
+  return { leads, loading, addLead, importLeads, updateLead, updateLeadLocal, fetchLeads, deleteLead, deleteLeads };
 };
