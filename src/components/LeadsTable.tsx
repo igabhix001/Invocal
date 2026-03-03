@@ -198,13 +198,22 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
     if (isEdit) {
       return (
         <td key={col.key} className="px-0 py-0 border-r border-border relative">
-          <input
-            ref={inputRef}
-            className="w-full h-full px-3 py-1.5 text-xs outline-none bg-card ring-2 ring-primary absolute inset-0 z-10"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={commitEdit}
-          />
+          <div className="flex items-center gap-1 ring-2 ring-primary bg-card absolute inset-0 z-10 px-1">
+            <input
+              ref={inputRef}
+              className="flex-1 min-w-0 h-full py-1.5 text-xs outline-none bg-transparent"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") { commitEdit(); e.preventDefault(); }
+                if (e.key === "Escape") { cancelEdit(); e.preventDefault(); }
+              }}
+            />
+            <Button size="sm" className="h-5 px-1.5 text-[10px]" onClick={commitEdit}>Save</Button>
+            <Button variant="ghost" size="sm" className="h-5 px-1 text-[10px]" onClick={cancelEdit}>
+              <X className="h-3 w-3" />
+            </Button>
+          </div>
         </td>
       );
     }
