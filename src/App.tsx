@@ -14,6 +14,34 @@ import Analytics from "./pages/Analytics";
 import AdminDashboard from "./pages/AdminDashboard";
 import ScriptManager from "./pages/ScriptManager";
 import NotFound from "./pages/NotFound";
+import Dashboard from "./pages/Dashboard";
+import Campaigns from "./pages/Campaigns";
+import CallQueue from "./pages/CallQueue";
+import CallHistory from "./pages/CallHistory";
+import Recordings from "./pages/Recordings";
+import VoicemailDrops from "./pages/VoicemailDrops";
+import Contacts from "./pages/Contacts";
+import Lists from "./pages/Lists";
+import Tags from "./pages/Tags";
+import ImportExport from "./pages/ImportExport";
+import DncList from "./pages/DncList";
+import LeadScoring from "./pages/LeadScoring";
+import SmsTexting from "./pages/SmsTexting";
+import EmailTemplates from "./pages/EmailTemplates";
+import CalendarPage from "./pages/CalendarPage";
+import FollowUps from "./pages/FollowUps";
+import AiAgents from "./pages/AiAgents";
+import Workflows from "./pages/Workflows";
+import Triggers from "./pages/Triggers";
+import Training from "./pages/Training";
+import Reports from "./pages/Reports";
+import Leaderboard from "./pages/Leaderboard";
+import ConversionTracking from "./pages/ConversionTracking";
+import TeamMembers from "./pages/TeamMembers";
+import RolesPermissions from "./pages/RolesPermissions";
+import Integrations from "./pages/Integrations";
+import Billing from "./pages/Billing";
+import AuditLog from "./pages/AuditLog";
 
 const queryClient = new QueryClient();
 
@@ -37,6 +65,10 @@ const AuthRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
+const P = ({ children }: { children: React.ReactNode }) => (
+  <ProtectedRoute>{children}</ProtectedRoute>
+);
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
@@ -48,13 +80,45 @@ const App = () => (
             <Route path="/auth" element={<AuthRoute><Auth /></AuthRoute>} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
-            <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
-            <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
-            <Route path="/leads/:id" element={<ProtectedRoute><LeadDetail /></ProtectedRoute>} />
-            <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
-            <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
-            <Route path="/admin/scripts" element={<ProtectedRoute><ScriptManager /></ProtectedRoute>} />
-            <Route path="*" element={<NotFound />} />
+            {/* Core Operations */}
+            <Route path="/" element={<P><Index /></P>} />
+            <Route path="/dashboard" element={<P><Dashboard /></P>} />
+            <Route path="/campaigns" element={<P><Campaigns /></P>} />
+            <Route path="/call-queue" element={<P><CallQueue /></P>} />
+            <Route path="/call-history" element={<P><CallHistory /></P>} />
+            <Route path="/recordings" element={<P><Recordings /></P>} />
+            <Route path="/voicemail-drops" element={<P><VoicemailDrops /></P>} />
+            {/* Lead Management */}
+            <Route path="/leads/:id" element={<P><LeadDetail /></P>} />
+            <Route path="/contacts" element={<P><Contacts /></P>} />
+            <Route path="/lists" element={<P><Lists /></P>} />
+            <Route path="/tags" element={<P><Tags /></P>} />
+            <Route path="/import-export" element={<P><ImportExport /></P>} />
+            <Route path="/dnc-list" element={<P><DncList /></P>} />
+            <Route path="/lead-scoring" element={<P><LeadScoring /></P>} />
+            {/* Communication & AI */}
+            <Route path="/sms" element={<P><SmsTexting /></P>} />
+            <Route path="/email-templates" element={<P><EmailTemplates /></P>} />
+            <Route path="/calendar" element={<P><CalendarPage /></P>} />
+            <Route path="/follow-ups" element={<P><FollowUps /></P>} />
+            <Route path="/ai-agents" element={<P><AiAgents /></P>} />
+            <Route path="/workflows" element={<P><Workflows /></P>} />
+            <Route path="/triggers" element={<P><Triggers /></P>} />
+            <Route path="/training" element={<P><Training /></P>} />
+            {/* Reporting & Admin */}
+            <Route path="/analytics" element={<P><Analytics /></P>} />
+            <Route path="/reports" element={<P><Reports /></P>} />
+            <Route path="/leaderboard" element={<P><Leaderboard /></P>} />
+            <Route path="/conversions" element={<P><ConversionTracking /></P>} />
+            <Route path="/settings" element={<P><Settings /></P>} />
+            {/* Administration */}
+            <Route path="/admin" element={<P><AdminDashboard /></P>} />
+            <Route path="/admin/scripts" element={<P><ScriptManager /></P>} />
+            <Route path="/admin/team" element={<P><TeamMembers /></P>} />
+            <Route path="/admin/roles" element={<P><RolesPermissions /></P>} />
+            <Route path="/admin/integrations" element={<P><Integrations /></P>} />
+            <Route path="/admin/billing" element={<P><Billing /></P>} />
+            <Route path="/admin/audit-log" element={<P><AuditLog /></P>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
