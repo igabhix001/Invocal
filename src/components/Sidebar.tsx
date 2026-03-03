@@ -1,6 +1,7 @@
-import { Phone, Activity, Bot, LogOut, Settings, BarChart3 } from "lucide-react";
+import { Phone, Activity, Bot, LogOut, Settings, BarChart3, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
+import { useAdmin } from "@/hooks/useAdmin";
 
 interface SidebarProps {
   onStartCalling: () => void;
@@ -10,6 +11,7 @@ interface SidebarProps {
 
 const Sidebar = ({ onStartCalling, isCalling, onSignOut }: SidebarProps) => {
   const navigate = useNavigate();
+  const { isAdmin } = useAdmin();
 
   return (
     <aside className="w-full md:w-[320px] md:min-h-screen bg-sidebar-dark flex flex-col justify-between p-6 md:p-8 border-b md:border-b-0 md:border-r border-border">
@@ -22,6 +24,11 @@ const Sidebar = ({ onStartCalling, isCalling, onSignOut }: SidebarProps) => {
             </span>
           </div>
           <div className="flex items-center gap-1">
+            {isAdmin && (
+              <Button variant="ghost" size="icon" onClick={() => navigate("/admin")} title="Admin">
+                <Shield className="h-4 w-4" />
+              </Button>
+            )}
             <Button variant="ghost" size="icon" onClick={() => navigate("/analytics")} title="Analytics">
               <BarChart3 className="h-4 w-4" />
             </Button>
