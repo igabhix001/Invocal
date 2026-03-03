@@ -2,26 +2,71 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Mail, Copy, MoreVertical } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, Mail, Copy, Trash2 } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useState } from "react";
+import { toast } from "sonner";
+
+const categories = ["General", "Follow-up", "Welcome", "Promotional", "Nurture", "Re-engagement"];
 
 const EmailTemplates = () => {
-  const { data: templates } = useQuery({
-    queryKey: ["email-templates"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("email_templates").select("*").order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [name, setName] = useState("");
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [category, setCategory] = useState("General");
+
+  const { data: templates } = useQuery({ queryKey: ["email-templates"], queryFn: async () => { const { data, error } = await supabase.from("email_templates").select("*").order("created_at", { ascending: false }); if (error) throw error; return data; } });
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const payload = { name, subject, body, category };
+      if (editing) {
+        const { error } = await supabase.from("email_templates").update(payload).eq("id", editing.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("email_templates").insert({ ...payload, user_id: user!.id });
+        if (error) throw error;
+      }
     },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["email-templates"] }); closeDialog(); toast.success(editing ? "Template updated" : "Template created"); },
+    onError: (e: any) => toast.error(e.message),
   });
+
+  const del = useMutation({
+    mutationFn: async (id: string) => { const { error } = await supabase.from("email_templates").delete().eq("id", id); if (error) throw error; },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["email-templates"] }); toast.success("Template deleted"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const duplicate = useMutation({
+    mutationFn: async (t: any) => {
+      const { error } = await supabase.from("email_templates").insert({ name: `${t.name} (Copy)`, subject: t.subject, body: t.body, category: t.category, user_id: user!.id });
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["email-templates"] }); toast.success("Template duplicated"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const closeDialog = () => { setOpen(false); setEditing(null); setName(""); setSubject(""); setBody(""); setCategory("General"); };
+  const openEdit = (t: any) => { setEditing(t); setName(t.name); setSubject(t.subject); setBody(t.body || ""); setCategory(t.category || "General"); setOpen(true); };
 
   const allTemplates = templates || [];
   const totalSends = allTemplates.reduce((s, t) => s + (t.sends_count || 0), 0);
   const avgOpen = allTemplates.length ? (allTemplates.reduce((s, t) => s + Number(t.open_rate || 0), 0) / allTemplates.length).toFixed(0) : "0";
 
   return (
-    <DashboardLayout title="Email Templates" subtitle="Manage email templates" actions={<Button size="sm"><Plus className="h-4 w-4 mr-1" />New Template</Button>}>
+    <DashboardLayout title="Email Templates" subtitle="Manage email templates" actions={<Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" />New Template</Button>}>
       <div className="flex-1 overflow-auto p-4 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           {[{ l: "Templates", v: String(allTemplates.length) }, { l: "Emails Sent", v: String(totalSends) }, { l: "Avg Open Rate", v: `${avgOpen}%` }, { l: "Active", v: String(allTemplates.filter(t => t.is_active).length) }].map(s => (
@@ -35,7 +80,7 @@ const EmailTemplates = () => {
                 <CardContent className="p-4 space-y-3">
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-2"><Mail className="h-4 w-4 text-primary" /><p className="font-medium text-sm">{t.name}</p></div>
-                    <Button variant="ghost" size="icon" className="h-7 w-7"><MoreVertical className="h-4 w-4" /></Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => del.mutate(t.id)}><Trash2 className="h-4 w-4" /></Button>
                   </div>
                   <p className="text-xs text-muted-foreground">{t.subject}</p>
                   <div className="flex items-center gap-2">
@@ -46,8 +91,8 @@ const EmailTemplates = () => {
                     <span>{t.sends_count} sends</span><span>{Number(t.open_rate || 0).toFixed(0)}% open rate</span>
                   </div>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" className="flex-1 text-xs">Edit</Button>
-                    <Button size="sm" variant="ghost" className="text-xs"><Copy className="h-3.5 w-3.5" /></Button>
+                    <Button size="sm" variant="outline" className="flex-1 text-xs" onClick={() => openEdit(t)}>Edit</Button>
+                    <Button size="sm" variant="ghost" className="text-xs" onClick={() => duplicate.mutate(t)}><Copy className="h-3.5 w-3.5" /></Button>
                   </div>
                 </CardContent>
               </Card>
@@ -55,6 +100,21 @@ const EmailTemplates = () => {
           </div>
         ) : <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No email templates yet</CardContent></Card>}
       </div>
+
+      <Dialog open={open} onOpenChange={(v) => { if (!v) closeDialog(); else setOpen(true); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{editing ? "Edit Template" : "New Template"}</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2"><Label>Name</Label><Input value={name} onChange={e => setName(e.target.value)} placeholder="Template name" /></div>
+            <div className="space-y-2"><Label>Subject</Label><Input value={subject} onChange={e => setSubject(e.target.value)} placeholder="Email subject" /></div>
+            <div className="space-y-2"><Label>Category</Label>
+              <Select value={category} onValueChange={setCategory}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{categories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select>
+            </div>
+            <div className="space-y-2"><Label>Body</Label><Textarea value={body} onChange={e => setBody(e.target.value)} placeholder="Email body content..." rows={5} /></div>
+          </div>
+          <DialogFooter><Button variant="outline" onClick={closeDialog}>Cancel</Button><Button onClick={() => save.mutate()} disabled={!name.trim() || !subject.trim() || save.isPending}>{editing ? "Save" : "Create"}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };

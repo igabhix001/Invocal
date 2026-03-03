@@ -3,27 +3,66 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Plus, Zap, Settings } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, Zap, Settings, Trash2 } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useState } from "react";
+import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 
+const events = ["lead.created", "lead.updated", "call.completed", "call.missed", "lead.converted", "lead.interested"];
+const actions = ["Send SMS", "Send Email", "Create Follow-up", "Add Tag", "Move to List", "Notify Team"];
+
 const Triggers = () => {
-  const { data: triggers } = useQuery({
-    queryKey: ["triggers"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("triggers").select("*").order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [name, setName] = useState("");
+  const [event, setEvent] = useState(events[0]);
+  const [action, setAction] = useState(actions[0]);
+
+  const { data: triggers } = useQuery({ queryKey: ["triggers"], queryFn: async () => { const { data, error } = await supabase.from("triggers").select("*").order("created_at", { ascending: false }); if (error) throw error; return data; } });
+
+  const save = useMutation({
+    mutationFn: async () => {
+      if (editing) {
+        const { error } = await supabase.from("triggers").update({ name, event, action }).eq("id", editing.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("triggers").insert({ name, event, action, user_id: user!.id });
+        if (error) throw error;
+      }
     },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["triggers"] }); closeDialog(); toast.success(editing ? "Trigger updated" : "Trigger created"); },
+    onError: (e: any) => toast.error(e.message),
   });
+
+  const del = useMutation({
+    mutationFn: async (id: string) => { const { error } = await supabase.from("triggers").delete().eq("id", id); if (error) throw error; },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["triggers"] }); toast.success("Trigger deleted"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const toggleActive = useMutation({
+    mutationFn: async (t: any) => { const { error } = await supabase.from("triggers").update({ is_active: !t.is_active }).eq("id", t.id); if (error) throw error; },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["triggers"] }),
+  });
+
+  const closeDialog = () => { setOpen(false); setEditing(null); setName(""); setEvent(events[0]); setAction(actions[0]); };
+  const openEdit = (t: any) => { setEditing(t); setName(t.name); setEvent(t.event); setAction(t.action); setOpen(true); };
 
   const allTriggers = triggers || [];
   const activeCount = allTriggers.filter(t => t.is_active).length;
   const totalFires = allTriggers.reduce((s, t) => s + (t.fires_count || 0), 0);
 
   return (
-    <DashboardLayout title="Triggers" subtitle="Event-based automation rules" actions={<Button size="sm"><Plus className="h-4 w-4 mr-1" />New Trigger</Button>}>
+    <DashboardLayout title="Triggers" subtitle="Event-based automation rules" actions={<Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" />New Trigger</Button>}>
       <div className="flex-1 overflow-auto p-4 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[{ l: "Total Triggers", v: String(allTriggers.length) }, { l: "Active", v: String(activeCount) }, { l: "Total Fires", v: String(totalFires) }].map(s => (
@@ -48,14 +87,31 @@ const Triggers = () => {
                       {t.last_fired_at && <><span>•</span><span>Last: {formatDistanceToNow(new Date(t.last_fired_at), { addSuffix: true })}</span></>}
                     </div>
                   </div>
-                  <Switch checked={t.is_active} />
-                  <Button variant="ghost" size="icon" className="h-8 w-8"><Settings className="h-4 w-4" /></Button>
+                  <Switch checked={t.is_active ?? false} onCheckedChange={() => toggleActive.mutate(t)} />
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(t)}><Settings className="h-4 w-4" /></Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => del.mutate(t.id)}><Trash2 className="h-4 w-4" /></Button>
                 </CardContent>
               </Card>
             ))}
           </div>
         ) : <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No triggers yet</CardContent></Card>}
       </div>
+
+      <Dialog open={open} onOpenChange={(v) => { if (!v) closeDialog(); else setOpen(true); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{editing ? "Edit Trigger" : "New Trigger"}</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2"><Label>Name</Label><Input value={name} onChange={e => setName(e.target.value)} placeholder="Trigger name" /></div>
+            <div className="space-y-2"><Label>Event</Label>
+              <Select value={event} onValueChange={setEvent}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{events.map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}</SelectContent></Select>
+            </div>
+            <div className="space-y-2"><Label>Action</Label>
+              <Select value={action} onValueChange={setAction}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{actions.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent></Select>
+            </div>
+          </div>
+          <DialogFooter><Button variant="outline" onClick={closeDialog}>Cancel</Button><Button onClick={() => save.mutate()} disabled={!name.trim() || save.isPending}>{editing ? "Save" : "Create"}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
