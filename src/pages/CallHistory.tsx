@@ -8,7 +8,7 @@ import { Play, FileText, Download, Mic, Clock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { format, isToday } from "date-fns";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 
 const outcomeColor: Record<string, string> = {
   sales_inquiry: "bg-green-500/10 text-green-600", support: "bg-blue-500/10 text-blue-600",
@@ -22,11 +22,43 @@ const CallHistory = () => {
   const { data: calls } = useQuery({
     queryKey: ["call-history"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("calls").select("*, leads(first_name, last_name, phone)").order("created_at", { ascending: false }).limit(100);
+      const { data, error } = await supabase.from("calls").select("*, leads(id, first_name, last_name, phone, ai_summary, note)").order("created_at", { ascending: false }).limit(200);
       if (error) throw error;
       return data;
     },
   });
+
+  const { data: tags } = useQuery({
+    queryKey: ["tags"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("tags").select("*");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const { data: leadTags } = useQuery({
+    queryKey: ["lead-tags"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("lead_tags").select("*");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  // Build lead → tag names map
+  const leadTagMap = useMemo(() => {
+    const map: Record<string, { name: string; color: string }[]> = {};
+    if (!leadTags || !tags) return map;
+    for (const lt of leadTags) {
+      const tag = tags.find(t => t.id === lt.tag_id);
+      if (tag) {
+        if (!map[lt.lead_id]) map[lt.lead_id] = [];
+        map[lt.lead_id].push({ name: tag.name, color: tag.color || "blue" });
+      }
+    }
+    return map;
+  }, [leadTags, tags]);
 
   const allCalls = calls || [];
   const todayCalls = allCalls.filter((c) => isToday(new Date(c.created_at))).length;
@@ -66,41 +98,62 @@ const CallHistory = () => {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Lead</TableHead>
+                    <TableHead>Contact</TableHead>
                     <TableHead>Phone</TableHead>
+                    <TableHead>Tags</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Duration</TableHead>
                     <TableHead>Intent</TableHead>
                     <TableHead>Sentiment</TableHead>
+                    <TableHead>Notes / Summary</TableHead>
                     <TableHead>Recording</TableHead>
                     <TableHead></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {allCalls.map((c: any) => (
-                    <TableRow key={c.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setSelected(c)}>
-                      <TableCell className="font-medium">{c.leads?.first_name} {c.leads?.last_name}</TableCell>
-                      <TableCell className="text-muted-foreground">{c.leads?.phone}</TableCell>
-                      <TableCell className="text-muted-foreground text-xs">{format(new Date(c.created_at), "MMM d, h:mm a")}</TableCell>
-                      <TableCell>{Math.floor((c.duration_seconds || 0) / 60)}:{String((c.duration_seconds || 0) % 60).padStart(2, "0")}</TableCell>
-                      <TableCell><Badge variant="secondary" className={outcomeColor[c.detected_intent || "unknown"] || outcomeColor.unknown}>{c.detected_intent || "unknown"}</Badge></TableCell>
-                      <TableCell>{c.sentiment_score != null ? <span className={c.sentiment_score >= 70 ? "text-green-600" : c.sentiment_score >= 50 ? "text-yellow-600" : "text-red-500"}>{c.sentiment_score}%</span> : "—"}</TableCell>
-                      <TableCell>
-                        {c.recording_url && c.recording_url.trim() !== "" ? (
-                          <Mic className="h-3.5 w-3.5 text-primary" />
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {(c.recording_url || c.transcript) && (
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setSelected(c); }}>
-                            {c.recording_url ? <Play className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {allCalls.map((c: any) => {
+                    const cTags = leadTagMap[c.leads?.id] || [];
+                    return (
+                      <TableRow key={c.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setSelected(c)}>
+                        <TableCell className="font-medium">{c.leads?.first_name} {c.leads?.last_name}</TableCell>
+                        <TableCell className="text-muted-foreground">{c.leads?.phone}</TableCell>
+                        <TableCell>
+                          {cTags.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {cTags.map((t, i) => (
+                                <span key={i} className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">{t.name}</span>
+                              ))}
+                            </div>
+                          ) : <span className="text-muted-foreground/30">—</span>}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-xs">{format(new Date(c.created_at), "MMM d, h:mm a")}</TableCell>
+                        <TableCell>{Math.floor((c.duration_seconds || 0) / 60)}:{String((c.duration_seconds || 0) % 60).padStart(2, "0")}</TableCell>
+                        <TableCell><Badge variant="secondary" className={outcomeColor[c.detected_intent || "unknown"] || outcomeColor.unknown}>{(c.detected_intent || "unknown").replace(/_/g, " ")}</Badge></TableCell>
+                        <TableCell>{c.sentiment_score != null ? <span className={c.sentiment_score >= 70 ? "text-green-600" : c.sentiment_score >= 50 ? "text-yellow-600" : "text-red-500"}>{c.sentiment_score}%</span> : "—"}</TableCell>
+                        <TableCell className="max-w-[200px]">
+                          {c.leads?.ai_summary ? (
+                            <span className="text-xs text-muted-foreground line-clamp-2" title={c.leads.ai_summary}>{c.leads.ai_summary}</span>
+                          ) : c.leads?.note ? (
+                            <span className="text-xs text-muted-foreground line-clamp-2" title={c.leads.note}>{c.leads.note}</span>
+                          ) : <span className="text-muted-foreground/30">—</span>}
+                        </TableCell>
+                        <TableCell>
+                          {c.recording_url && c.recording_url.trim() !== "" ? (
+                            <Mic className="h-3.5 w-3.5 text-primary" />
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {(c.recording_url || c.transcript) && (
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setSelected(c); }}>
+                              {c.recording_url ? <Play className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             ) : <p className="text-sm text-muted-foreground text-center py-8">No calls yet</p>}
@@ -121,7 +174,7 @@ const CallHistory = () => {
                 <span>{format(new Date(selected.created_at), "MMM d, yyyy h:mm a")}</span>
                 <span>•</span>
                 <span>{Math.floor((selected.duration_seconds || 0) / 60)}:{String((selected.duration_seconds || 0) % 60).padStart(2, "0")}</span>
-                {selected.detected_intent && <><span>•</span><Badge variant="secondary" className="text-xs">{selected.detected_intent}</Badge></>}
+                {selected.detected_intent && <><span>•</span><Badge variant="secondary" className="text-xs">{selected.detected_intent.replace(/_/g, " ")}</Badge></>}
                 {selected.sentiment_score != null && (
                   <>
                     <span>•</span>
@@ -131,6 +184,23 @@ const CallHistory = () => {
                   </>
                 )}
               </div>
+
+              {/* AI Summary */}
+              {selected.leads?.ai_summary && (
+                <div className="p-3 rounded-lg bg-primary/5 border border-primary/20">
+                  <p className="text-xs font-medium text-primary mb-1">AI Summary</p>
+                  <p className="text-sm text-foreground/90">{selected.leads.ai_summary}</p>
+                </div>
+              )}
+
+              {/* Tags */}
+              {leadTagMap[selected.leads?.id]?.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {leadTagMap[selected.leads.id].map((t, i) => (
+                    <Badge key={i} variant="outline" className="text-xs">{t.name}</Badge>
+                  ))}
+                </div>
+              )}
 
               {selected.recording_url && selected.recording_url.trim() !== "" && (
                 <div className="space-y-2">
