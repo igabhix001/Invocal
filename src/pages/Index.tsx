@@ -65,6 +65,16 @@ const Index = () => {
 
   const makeWebCall = useCallback(async (lead: Lead): Promise<{ transcript: string; durationSeconds: number; recordingUrl: string } | null> => {
     try {
+      // Request microphone permission before starting the call
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(track => track.stop()); // Release immediately, SDK will request its own
+      } catch (micErr) {
+        console.error("Microphone permission denied:", micErr);
+        toast.error("Microphone access is required for calls. Please allow microphone access and try again.");
+        return null;
+      }
+
       // 1. Get web call access token from our edge function
       const { data, error } = await supabase.functions.invoke("retell-web-call", {
         body: {
