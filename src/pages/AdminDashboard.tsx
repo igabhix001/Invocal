@@ -29,6 +29,8 @@ const AdminDashboard = () => {
   const [roles, setRoles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchUsers, setSearchUsers] = useState("");
+  const [retellAgentId, setRetellAgentId] = useState("");
+  const [savingAgentId, setSavingAgentId] = useState(false);
   const [searchLeads, setSearchLeads] = useState("");
 
   useEffect(() => {
@@ -42,18 +44,36 @@ const AdminDashboard = () => {
   }, [isAdmin, adminLoading, navigate]);
 
   const fetchAll = async () => {
-    const [profilesRes, leadsRes, callsRes, rolesRes] = await Promise.all([
+    const [profilesRes, leadsRes, callsRes, rolesRes, settingsRes] = await Promise.all([
       supabase.from("profiles").select("*").order("created_at", { ascending: false }),
       supabase.from("leads").select("*").order("created_at", { ascending: false }),
       supabase.from("calls").select("*").order("created_at", { ascending: false }),
       supabase.from("user_roles").select("*"),
+      supabase.from("app_settings").select("*").eq("key", "retell_agent_id").maybeSingle(),
     ]);
 
     setUsers(profilesRes.data || []);
     setLeads(leadsRes.data || []);
     setCalls(callsRes.data || []);
     setRoles(rolesRes.data || []);
+    if (settingsRes.data?.value) setRetellAgentId(settingsRes.data.value);
     setLoading(false);
+  };
+
+  const handleSaveAgentId = async () => {
+    setSavingAgentId(true);
+    const { error } = await supabase.from("app_settings").upsert({
+      key: "retell_agent_id",
+      value: retellAgentId,
+      updated_at: new Date().toISOString(),
+      updated_by: user?.id,
+    });
+    setSavingAgentId(false);
+    if (error) {
+      toast.error("Failed to save Agent ID");
+    } else {
+      toast.success("Agent ID saved");
+    }
   };
 
   const getUserRole = (userId: string) => {
@@ -277,15 +297,21 @@ const AdminDashboard = () => {
                 <CardHeader>
                   <CardTitle className="text-base">AI Calling Configuration</CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <div className="rounded-lg bg-accent/50 border border-border p-4 text-sm space-y-2">
-                    <p className="text-muted-foreground">Backend secrets are configured securely and cannot be viewed here.</p>
-                    <ul className="space-y-1 text-xs">
-                      <li>• <span className="font-mono">RETELL_API_KEY</span> — Configured ✓</li>
-                      <li>• <span className="font-mono">RETELL_AGENT_ID</span> — Required</li>
-                      <li>• <span className="font-mono">RETELL_FROM_NUMBER</span> — Required</li>
-                      <li>• <span className="font-mono">LOVABLE_API_KEY</span> — Configured ✓</li>
-                    </ul>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Retell Agent ID</label>
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="agent_xxxxxxxxxxxxxxxx"
+                        value={retellAgentId}
+                        onChange={(e) => setRetellAgentId(e.target.value)}
+                        className="font-mono text-sm"
+                      />
+                      <Button onClick={handleSaveAgentId} disabled={savingAgentId} size="sm">
+                        {savingAgentId ? "Saving..." : "Save"}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Find this in your Retell dashboard under Agents.</p>
                   </div>
                 </CardContent>
               </Card>

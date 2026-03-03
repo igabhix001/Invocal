@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -20,16 +21,31 @@ serve(async (req) => {
     }
 
     const { agent_id, metadata } = await req.json();
-    const retellAgentId = agent_id || Deno.env.get('RETELL_AGENT_ID');
+
+    // Try to get agent_id from: request body -> database settings -> env var
+    let retellAgentId = agent_id;
+
+    if (!retellAgentId) {
+      const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+      const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+      const supabase = createClient(supabaseUrl, supabaseKey);
+
+      const { data } = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('key', 'retell_agent_id')
+        .maybeSingle();
+
+      retellAgentId = data?.value || Deno.env.get('RETELL_AGENT_ID');
+    }
 
     if (!retellAgentId) {
       return new Response(
-        JSON.stringify({ error: 'RETELL_AGENT_ID not configured' }),
+        JSON.stringify({ error: 'RETELL_AGENT_ID not configured. Set it in Admin > Settings.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    // Create a web call — this returns an access_token for WebRTC
     const response = await fetch('https://api.retellai.com/v2/create-web-call', {
       method: 'POST',
       headers: {
