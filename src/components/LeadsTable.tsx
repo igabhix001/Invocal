@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { FileText } from "lucide-react";
 
 export interface Lead {
-  id: number;
+  id: string;
   firstName: string;
   lastName: string;
   phone: string;
@@ -18,8 +19,9 @@ export interface Lead {
 
 interface LeadsTableProps {
   leads: Lead[];
-  currentCallId?: number | null;
-  onUpdateLead?: (id: number, field: keyof Lead, value: string) => void;
+  currentCallId?: string | null;
+  onUpdateLead?: (id: string, field: keyof Lead, value: string) => void;
+  onViewTranscript?: (lead: Lead) => void;
 }
 
 const StatusBadge = ({ status }: { status: string }) => {
@@ -109,7 +111,7 @@ const columns = [
 
 const EDITABLE_FIELDS: (keyof Lead)[] = ["note", "followUp", "timePreference", "reached", "interested"];
 
-const LeadsTable = ({ leads, currentCallId, onUpdateLead }: LeadsTableProps) => {
+const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript }: LeadsTableProps) => {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Table */}
@@ -174,11 +176,24 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead }: LeadsTableProps) => 
                     <EditableCell value={lead.followUp} onSave={(v) => onUpdateLead(lead.id, "followUp", v)} />
                   ) : lead.followUp}
                 </td>
-                <td className="px-3 py-2 text-xs text-muted-foreground">
+                <td className="px-3 py-2 border-r border-border text-xs text-muted-foreground">
                   {onUpdateLead ? (
                     <EditableCell value={lead.note} onSave={(v) => onUpdateLead(lead.id, "note", v)} />
                   ) : lead.note}
                 </td>
+                {onViewTranscript && (
+                  <td className="px-3 py-2 text-center">
+                    {lead.status === "Called" && (
+                      <button
+                        onClick={() => onViewTranscript(lead)}
+                        className="text-primary hover:text-primary/70 transition-colors"
+                        title="View transcript"
+                      >
+                        <FileText className="h-4 w-4" />
+                      </button>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
             {leads.length === 0 && (
