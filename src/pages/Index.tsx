@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import DashboardLayout from "@/components/DashboardLayout";
 import LeadsTable from "@/components/LeadsTable";
 import LeadsFilter from "@/components/LeadsFilter";
-import CsvImport from "@/components/CsvImport";
+
 import AnalyticsBar from "@/components/AnalyticsBar";
 import CallTranscriptDialog from "@/components/CallTranscriptDialog";
 import AIChatPanel from "@/components/AIChatPanel";
@@ -82,7 +82,6 @@ const Index = () => {
           statusFilter={statusFilter} onStatusFilterChange={setStatusFilter}
           consentFilter={consentFilter} onConsentFilterChange={setConsentFilter}
         />
-        <CsvImport onImport={(newLeads) => importLeads(newLeads)} />
       </div>
 
       <div className="flex flex-1 overflow-hidden">

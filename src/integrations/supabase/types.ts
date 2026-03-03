@@ -514,6 +514,74 @@ export type Database = {
         }
         Relationships: []
       }
+      list_custom_fields: {
+        Row: {
+          created_at: string | null
+          field_name: string
+          field_order: number | null
+          id: string
+          list_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          field_name: string
+          field_order?: number | null
+          id?: string
+          list_id: string
+        }
+        Update: {
+          created_at?: string | null
+          field_name?: string
+          field_order?: number | null
+          id?: string
+          list_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "list_custom_fields_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "contact_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      list_member_custom_values: {
+        Row: {
+          field_id: string
+          id: string
+          list_member_id: string
+          value: string | null
+        }
+        Insert: {
+          field_id: string
+          id?: string
+          list_member_id: string
+          value?: string | null
+        }
+        Update: {
+          field_id?: string
+          id?: string
+          list_member_id?: string
+          value?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "list_member_custom_values_field_id_fkey"
+            columns: ["field_id"]
+            isOneToOne: false
+            referencedRelation: "list_custom_fields"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "list_member_custom_values_list_member_id_fkey"
+            columns: ["list_member_id"]
+            isOneToOne: false
+            referencedRelation: "list_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       list_members: {
         Row: {
           created_at: string

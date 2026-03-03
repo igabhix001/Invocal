@@ -6,12 +6,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Plus, Users } from "lucide-react";
+import { Search, Plus, Users, Upload } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
+import CsvImport from "@/components/CsvImport";
 
 const Contacts = () => {
   const qc = useQueryClient();
@@ -19,6 +20,8 @@ const Contacts = () => {
   const [assignOpen, setAssignOpen] = useState(false);
   const [selectedList, setSelectedList] = useState("");
   const [search, setSearch] = useState("");
+  const [importListId, setImportListId] = useState("");
+  const [importPickerOpen, setImportPickerOpen] = useState(false);
 
   const { data: leads } = useQuery({
     queryKey: ["contacts"],
@@ -91,6 +94,13 @@ const Contacts = () => {
             <Users className="h-4 w-4 mr-1" />Add to List ({selected.length})
           </Button>
         )}
+        {importListId ? (
+          <CsvImport listId={importListId} onComplete={() => { qc.invalidateQueries({ queryKey: ["contacts"] }); qc.invalidateQueries({ queryKey: ["list-members"] }); setImportListId(""); }} />
+        ) : (
+          <Button size="sm" variant="outline" onClick={() => setImportPickerOpen(true)}>
+            <Upload className="h-4 w-4 mr-1" />Import CSV
+          </Button>
+        )}
         <Button size="sm"><Plus className="h-4 w-4 mr-1" />Add Contact</Button>
       </div>
     }>
@@ -150,6 +160,25 @@ const Contacts = () => {
           <DialogFooter>
             <Button variant="outline" onClick={() => setAssignOpen(false)}>Cancel</Button>
             <Button onClick={() => assignToList.mutate()} disabled={!selectedList || assignToList.isPending}>Add to List</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Import CSV — pick list first */}
+      <Dialog open={importPickerOpen} onOpenChange={setImportPickerOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Select a list for CSV import</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Imported contacts will be added to this list.</p>
+          <Select value={importListId} onValueChange={setImportListId}>
+            <SelectTrigger><SelectValue placeholder="Select a list" /></SelectTrigger>
+            <SelectContent>
+              {(lists || []).map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {(!lists || lists.length === 0) && <p className="text-xs text-muted-foreground">No lists yet. Create one on the Lists page first.</p>}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setImportPickerOpen(false); setImportListId(""); }}>Cancel</Button>
+            <Button disabled={!importListId} onClick={() => setImportPickerOpen(false)}>Continue</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

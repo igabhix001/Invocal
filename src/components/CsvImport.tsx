@@ -4,12 +4,16 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { Lead } from "@/components/LeadsTable";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 
 interface CsvImportProps {
-  onImport: (leads: Omit<Lead, "id">[]) => void;
+  listId: string;
+  onComplete: () => void;
 }
 
 const parseCsvLine = (line: string): string[] => {
@@ -32,27 +36,30 @@ const parseCsvLine = (line: string): string[] => {
 };
 
 const LEAD_FIELDS = [
-  { key: "firstName", label: "First Name", required: true },
-  { key: "lastName", label: "Last Name" },
-  { key: "phone", label: "Phone", required: true },
-  { key: "reason", label: "Reason" },
-  { key: "consent", label: "Consent" },
-  { key: "status", label: "Status" },
-  { key: "reached", label: "Reached" },
-  { key: "interested", label: "Interested" },
-  { key: "timePreference", label: "Time Preference" },
-  { key: "followUp", label: "Follow Up" },
-  { key: "note", label: "Note" },
+  { key: "firstName", label: "First Name", column: "first_name", required: true },
+  { key: "lastName", label: "Last Name", column: "last_name" },
+  { key: "phone", label: "Phone", column: "phone", required: true },
+  { key: "reason", label: "Reason", column: "reason" },
+  { key: "consent", label: "Consent", column: "consent" },
+  { key: "status", label: "Status", column: "status" },
+  { key: "reached", label: "Reached", column: "reached" },
+  { key: "interested", label: "Interested", column: "interested" },
+  { key: "timePreference", label: "Time Preference", column: "time_preference" },
+  { key: "followUp", label: "Follow Up", column: "follow_up" },
+  { key: "note", label: "Note", column: "note" },
 ] as const;
 
 const SKIP = "__skip__";
 
-const CsvImport = ({ onImport }: CsvImportProps) => {
+const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
+  const { user } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
   const [csvRows, setCsvRows] = useState<string[][]>([]);
   const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [customFields, setCustomFields] = useState<{ csvIndex: number; name: string; enabled: boolean }[]>([]);
+  const [importing, setImporting] = useState(false);
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -72,52 +79,139 @@ const CsvImport = ({ onImport }: CsvImportProps) => {
       setCsvHeaders(headers);
       setCsvRows(rows);
 
-      // Auto-map by fuzzy match
+      // Auto-map standard fields
       const autoMap: Record<string, string> = {};
+      const mappedIndices = new Set<number>();
+
       LEAD_FIELDS.forEach((f) => {
         const lower = f.label.toLowerCase().replace(/\s+/g, "");
-        const match = headers.findIndex((h) => h.toLowerCase().replace(/\s+/g, "").includes(lower) || h.toLowerCase().replace(/\s+/g, "").includes(f.key.toLowerCase()));
-        autoMap[f.key] = match >= 0 ? String(match) : SKIP;
+        const match = headers.findIndex(
+          (h) =>
+            h.toLowerCase().replace(/\s+/g, "").includes(lower) ||
+            h.toLowerCase().replace(/\s+/g, "").includes(f.key.toLowerCase())
+        );
+        if (match >= 0) {
+          autoMap[f.key] = String(match);
+          mappedIndices.add(match);
+        } else {
+          autoMap[f.key] = SKIP;
+        }
       });
       setMapping(autoMap);
+
+      // Detect unmapped columns as custom field candidates
+      const extras = headers
+        .map((h, i) => ({ csvIndex: i, name: h, enabled: true }))
+        .filter((_, i) => !mappedIndices.has(i));
+      setCustomFields(extras);
+
       setOpen(true);
     };
     reader.readAsText(file);
     if (inputRef.current) inputRef.current.value = "";
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
+    if (!user) return;
     if (mapping.firstName === SKIP || mapping.phone === SKIP) {
       toast.error("First Name and Phone are required mappings.");
       return;
     }
 
-    const leads: Omit<Lead, "id">[] = csvRows.map((cols) => {
-      const get = (key: string) => {
+    setImporting(true);
+    try {
+      const get = (row: string[], key: string) => {
         const idx = mapping[key];
         if (!idx || idx === SKIP) return "";
-        return cols[Number(idx)] || "";
+        return row[Number(idx)] || "";
       };
-      return {
-        firstName: get("firstName"),
-        lastName: get("lastName"),
-        phone: get("phone"),
-        reason: get("reason"),
-        consent: get("consent") ? get("consent").toUpperCase() === "TRUE" : true,
-        status: get("status") || "Waiting to be called",
-        reached: get("reached"),
-        interested: get("interested"),
-        timePreference: get("timePreference"),
-        followUp: get("followUp"),
-        note: get("note"),
-      };
-    });
 
-    onImport(leads);
-    setOpen(false);
-    setCsvHeaders([]);
-    setCsvRows([]);
-    setMapping({});
+      // 1. Create leads
+      const leadsToInsert = csvRows.map((cols) => ({
+        first_name: get(cols, "firstName"),
+        last_name: get(cols, "lastName"),
+        phone: get(cols, "phone"),
+        reason: get(cols, "reason"),
+        consent: get(cols, "consent") ? get(cols, "consent").toUpperCase() === "TRUE" : true,
+        status: get(cols, "status") || "Waiting to be called",
+        reached: get(cols, "reached"),
+        interested: get(cols, "interested"),
+        time_preference: get(cols, "timePreference"),
+        follow_up: get(cols, "followUp"),
+        note: get(cols, "note"),
+        user_id: user.id,
+      }));
+
+      const { data: insertedLeads, error: leadsErr } = await supabase
+        .from("leads")
+        .insert(leadsToInsert)
+        .select("id");
+      if (leadsErr) throw leadsErr;
+
+      // 2. Create list_members
+      const membersToInsert = (insertedLeads || []).map((l) => ({
+        list_id: listId,
+        lead_id: l.id,
+      }));
+      const { data: insertedMembers, error: membersErr } = await supabase
+        .from("list_members")
+        .insert(membersToInsert)
+        .select("id");
+      if (membersErr) throw membersErr;
+
+      // 3. Handle custom fields
+      const enabledCustom = customFields.filter((cf) => cf.enabled);
+      if (enabledCustom.length > 0 && insertedMembers) {
+        // Create custom field definitions
+        const fieldsToInsert = enabledCustom.map((cf, i) => ({
+          list_id: listId,
+          field_name: cf.name,
+          field_order: i,
+        }));
+
+        const { data: createdFields, error: fieldsErr } = await supabase
+          .from("list_custom_fields")
+          .upsert(fieldsToInsert, { onConflict: "list_id,field_name" })
+          .select("id, field_name");
+        if (fieldsErr) throw fieldsErr;
+
+        // Create custom values for each member
+        const fieldMap = new Map((createdFields || []).map((f) => [f.field_name, f.id]));
+        const valuesToInsert: { list_member_id: string; field_id: string; value: string }[] = [];
+
+        insertedMembers.forEach((member, rowIdx) => {
+          enabledCustom.forEach((cf) => {
+            const fieldId = fieldMap.get(cf.name);
+            if (fieldId) {
+              valuesToInsert.push({
+                list_member_id: member.id,
+                field_id: fieldId,
+                value: csvRows[rowIdx]?.[cf.csvIndex] || "",
+              });
+            }
+          });
+        });
+
+        if (valuesToInsert.length > 0) {
+          const { error: valsErr } = await supabase
+            .from("list_member_custom_values")
+            .insert(valuesToInsert);
+          if (valsErr) throw valsErr;
+        }
+      }
+
+      toast.success(`Imported ${insertedLeads?.length || 0} contacts`);
+      setOpen(false);
+      setCsvHeaders([]);
+      setCsvRows([]);
+      setMapping({});
+      setCustomFields([]);
+      onComplete();
+    } catch (err: any) {
+      toast.error(err.message || "Import failed");
+    } finally {
+      setImporting(false);
+    }
   };
 
   const previewRows = csvRows.slice(0, 3);
@@ -130,12 +224,13 @@ const CsvImport = ({ onImport }: CsvImportProps) => {
         Import CSV
       </Button>
 
-      <Dialog open={open} onOpenChange={(v) => { if (!v) { setOpen(false); setCsvHeaders([]); setCsvRows([]); } }}>
-        <DialogContent className="max-w-2xl">
+      <Dialog open={open} onOpenChange={(v) => { if (!v) { setOpen(false); setCsvHeaders([]); setCsvRows([]); setCustomFields([]); } }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-auto">
           <DialogHeader><DialogTitle>Map CSV Columns</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Match your CSV columns to lead fields. {csvRows.length} rows detected.</p>
+          <p className="text-sm text-muted-foreground">{csvRows.length} rows detected. Match your CSV columns to contact fields.</p>
 
-          <div className="space-y-3 max-h-[50vh] overflow-auto">
+          <div className="space-y-3">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Standard Fields</p>
             {LEAD_FIELDS.map((f) => (
               <div key={f.key} className="flex items-center gap-3">
                 <Label className="w-32 text-right text-sm shrink-0">
@@ -154,6 +249,31 @@ const CsvImport = ({ onImport }: CsvImportProps) => {
             ))}
           </div>
 
+          {customFields.length > 0 && (
+            <div className="space-y-3 border-t pt-4 mt-4">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Extra Columns → Custom Fields</p>
+              <p className="text-xs text-muted-foreground">These CSV columns don't match standard fields. Enable them to save as custom fields on this list.</p>
+              {customFields.map((cf, i) => (
+                <div key={cf.csvIndex} className="flex items-center gap-3">
+                  <Checkbox
+                    checked={cf.enabled}
+                    onCheckedChange={(v) =>
+                      setCustomFields((prev) => prev.map((x, j) => j === i ? { ...x, enabled: !!v } : x))
+                    }
+                  />
+                  <Input
+                    value={cf.name}
+                    onChange={(e) =>
+                      setCustomFields((prev) => prev.map((x, j) => j === i ? { ...x, name: e.target.value } : x))
+                    }
+                    className="flex-1 h-8"
+                  />
+                  <span className="text-xs text-muted-foreground shrink-0">from "{csvHeaders[cf.csvIndex]}"</span>
+                </div>
+              ))}
+            </div>
+          )}
+
           {previewRows.length > 0 && (
             <div className="mt-2">
               <p className="text-xs font-medium text-muted-foreground mb-1">Preview (first 3 rows)</p>
@@ -164,6 +284,9 @@ const CsvImport = ({ onImport }: CsvImportProps) => {
                       {LEAD_FIELDS.filter((f) => mapping[f.key] !== SKIP).map((f) => (
                         <TableHead key={f.key} className="text-xs whitespace-nowrap">{f.label}</TableHead>
                       ))}
+                      {customFields.filter(cf => cf.enabled).map(cf => (
+                        <TableHead key={cf.csvIndex} className="text-xs whitespace-nowrap text-primary">{cf.name}</TableHead>
+                      ))}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -171,6 +294,9 @@ const CsvImport = ({ onImport }: CsvImportProps) => {
                       <TableRow key={ri}>
                         {LEAD_FIELDS.filter((f) => mapping[f.key] !== SKIP).map((f) => (
                           <TableCell key={f.key} className="text-xs py-1">{row[Number(mapping[f.key])] || ""}</TableCell>
+                        ))}
+                        {customFields.filter(cf => cf.enabled).map(cf => (
+                          <TableCell key={cf.csvIndex} className="text-xs py-1">{row[cf.csvIndex] || ""}</TableCell>
                         ))}
                       </TableRow>
                     ))}
@@ -182,7 +308,9 @@ const CsvImport = ({ onImport }: CsvImportProps) => {
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={handleConfirm}>Import {csvRows.length} Rows</Button>
+            <Button onClick={handleConfirm} disabled={importing}>
+              {importing ? "Importing..." : `Import ${csvRows.length} Rows`}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
