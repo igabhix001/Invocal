@@ -21,6 +21,11 @@ export interface Lead {
   timePreference: string;
   followUp: string;
   note: string;
+  aiScore?: number | null;
+  aiSummary?: string | null;
+  lastCallIntent?: string | null;
+  lastCallSentiment?: number | null;
+  lastCallDate?: string | null;
 }
 
 export interface ListInfo {
@@ -79,12 +84,17 @@ type CellAddress = { row: number; col: number };
 const columns = [
   { key: "firstName", label: "First Name", width: "w-28", editable: true },
   { key: "lastName", label: "Last Name", width: "w-28", editable: true },
-  { key: "phone", label: "Phone Number", width: "w-32", editable: true },
-  { key: "reason", label: "Reason", width: "w-48", editable: true },
-  { key: "consent", label: "Consent", width: "w-20", editable: true },
+  { key: "phone", label: "Phone", width: "w-32", editable: true },
   { key: "status", label: "Status", width: "w-40", editable: true },
   { key: "lists", label: "Lists", width: "w-36", editable: false },
   { key: "tags", label: "Tags", width: "w-36", editable: false },
+  { key: "lastCallIntent", label: "Intent", width: "w-28", editable: false },
+  { key: "lastCallSentiment", label: "Sentiment", width: "w-24", editable: false },
+  { key: "lastCallDate", label: "Last Called", width: "w-28", editable: false },
+  { key: "aiScore", label: "AI Score", width: "w-20", editable: false },
+  { key: "aiSummary", label: "AI Summary", width: "w-48", editable: false },
+  { key: "reason", label: "Reason", width: "w-48", editable: true },
+  { key: "consent", label: "Consent", width: "w-20", editable: true },
   { key: "reached", label: "Reached?", width: "w-24", editable: true },
   { key: "interested", label: "Interested?", width: "w-24", editable: true },
   { key: "timePreference", label: "Time Preference", width: "w-32", editable: true },
@@ -304,6 +314,64 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
                 <span key={t.id} className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">{t.name}</span>
               ))}
             </div>
+          ) : <span className="text-muted-foreground/30">—</span>}
+        </td>
+      );
+    }
+    // Intent column
+    if (col.key === "lastCallIntent") {
+      const intent = lead.lastCallIntent;
+      const intentColors: Record<string, string> = {
+        sales_inquiry: "bg-green-500/10 text-green-600",
+        support: "bg-blue-500/10 text-blue-600",
+        billing: "bg-yellow-500/10 text-yellow-600",
+        wrong_number: "bg-red-500/10 text-red-600",
+      };
+      return (
+        <td key={col.key} className={baseClass} onClick={handleClick}>
+          {intent ? (
+            <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${intentColors[intent] || "bg-muted text-muted-foreground"}`}>
+              {intent.replace(/_/g, " ")}
+            </span>
+          ) : <span className="text-muted-foreground/30">—</span>}
+        </td>
+      );
+    }
+    // Sentiment column
+    if (col.key === "lastCallSentiment") {
+      const s = lead.lastCallSentiment;
+      return (
+        <td key={col.key} className={baseClass} onClick={handleClick}>
+          {s != null ? (
+            <span className={`text-xs font-medium ${s >= 70 ? "text-green-600" : s >= 50 ? "text-yellow-600" : "text-red-500"}`}>{s}%</span>
+          ) : <span className="text-muted-foreground/30">—</span>}
+        </td>
+      );
+    }
+    // Last Called column
+    if (col.key === "lastCallDate") {
+      return (
+        <td key={col.key} className={`${baseClass} text-muted-foreground`} onClick={handleClick}>
+          {lead.lastCallDate ? new Date(lead.lastCallDate).toLocaleDateString() : <span className="text-muted-foreground/30">—</span>}
+        </td>
+      );
+    }
+    // AI Score column
+    if (col.key === "aiScore") {
+      return (
+        <td key={col.key} className={baseClass} onClick={handleClick}>
+          {lead.aiScore != null ? (
+            <span className={`text-xs font-bold ${lead.aiScore >= 70 ? "text-green-600" : lead.aiScore >= 40 ? "text-yellow-600" : "text-red-500"}`}>{lead.aiScore}</span>
+          ) : <span className="text-muted-foreground/30">—</span>}
+        </td>
+      );
+    }
+    // AI Summary column
+    if (col.key === "aiSummary") {
+      return (
+        <td key={col.key} className={`${baseClass} text-muted-foreground`} onClick={handleClick} title={lead.aiSummary || ""}>
+          {lead.aiSummary ? (
+            <span className="line-clamp-2 text-[11px]">{lead.aiSummary}</span>
           ) : <span className="text-muted-foreground/30">—</span>}
         </td>
       );
