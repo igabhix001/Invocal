@@ -1,6 +1,9 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
-import { FileText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FileText, Trash2, Plus, X } from "lucide-react";
 
 export interface Lead {
   id: string;
@@ -23,6 +26,8 @@ interface LeadsTableProps {
   onUpdateLead?: (id: string, field: keyof Lead, value: string) => void;
   onViewTranscript?: (lead: Lead) => void;
   onLeadClick?: (lead: Lead) => void;
+  onAddLead?: (lead: Omit<Lead, "id">) => void;
+  onDeleteLeads?: (ids: string[]) => void;
 }
 
 const StatusBadge = ({ status }: { status: string }) => {
@@ -32,7 +37,6 @@ const StatusBadge = ({ status }: { status: string }) => {
     "Called": "bg-[hsl(var(--status-success))]/10 text-[hsl(var(--status-success))] border-[hsl(var(--status-success))]/20",
     "Failed": "bg-[hsl(var(--status-failed))]/10 text-[hsl(var(--status-failed))] border-[hsl(var(--status-failed))]/20",
   };
-
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${variants[status] || variants["Waiting to be called"]}`}>
       {status}
@@ -49,7 +53,6 @@ const ConsentBadge = ({ value }: { value: boolean }) => (
 type CellAddress = { row: number; col: number };
 
 const columns = [
-  { key: "id", label: "", width: "w-10", editable: false },
   { key: "firstName", label: "First Name", width: "w-28", editable: false },
   { key: "lastName", label: "Last Name", width: "w-28", editable: false },
   { key: "phone", label: "Phone Number", width: "w-32", editable: false },
@@ -63,12 +66,20 @@ const columns = [
   { key: "note", label: "Note", width: "w-48", editable: true },
 ];
 
-const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLeadClick }: LeadsTableProps) => {
+const EMPTY_NEW_LEAD = {
+  firstName: "", lastName: "", phone: "", reason: "",
+  consent: true, status: "Waiting to be called",
+  reached: "", interested: "", timePreference: "", followUp: "", note: "",
+};
+
+const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLeadClick, onAddLead, onDeleteLeads }: LeadsTableProps) => {
   const [selected, setSelected] = useState<CellAddress | null>(null);
   const [editing, setEditing] = useState<CellAddress | null>(null);
   const [draft, setDraft] = useState("");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [showAddRow, setShowAddRow] = useState(false);
+  const [newLead, setNewLead] = useState(EMPTY_NEW_LEAD);
   const inputRef = useRef<HTMLInputElement>(null);
-  const tableRef = useRef<HTMLDivElement>(null);
 
   const isEditable = (col: number) => columns[col]?.editable && !!onUpdateLead;
 
@@ -89,9 +100,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
     setEditing(null);
   }, [editing, draft, leads, onUpdateLead]);
 
-  const cancelEdit = useCallback(() => {
-    setEditing(null);
-  }, []);
+  const cancelEdit = useCallback(() => { setEditing(null); }, []);
 
   const getCellValue = (lead: Lead, col: number): string => {
     const field = columns[col].key as keyof Lead;
@@ -100,71 +109,45 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
 
   const moveSelection = useCallback((dRow: number, dCol: number) => {
     setSelected(prev => {
-      if (!prev) return { row: 0, col: 1 };
+      if (!prev) return { row: 0, col: 0 };
       const newRow = Math.max(0, Math.min(leads.length - 1, prev.row + dRow));
-      const newCol = Math.max(1, Math.min(columns.length - 1, prev.col + dCol));
+      const newCol = Math.max(0, Math.min(columns.length - 1, prev.col + dCol));
       return { row: newRow, col: newCol };
     });
   }, [leads.length]);
 
-  // Focus input when editing starts
   useEffect(() => {
-    if (editing && inputRef.current) {
-      inputRef.current.focus();
-    }
+    if (editing && inputRef.current) inputRef.current.focus();
   }, [editing]);
 
-  // Keyboard navigation
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // If editing, only handle escape/enter/tab
+      if (showAddRow) return; // let add row handle its own keys
+
       if (editing) {
         if (e.key === "Escape") { cancelEdit(); e.preventDefault(); }
         if (e.key === "Enter") { commitEdit(); moveSelection(1, 0); e.preventDefault(); }
-        if (e.key === "Tab") {
-          e.preventDefault();
-          commitEdit();
-          moveSelection(0, e.shiftKey ? -1 : 1);
-        }
+        if (e.key === "Tab") { e.preventDefault(); commitEdit(); moveSelection(0, e.shiftKey ? -1 : 1); }
         return;
       }
-
       if (!selected) return;
-
       switch (e.key) {
         case "ArrowUp": moveSelection(-1, 0); e.preventDefault(); break;
         case "ArrowDown": moveSelection(1, 0); e.preventDefault(); break;
         case "ArrowLeft": moveSelection(0, -1); e.preventDefault(); break;
         case "ArrowRight": moveSelection(0, 1); e.preventDefault(); break;
-        case "Tab":
-          e.preventDefault();
-          moveSelection(0, e.shiftKey ? -1 : 1);
-          break;
+        case "Tab": e.preventDefault(); moveSelection(0, e.shiftKey ? -1 : 1); break;
         case "Enter":
-          if (isEditable(selected.col)) {
-            startEditing(selected.row, selected.col, getCellValue(leads[selected.row], selected.col));
-          }
-          e.preventDefault();
-          break;
-        case "Escape":
-          setSelected(null);
-          e.preventDefault();
-          break;
+          if (isEditable(selected.col)) startEditing(selected.row, selected.col, getCellValue(leads[selected.row], selected.col));
+          e.preventDefault(); break;
+        case "Escape": setSelected(null); e.preventDefault(); break;
         case "F2":
-          if (isEditable(selected.col)) {
-            startEditing(selected.row, selected.col, getCellValue(leads[selected.row], selected.col));
-          }
-          e.preventDefault();
-          break;
-        case "Delete":
-        case "Backspace":
-          if (isEditable(selected.col)) {
-            startEditing(selected.row, selected.col, "");
-          }
-          e.preventDefault();
-          break;
+          if (isEditable(selected.col)) startEditing(selected.row, selected.col, getCellValue(leads[selected.row], selected.col));
+          e.preventDefault(); break;
+        case "Delete": case "Backspace":
+          if (isEditable(selected.col)) startEditing(selected.row, selected.col, "");
+          e.preventDefault(); break;
         default:
-          // Start typing to edit (single printable char)
           if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && isEditable(selected.col)) {
             startEditing(selected.row, selected.col, "");
             setDraft(e.key);
@@ -172,30 +155,45 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
           }
       }
     };
-
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [selected, editing, leads, moveSelection, startEditing, commitEdit, cancelEdit]);
+  }, [selected, editing, leads, showAddRow, moveSelection, startEditing, commitEdit, cancelEdit]);
 
-  const isCellSelected = (row: number, col: number) =>
-    selected?.row === row && selected?.col === col;
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
 
-  const isCellEditing = (row: number, col: number) =>
-    editing?.row === row && editing?.col === col;
+  const toggleAll = () => {
+    if (selectedIds.size === leads.length) setSelectedIds(new Set());
+    else setSelectedIds(new Set(leads.map(l => l.id)));
+  };
 
-  const isRowSelected = (row: number) => selected?.row === row;
+  const handleBulkDelete = () => {
+    if (selectedIds.size === 0) return;
+    onDeleteLeads?.(Array.from(selectedIds));
+    setSelectedIds(new Set());
+  };
+
+  const handleAddLead = () => {
+    if (!newLead.firstName || !newLead.phone) return;
+    onAddLead?.(newLead);
+    setNewLead(EMPTY_NEW_LEAD);
+    setShowAddRow(false);
+  };
+
+  const isCellSelected = (r: number, c: number) => selected?.row === r && selected?.col === c;
+  const isCellEditing = (r: number, c: number) => editing?.row === r && editing?.col === c;
 
   const renderCell = (lead: Lead, rowIdx: number, col: typeof columns[number], colIdx: number) => {
     const isSelected = isCellSelected(rowIdx, colIdx);
     const isEdit = isCellEditing(rowIdx, colIdx);
     const field = col.key as keyof Lead;
-
-    // Selection outline (Google Sheets blue border)
-    const selectionClass = isSelected && !isEdit
-      ? "ring-2 ring-primary ring-inset"
-      : "";
-
-    const baseClass = `px-3 py-1.5 border-r border-border text-xs cursor-cell select-none relative ${selectionClass}`;
+    const selClass = isSelected && !isEdit ? "ring-2 ring-primary ring-inset" : "";
+    const baseClass = `px-3 py-1.5 border-r border-border text-xs cursor-cell select-none relative ${selClass}`;
 
     if (isEdit) {
       return (
@@ -211,55 +209,16 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
       );
     }
 
-    const handleClick = () => {
-      setSelected({ row: rowIdx, col: colIdx });
-      if (editing) commitEdit();
-    };
-
+    const handleClick = () => { setSelected({ row: rowIdx, col: colIdx }); if (editing) commitEdit(); };
     const handleDoubleClick = () => {
-      if (isEditable(colIdx)) {
-        startEditing(rowIdx, colIdx, getCellValue(lead, colIdx));
-      } else if (colIdx <= 1) {
-        onLeadClick?.(lead);
-      }
+      if (isEditable(colIdx)) startEditing(rowIdx, colIdx, getCellValue(lead, colIdx));
+      else if (colIdx === 0) onLeadClick?.(lead);
     };
 
-    // Special renders
-    if (col.key === "id") {
-      return (
-        <td key={col.key} className={`${baseClass} text-muted-foreground font-mono`} onClick={handleClick} onDoubleClick={() => onLeadClick?.(lead)}>
-          {rowIdx + 1}
-        </td>
-      );
-    }
-    if (col.key === "consent") {
-      return (
-        <td key={col.key} className={`${baseClass} text-center`} onClick={handleClick}>
-          <ConsentBadge value={lead.consent} />
-        </td>
-      );
-    }
-    if (col.key === "status") {
-      return (
-        <td key={col.key} className={`${baseClass}`} onClick={handleClick}>
-          <StatusBadge status={lead.status} />
-        </td>
-      );
-    }
-    if (col.key === "firstName") {
-      return (
-        <td key={col.key} className={`${baseClass} font-medium`} onClick={handleClick} onDoubleClick={handleDoubleClick}>
-          {lead.firstName}
-        </td>
-      );
-    }
-    if (col.key === "phone") {
-      return (
-        <td key={col.key} className={`${baseClass} font-mono`} onClick={handleClick}>
-          {lead.phone}
-        </td>
-      );
-    }
+    if (col.key === "consent") return <td key={col.key} className={`${baseClass} text-center`} onClick={handleClick}><ConsentBadge value={lead.consent} /></td>;
+    if (col.key === "status") return <td key={col.key} className={baseClass} onClick={handleClick}><StatusBadge status={lead.status} /></td>;
+    if (col.key === "firstName") return <td key={col.key} className={`${baseClass} font-medium`} onClick={handleClick} onDoubleClick={handleDoubleClick}>{lead.firstName}</td>;
+    if (col.key === "phone") return <td key={col.key} className={`${baseClass} font-mono`} onClick={handleClick}>{lead.phone}</td>;
 
     return (
       <td key={col.key} className={`${baseClass} text-muted-foreground`} onClick={handleClick} onDoubleClick={handleDoubleClick}>
@@ -268,23 +227,43 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
     );
   };
 
+  const hasSelection = selectedIds.size > 0;
+
   return (
-    <div className="flex-1 flex flex-col overflow-hidden" ref={tableRef}>
+    <div className="flex-1 flex flex-col overflow-hidden">
+      {/* Bulk actions bar */}
+      {hasSelection && (
+        <div className="flex items-center gap-3 px-4 py-2 bg-primary/5 border-b border-primary/20 text-sm">
+          <span className="font-medium text-primary">{selectedIds.size} selected</span>
+          {onDeleteLeads && (
+            <Button variant="destructive" size="sm" className="h-7 gap-1 text-xs" onClick={handleBulkDelete}>
+              <Trash2 className="h-3.5 w-3.5" /> Delete
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" className="h-7 text-xs ml-auto" onClick={() => setSelectedIds(new Set())}>
+            Clear selection
+          </Button>
+        </div>
+      )}
+
       <div className="flex-1 overflow-auto">
         <table className="w-full text-sm border-collapse">
           <thead>
             <tr className="bg-accent/50">
+              <th className="w-10 px-3 py-2 border-b border-r border-border sticky top-0 bg-accent/50 z-20">
+                <Checkbox
+                  checked={leads.length > 0 && selectedIds.size === leads.length}
+                  onCheckedChange={toggleAll}
+                  className="h-3.5 w-3.5"
+                />
+              </th>
+              <th className="w-8 px-2 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border sticky top-0 bg-accent/50 z-20">#</th>
               {columns.map((col) => (
-                <th
-                  key={col.key}
-                  className={`${col.width} px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border last:border-r-0 sticky top-0 bg-accent/50 z-20`}
-                >
+                <th key={col.key} className={`${col.width} px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border last:border-r-0 sticky top-0 bg-accent/50 z-20`}>
                   {col.label}
                 </th>
               ))}
-              {onViewTranscript && (
-                <th className="w-10 px-3 py-2 text-center text-xs uppercase tracking-wider text-muted-foreground border-b sticky top-0 bg-accent/50 z-20" />
-              )}
+              {onViewTranscript && <th className="w-10 px-3 py-2 border-b sticky top-0 bg-accent/50 z-20" />}
             </tr>
           </thead>
           <tbody>
@@ -292,22 +271,30 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
               <tr
                 key={lead.id}
                 className={`border-b border-border transition-colors ${
-                  lead.id === currentCallId
-                    ? "bg-primary/5"
-                    : isRowSelected(rowIdx)
-                    ? "bg-primary/[0.02]"
-                    : "hover:bg-accent/30"
+                  lead.id === currentCallId ? "bg-primary/5"
+                  : selectedIds.has(lead.id) ? "bg-primary/[0.04]"
+                  : selected?.row === rowIdx ? "bg-primary/[0.02]"
+                  : "hover:bg-accent/30"
                 }`}
               >
+                <td className="px-3 py-1.5 border-r border-border">
+                  <Checkbox
+                    checked={selectedIds.has(lead.id)}
+                    onCheckedChange={() => toggleSelect(lead.id)}
+                    className="h-3.5 w-3.5"
+                  />
+                </td>
+                <td
+                  className="px-2 py-1.5 border-r border-border text-xs text-muted-foreground font-mono cursor-pointer"
+                  onClick={() => onLeadClick?.(lead)}
+                >
+                  {rowIdx + 1}
+                </td>
                 {columns.map((col, colIdx) => renderCell(lead, rowIdx, col, colIdx))}
                 {onViewTranscript && (
                   <td className="px-3 py-1.5 text-center">
                     {lead.status === "Called" && (
-                      <button
-                        onClick={() => onViewTranscript(lead)}
-                        className="text-primary hover:text-primary/70 transition-colors"
-                        title="View transcript"
-                      >
+                      <button onClick={() => onViewTranscript(lead)} className="text-primary hover:text-primary/70 transition-colors" title="View transcript">
                         <FileText className="h-4 w-4" />
                       </button>
                     )}
@@ -315,10 +302,43 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
                 )}
               </tr>
             ))}
-            {leads.length === 0 && (
+
+            {/* Inline add row */}
+            {showAddRow && (
+              <tr className="border-b border-border bg-primary/[0.02]">
+                <td className="px-3 py-1.5 border-r border-border" />
+                <td className="px-2 py-1.5 border-r border-border text-xs text-primary font-mono">+</td>
+                <td className="px-1 py-1 border-r border-border">
+                  <Input className="h-7 text-xs" placeholder="First name *" value={newLead.firstName} onChange={(e) => setNewLead(p => ({ ...p, firstName: e.target.value }))} autoFocus />
+                </td>
+                <td className="px-1 py-1 border-r border-border">
+                  <Input className="h-7 text-xs" placeholder="Last name" value={newLead.lastName} onChange={(e) => setNewLead(p => ({ ...p, lastName: e.target.value }))} />
+                </td>
+                <td className="px-1 py-1 border-r border-border">
+                  <Input className="h-7 text-xs" placeholder="Phone *" value={newLead.phone} onChange={(e) => setNewLead(p => ({ ...p, phone: e.target.value }))} />
+                </td>
+                <td className="px-1 py-1 border-r border-border">
+                  <Input className="h-7 text-xs" placeholder="Reason" value={newLead.reason} onChange={(e) => setNewLead(p => ({ ...p, reason: e.target.value }))} />
+                </td>
+                <td className="px-3 py-1.5 border-r border-border text-center"><ConsentBadge value={true} /></td>
+                <td className="px-3 py-1.5 border-r border-border"><StatusBadge status="Waiting to be called" /></td>
+                <td colSpan={5} className="px-3 py-1.5 border-r border-border">
+                  <div className="flex gap-2 items-center">
+                    <Button size="sm" className="h-7 text-xs gap-1" onClick={handleAddLead} disabled={!newLead.firstName || !newLead.phone}>
+                      <Plus className="h-3 w-3" /> Add
+                    </Button>
+                    <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setShowAddRow(false); setNewLead(EMPTY_NEW_LEAD); }}>
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            )}
+
+            {leads.length === 0 && !showAddRow && (
               <tr>
-                <td colSpan={columns.length} className="px-4 py-12 text-center text-muted-foreground">
-                  No leads found. Import a CSV or adjust your filters.
+                <td colSpan={columns.length + 3} className="px-4 py-12 text-center text-muted-foreground">
+                  No leads found. Import a CSV or add one manually.
                 </td>
               </tr>
             )}
@@ -328,7 +348,13 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
 
       {/* Bottom bar */}
       <div className="flex items-center gap-3 px-4 py-2 bg-card border-t border-border">
-        <button className="text-muted-foreground hover:text-foreground text-lg leading-none">+</button>
+        <button
+          className="text-muted-foreground hover:text-primary text-lg leading-none transition-colors"
+          onClick={() => setShowAddRow(true)}
+          title="Add lead"
+        >
+          +
+        </button>
         <Badge variant="outline" className="text-xs font-medium bg-primary/5 text-primary border-primary/20">
           leads
         </Badge>
