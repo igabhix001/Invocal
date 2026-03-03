@@ -20,7 +20,7 @@ import CampaignDetail from "./pages/CampaignDetail";
 import CallHistory from "./pages/CallHistory";
 
 import VoicemailDrops from "./pages/VoicemailDrops";
-import Contacts from "./pages/Contacts";
+
 import Lists from "./pages/Lists";
 import Tags from "./pages/Tags";
 import ImportExport from "./pages/ImportExport";
@@ -90,7 +90,7 @@ const App = () => (
             <Route path="/voicemail-drops" element={<P><VoicemailDrops /></P>} />
             {/* Lead Management */}
             <Route path="/leads/:id" element={<P><LeadDetail /></P>} />
-            <Route path="/contacts" element={<P><Contacts /></P>} />
+            
             <Route path="/lists" element={<P><Lists /></P>} />
             <Route path="/tags" element={<P><Tags /></P>} />
             <Route path="/import-export" element={<P><ImportExport /></P>} />

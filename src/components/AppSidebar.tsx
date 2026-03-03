@@ -13,7 +13,7 @@ import {
   History,
   Mic,
   Voicemail,
-  Contact,
+  
   List,
   Tag,
   ArrowUpDown,
@@ -62,7 +62,7 @@ const coreOps = [
 ];
 
 const leadMgmt = [
-  { title: "Contacts", url: "/contacts", icon: Contact },
+  
   { title: "Lists", url: "/lists", icon: List },
   { title: "Tags", url: "/tags", icon: Tag },
   { title: "Import / Export", url: "/import-export", icon: ArrowUpDown },
