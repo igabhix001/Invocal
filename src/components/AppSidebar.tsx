@@ -58,7 +58,6 @@ const coreOps = [
   { title: "Leads", url: "/", icon: Users },
   { title: "Campaigns", url: "/campaigns", icon: Megaphone },
   { title: "Call History", url: "/call-history", icon: History },
-  { title: "Recordings", url: "/recordings", icon: Mic },
   { title: "Voicemail Drops", url: "/voicemail-drops", icon: Voicemail },
 ];
 

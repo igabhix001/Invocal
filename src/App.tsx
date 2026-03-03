@@ -18,7 +18,7 @@ import Dashboard from "./pages/Dashboard";
 import Campaigns from "./pages/Campaigns";
 import CampaignDetail from "./pages/CampaignDetail";
 import CallHistory from "./pages/CallHistory";
-import Recordings from "./pages/Recordings";
+
 import VoicemailDrops from "./pages/VoicemailDrops";
 import Contacts from "./pages/Contacts";
 import Lists from "./pages/Lists";
@@ -86,7 +86,7 @@ const App = () => (
             <Route path="/campaigns" element={<P><Campaigns /></P>} />
             <Route path="/campaigns/:id" element={<P><CampaignDetail /></P>} />
             <Route path="/call-history" element={<P><CallHistory /></P>} />
-            <Route path="/recordings" element={<P><Recordings /></P>} />
+            
             <Route path="/voicemail-drops" element={<P><VoicemailDrops /></P>} />
             {/* Lead Management */}
             <Route path="/leads/:id" element={<P><LeadDetail /></P>} />
