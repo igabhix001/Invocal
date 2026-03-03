@@ -8,37 +8,38 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Play, Pause, Pencil, Trash2, Phone } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Plus, Play, Pause, Pencil, Trash2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { useLeads } from "@/hooks/useLeads";
-import { useCalls } from "@/hooks/useCalls";
-import { useState, useCallback, useRef } from "react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 const statusColor: Record<string, string> = {
-  Active: "bg-green-500/10 text-green-600", Paused: "bg-yellow-500/10 text-yellow-600",
-  Completed: "bg-primary/10 text-primary", Draft: "bg-muted text-muted-foreground",
+  Active: "bg-green-500/10 text-green-600",
+  Paused: "bg-yellow-500/10 text-yellow-600",
+  Completed: "bg-primary/10 text-primary",
+  Draft: "bg-muted text-muted-foreground",
 };
+
+const ALL_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const Campaigns = () => {
   const { user } = useAuth();
   const qc = useQueryClient();
-  const { leads, updateLead, updateLeadLocal } = useLeads();
-  const { addCall } = useCalls();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [name, setName] = useState("");
   const [status, setStatus] = useState("Draft");
-
-  // Calling state
-  const [isCalling, setIsCalling] = useState(false);
-  const [callingCampaignId, setCallingCampaignId] = useState<string | null>(null);
-  const [callStatus, setCallStatus] = useState("");
-  const stopRef = useRef(false);
+  const [listId, setListId] = useState<string>("");
+  const [scriptId, setScriptId] = useState<string>("");
+  const [scheduleDays, setScheduleDays] = useState<string[]>(["Mon", "Tue", "Wed", "Thu", "Fri"]);
+  const [startTime, setStartTime] = useState("09:00");
+  const [endTime, setEndTime] = useState("17:00");
+  const [dailyLimit, setDailyLimit] = useState(50);
 
   const { data: campaigns } = useQuery({
     queryKey: ["campaigns"],
@@ -58,17 +59,65 @@ const Campaigns = () => {
     },
   });
 
+  const { data: contactLists } = useQuery({
+    queryKey: ["contact-lists"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("contact_lists").select("*").order("name");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const { data: scripts } = useQuery({
+    queryKey: ["call-scripts"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("call_scripts").select("*").eq("is_active", true).order("name");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const syncCampaignLeads = async (campaignId: string, newListId: string | null) => {
+    if (!newListId) return;
+    const { data: members } = await supabase.from("list_members").select("lead_id").eq("list_id", newListId);
+    if (!members || members.length === 0) return;
+    const { data: existing } = await supabase.from("campaign_leads").select("lead_id").eq("campaign_id", campaignId);
+    const existingIds = new Set((existing || []).map((e) => e.lead_id));
+    const newRows = members.filter((m) => !existingIds.has(m.lead_id)).map((m) => ({ campaign_id: campaignId, lead_id: m.lead_id }));
+    if (newRows.length > 0) {
+      await supabase.from("campaign_leads").insert(newRows);
+    }
+  };
+
   const save = useMutation({
     mutationFn: async () => {
+      const payload: any = {
+        name,
+        status,
+        list_id: listId || null,
+        script_id: scriptId || null,
+        schedule_days: scheduleDays,
+        schedule_start_time: startTime,
+        schedule_end_time: endTime,
+        daily_call_limit: dailyLimit,
+      };
       if (editing) {
-        const { error } = await supabase.from("campaigns").update({ name, status }).eq("id", editing.id);
+        const { error } = await supabase.from("campaigns").update(payload).eq("id", editing.id);
         if (error) throw error;
+        if (listId && listId !== editing.list_id) await syncCampaignLeads(editing.id, listId);
       } else {
-        const { error } = await supabase.from("campaigns").insert({ name, status, user_id: user!.id });
+        payload.user_id = user!.id;
+        const { data, error } = await supabase.from("campaigns").insert(payload).select().single();
         if (error) throw error;
+        if (listId && data) await syncCampaignLeads(data.id, listId);
       }
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["campaigns"] }); closeDialog(); toast.success(editing ? "Campaign updated" : "Campaign created"); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["campaigns"] });
+      qc.invalidateQueries({ queryKey: ["campaign-leads"] });
+      closeDialog();
+      toast.success(editing ? "Campaign updated" : "Campaign created");
+    },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -77,7 +126,10 @@ const Campaigns = () => {
       const { error } = await supabase.from("campaigns").delete().eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["campaigns"] }); toast.success("Campaign deleted"); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["campaigns"] });
+      toast.success("Campaign deleted");
+    },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -90,65 +142,35 @@ const Campaigns = () => {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["campaigns"] }),
   });
 
-  const closeDialog = () => { setOpen(false); setEditing(null); setName(""); setStatus("Draft"); };
-  const openEdit = (c: any) => { setEditing(c); setName(c.name); setStatus(c.status); setOpen(true); };
+  const closeDialog = () => {
+    setOpen(false);
+    setEditing(null);
+    setName("");
+    setStatus("Draft");
+    setListId("");
+    setScriptId("");
+    setScheduleDays(["Mon", "Tue", "Wed", "Thu", "Fri"]);
+    setStartTime("09:00");
+    setEndTime("17:00");
+    setDailyLimit(50);
+  };
 
-  const makeOutboundCall = useCallback(async (lead: any) => {
-    try {
-      setCallStatus(`Calling ${lead.firstName} at ${lead.phone}...`);
-      const { data, error } = await supabase.functions.invoke("retell-call", {
-        body: {
-          phone_number: lead.phone,
-          metadata: { lead_id: lead.id, first_name: lead.firstName, last_name: lead.lastName, phone: lead.phone, reason: lead.reason },
-        },
-      });
-      if (error || !data?.success) {
-        toast.error(`Failed: ${lead.firstName} — ${data?.error || error?.message || "Failed"}`);
-        setCallStatus("");
-        return null;
-      }
-      const call = data.call;
-      setCallStatus("");
-      return { transcript: call.transcript || "", durationSeconds: call.duration_seconds || 0, recordingUrl: call.recording_url || "" };
-    } catch (err) {
-      setCallStatus("");
-      return null;
-    }
-  }, []);
+  const openEdit = (c: any) => {
+    setEditing(c);
+    setName(c.name);
+    setStatus(c.status);
+    setListId(c.list_id || "");
+    setScriptId(c.script_id || "");
+    setScheduleDays(c.schedule_days || ["Mon", "Tue", "Wed", "Thu", "Fri"]);
+    setStartTime(c.schedule_start_time || "09:00");
+    setEndTime(c.schedule_end_time || "17:00");
+    setDailyLimit(c.daily_call_limit || 50);
+    setOpen(true);
+  };
 
-  const handleStartCalling = useCallback(async (campaignId: string) => {
-    if (isCalling) { stopRef.current = true; return; }
-    const cls = (campaignLeads || []).filter(cl => cl.campaign_id === campaignId);
-    const campaignLeadIds = cls.map(cl => cl.lead_id);
-    const waitingLeads = leads.filter(l => campaignLeadIds.includes(l.id) && l.status === "Waiting to be called" && l.consent);
-    if (waitingLeads.length === 0) { toast.info("No consented leads waiting in this campaign."); return; }
-
-    stopRef.current = false;
-    setIsCalling(true);
-    setCallingCampaignId(campaignId);
-    toast.success(`Starting calls — ${waitingLeads.length} leads in queue.`);
-
-    for (const lead of waitingLeads) {
-      if (stopRef.current) { toast.info("Calling stopped."); break; }
-      updateLeadLocal(lead.id, { status: "Calling..." });
-      const result = await makeOutboundCall(lead);
-      if (result) {
-        await updateLead(lead.id, "status", "Called");
-        await addCall(lead.id, result.transcript, result.durationSeconds, result.recordingUrl);
-        await supabase.from("campaign_leads").update({ called: true }).eq("campaign_id", campaignId).eq("lead_id", lead.id);
-        toast.success(`✅ Finished call with ${lead.firstName}`);
-      } else {
-        await updateLead(lead.id, "status", "Failed");
-      }
-      await sleep(1500);
-      if (stopRef.current) break;
-    }
-    setIsCalling(false);
-    setCallingCampaignId(null);
-    setCallStatus("");
-    qc.invalidateQueries({ queryKey: ["campaign-leads"] });
-    if (!stopRef.current) toast.success("All campaign leads called!");
-  }, [isCalling, campaignLeads, leads, updateLead, updateLeadLocal, addCall, makeOutboundCall, qc]);
+  const toggleDay = (day: string) => {
+    setScheduleDays((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]));
+  };
 
   const enriched = campaigns?.map((c) => {
     const cls = campaignLeads?.filter((cl) => cl.campaign_id === c.id) || [];
@@ -166,10 +188,7 @@ const Campaigns = () => {
 
   return (
     <DashboardLayout title="Campaigns" subtitle="Manage calling campaigns" actions={
-      <div className="flex items-center gap-2">
-        {callStatus && <span className="text-xs text-primary animate-pulse flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{callStatus}</span>}
-        <Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" />New Campaign</Button>
-      </div>
+      <Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" />New Campaign</Button>
     }>
       <div className="flex-1 overflow-auto p-4 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
@@ -185,23 +204,13 @@ const Campaigns = () => {
                 <TableHeader><TableRow><TableHead>Campaign</TableHead><TableHead>Status</TableHead><TableHead>Leads</TableHead><TableHead>Called</TableHead><TableHead>Converted</TableHead><TableHead>Progress</TableHead><TableHead></TableHead></TableRow></TableHeader>
                 <TableBody>
                   {enriched.map(c => (
-                    <TableRow key={c.id}>
+                    <TableRow key={c.id} className="cursor-pointer" onClick={() => navigate(`/campaigns/${c.id}`)}>
                       <TableCell className="font-medium">{c.name}</TableCell>
                       <TableCell><Badge variant="secondary" className={statusColor[c.status] || ""}>{c.status}</Badge></TableCell>
                       <TableCell>{c.totalLeads}</TableCell><TableCell>{c.called}</TableCell><TableCell>{c.converted}</TableCell>
                       <TableCell><div className="flex items-center gap-2"><Progress value={c.progress} className="w-20 h-2" /><span className="text-xs text-muted-foreground">{c.progress}%</span></div></TableCell>
                       <TableCell>
-                        <div className="flex gap-1">
-                          <Button
-                            variant={isCalling && callingCampaignId === c.id ? "destructive" : "default"}
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={() => handleStartCalling(c.id)}
-                            disabled={c.totalLeads === 0 || (isCalling && callingCampaignId !== c.id)}
-                            title={c.totalLeads === 0 ? "Add leads to campaign first" : isCalling && callingCampaignId === c.id ? "Stop calling" : "Start calling"}
-                          >
-                            <Phone className="h-4 w-4" />
-                          </Button>
+                        <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => toggleStatus.mutate(c)}>{c.status === "Active" ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</Button>
                           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(c)}><Pencil className="h-4 w-4" /></Button>
                           <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => del.mutate(c.id)}><Trash2 className="h-4 w-4" /></Button>
@@ -217,13 +226,39 @@ const Campaigns = () => {
       </div>
 
       <Dialog open={open} onOpenChange={(v) => { if (!v) closeDialog(); else setOpen(true); }}>
-        <DialogContent>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{editing ? "Edit Campaign" : "New Campaign"}</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2"><Label>Name</Label><Input value={name} onChange={e => setName(e.target.value)} placeholder="Campaign name" /></div>
             <div className="space-y-2"><Label>Status</Label>
               <Select value={status} onValueChange={setStatus}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Draft">Draft</SelectItem><SelectItem value="Active">Active</SelectItem><SelectItem value="Paused">Paused</SelectItem><SelectItem value="Completed">Completed</SelectItem></SelectContent></Select>
             </div>
+            <div className="space-y-2"><Label>Contact List</Label>
+              <Select value={listId} onValueChange={setListId}><SelectTrigger><SelectValue placeholder="Select a list" /></SelectTrigger><SelectContent>
+                {contactLists?.map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
+              </SelectContent></Select>
+            </div>
+            <div className="space-y-2"><Label>AI Agent / Script</Label>
+              <Select value={scriptId} onValueChange={setScriptId}><SelectTrigger><SelectValue placeholder="Select an agent" /></SelectTrigger><SelectContent>
+                {scripts?.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+              </SelectContent></Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Schedule Days</Label>
+              <div className="flex flex-wrap gap-2">
+                {ALL_DAYS.map(day => (
+                  <label key={day} className="flex items-center gap-1.5 text-sm cursor-pointer">
+                    <Checkbox checked={scheduleDays.includes(day)} onCheckedChange={() => toggleDay(day)} />
+                    {day}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2"><Label>Start Time</Label><Input type="time" value={startTime} onChange={e => setStartTime(e.target.value)} /></div>
+              <div className="space-y-2"><Label>End Time</Label><Input type="time" value={endTime} onChange={e => setEndTime(e.target.value)} /></div>
+            </div>
+            <div className="space-y-2"><Label>Daily Call Limit</Label><Input type="number" min={1} value={dailyLimit} onChange={e => setDailyLimit(Number(e.target.value))} /></div>
           </div>
           <DialogFooter><Button variant="outline" onClick={closeDialog}>Cancel</Button><Button onClick={() => save.mutate()} disabled={!name.trim() || save.isPending}>{editing ? "Save" : "Create"}</Button></DialogFooter>
         </DialogContent>
