@@ -14,29 +14,92 @@ export type Database = {
   }
   public: {
     Tables: {
-      calls: {
+      call_scripts: {
         Row: {
           created_at: string
-          duration_seconds: number | null
+          created_by: string | null
+          escalation_rules: Json | null
+          greeting: string
           id: string
-          lead_id: string
-          recording_url: string | null
-          transcript: string | null
+          industry: string | null
+          intent: Database["public"]["Enums"]["call_intent"]
+          is_active: boolean
+          name: string
+          objection_responses: Json | null
+          qualification_questions: Json | null
+          system_prompt: string
+          updated_at: string
         }
         Insert: {
           created_at?: string
-          duration_seconds?: number | null
+          created_by?: string | null
+          escalation_rules?: Json | null
+          greeting?: string
           id?: string
-          lead_id: string
-          recording_url?: string | null
-          transcript?: string | null
+          industry?: string | null
+          intent: Database["public"]["Enums"]["call_intent"]
+          is_active?: boolean
+          name: string
+          objection_responses?: Json | null
+          qualification_questions?: Json | null
+          system_prompt?: string
+          updated_at?: string
         }
         Update: {
           created_at?: string
+          created_by?: string | null
+          escalation_rules?: Json | null
+          greeting?: string
+          id?: string
+          industry?: string | null
+          intent?: Database["public"]["Enums"]["call_intent"]
+          is_active?: boolean
+          name?: string
+          objection_responses?: Json | null
+          qualification_questions?: Json | null
+          system_prompt?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      calls: {
+        Row: {
+          call_quality_score: number | null
+          created_at: string
+          detected_intent: string | null
+          duration_seconds: number | null
+          id: string
+          intent_confidence: number | null
+          lead_id: string
+          recording_url: string | null
+          script_id: string | null
+          sentiment_score: number | null
+          transcript: string | null
+        }
+        Insert: {
+          call_quality_score?: number | null
+          created_at?: string
+          detected_intent?: string | null
           duration_seconds?: number | null
           id?: string
+          intent_confidence?: number | null
+          lead_id: string
+          recording_url?: string | null
+          script_id?: string | null
+          sentiment_score?: number | null
+          transcript?: string | null
+        }
+        Update: {
+          call_quality_score?: number | null
+          created_at?: string
+          detected_intent?: string | null
+          duration_seconds?: number | null
+          id?: string
+          intent_confidence?: number | null
           lead_id?: string
           recording_url?: string | null
+          script_id?: string | null
+          sentiment_score?: number | null
           transcript?: string | null
         }
         Relationships: [
@@ -45,6 +108,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calls_script_id_fkey"
+            columns: ["script_id"]
+            isOneToOne: false
+            referencedRelation: "call_scripts"
             referencedColumns: ["id"]
           },
         ]
@@ -170,6 +240,15 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
+      call_intent:
+        | "sales_inquiry"
+        | "support"
+        | "billing"
+        | "existing_customer"
+        | "wrong_number"
+        | "emergency"
+        | "general_inquiry"
+        | "unknown"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -298,6 +377,16 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "moderator", "user"],
+      call_intent: [
+        "sales_inquiry",
+        "support",
+        "billing",
+        "existing_customer",
+        "wrong_number",
+        "emergency",
+        "general_inquiry",
+        "unknown",
+      ],
     },
   },
 } as const

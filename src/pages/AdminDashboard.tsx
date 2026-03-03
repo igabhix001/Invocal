@@ -179,6 +179,13 @@ const AdminDashboard = () => {
           </CardContent>
         </Card>
 
+        {/* Quick actions */}
+        <div className="flex gap-3 mb-8">
+          <Button variant="outline" onClick={() => navigate("/admin/scripts")}>
+            <Settings className="h-4 w-4 mr-2" /> Manage Call Scripts
+          </Button>
+        </div>
+
         <Tabs defaultValue="users">
           <TabsList className="mb-6">
             <TabsTrigger value="users" className="gap-1.5"><Users className="h-4 w-4" />Users</TabsTrigger>
