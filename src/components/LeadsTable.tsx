@@ -17,11 +17,13 @@ export interface Lead {
 
 interface LeadsTableProps {
   leads: Lead[];
+  currentCallId?: number | null;
 }
 
 const StatusBadge = ({ status }: { status: string }) => {
   const variants: Record<string, string> = {
     "Waiting to be called": "bg-[hsl(var(--status-waiting))]/10 text-[hsl(var(--status-waiting))] border-[hsl(var(--status-waiting))]/20",
+    "Calling...": "bg-primary/10 text-primary border-primary/20 animate-pulse",
     "Called": "bg-[hsl(var(--status-success))]/10 text-[hsl(var(--status-success))] border-[hsl(var(--status-success))]/20",
     "Failed": "bg-[hsl(var(--status-failed))]/10 text-[hsl(var(--status-failed))] border-[hsl(var(--status-failed))]/20",
   };
@@ -54,7 +56,7 @@ const columns = [
   { key: "note", label: "Note", width: "w-48" },
 ];
 
-const LeadsTable = ({ leads }: LeadsTableProps) => {
+const LeadsTable = ({ leads, currentCallId }: LeadsTableProps) => {
   return (
     <div className="flex-1 overflow-auto">
       {/* Spreadsheet header bar */}
@@ -83,7 +85,7 @@ const LeadsTable = ({ leads }: LeadsTableProps) => {
             {leads.map((lead, idx) => (
               <tr
                 key={lead.id}
-                className="border-b border-border hover:bg-accent/30 transition-colors"
+                className={`border-b border-border transition-colors ${lead.id === currentCallId ? "bg-primary/5 ring-1 ring-inset ring-primary/20" : "hover:bg-accent/30"}`}
               >
                 <td className="px-3 py-2 text-muted-foreground text-xs border-r border-border font-mono">
                   {idx + 2}

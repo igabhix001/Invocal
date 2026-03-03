@@ -34,9 +34,18 @@ const Sidebar = ({ onStartCalling, isCalling }: SidebarProps) => {
           className="w-full h-14 rounded-xl text-base gap-3"
           onClick={onStartCalling}
         >
-          <Phone className="h-5 w-5" />
-          {isCalling ? "Calling..." : "Start Calling"}
-          {!isCalling && <span className="ml-auto">→</span>}
+          {isCalling ? (
+            <>
+              <span className="h-3 w-3 rounded-full bg-primary-foreground animate-pulse" />
+              Stop Calling
+            </>
+          ) : (
+            <>
+              <Phone className="h-5 w-5" />
+              Start Calling
+              <span className="ml-auto">→</span>
+            </>
+          )}
         </Button>
       </div>
 
