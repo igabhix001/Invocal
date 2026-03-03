@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import Sidebar from "@/components/Sidebar";
+import DashboardLayout from "@/components/DashboardLayout";
 import LeadsTable from "@/components/LeadsTable";
 import LeadsFilter from "@/components/LeadsFilter";
 import CsvImport from "@/components/CsvImport";
@@ -13,13 +13,14 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Lead } from "@/components/LeadsTable";
 import type { CallRecord } from "@/hooks/useCalls";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Phone } from "lucide-react";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const Index = () => {
   const { leads, loading, importLeads, updateLead, updateLeadLocal } = useLeads();
   const { addCall, fetchCallsForLead } = useCalls();
-  const { signOut } = useAuth();
   const navigate = useNavigate();
 
   const [isCalling, setIsCalling] = useState(false);
@@ -78,7 +79,6 @@ const Index = () => {
       updateLeadLocal(lead.id, { status: "Calling..." });
 
       try {
-        // Call the real Retell AI edge function
         const { data, error } = await supabase.functions.invoke("retell-call", {
           body: {
             phone_number: lead.phone,
@@ -99,10 +99,8 @@ const Index = () => {
           continue;
         }
 
-        // Call initiated successfully
         await updateLead(lead.id, "status", "Called");
 
-        // Save call record
         const callData = data.call || {};
         await addCall(lead.id, callData.transcript || "", callData.duration_seconds || 0);
 
@@ -113,7 +111,6 @@ const Index = () => {
         toast.error(`Error calling ${lead.firstName}`);
       }
 
-      // Small delay between calls
       await sleep(1000);
 
       if (stopRef.current) {
@@ -162,39 +159,63 @@ const Index = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="text-center">
-          <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-muted-foreground">Loading leads...</p>
+      <DashboardLayout title="Leads">
+        <div className="flex flex-1 items-center justify-center">
+          <div className="text-center">
+            <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+            <p className="text-muted-foreground">Loading leads...</p>
+          </div>
         </div>
-      </div>
+      </DashboardLayout>
     );
   }
 
+  const callingButton = (
+    <Button
+      variant={isCalling ? "destructive" : "cta"}
+      size="sm"
+      className="gap-2"
+      onClick={handleStartCalling}
+    >
+      {isCalling ? (
+        <>
+          <span className="h-2 w-2 rounded-full bg-destructive-foreground animate-pulse" />
+          Stop Calling
+        </>
+      ) : (
+        <>
+          <Phone className="h-4 w-4" />
+          Start Calling
+        </>
+      )}
+    </Button>
+  );
+
   return (
-    <div className="flex min-h-screen bg-background flex-col md:flex-row">
-      <Sidebar onStartCalling={handleStartCalling} isCalling={isCalling} onSignOut={signOut} />
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <AnalyticsBar leads={leads} />
-        <div className="flex items-center gap-3 px-4 py-2.5 bg-card border-b border-border flex-wrap">
-          <LeadsFilter
-            search={search}
-            onSearchChange={setSearch}
-            statusFilter={statusFilter}
-            onStatusFilterChange={setStatusFilter}
-            consentFilter={consentFilter}
-            onConsentFilterChange={setConsentFilter}
-          />
-          <CsvImport onImport={handleImportCsv} />
-        </div>
-        <LeadsTable
-          leads={filteredLeads}
-          currentCallId={currentCallId}
-          onUpdateLead={handleUpdateLead}
-          onViewTranscript={handleViewTranscript}
-          onLeadClick={handleLeadClick}
+    <DashboardLayout
+      title="Leads"
+      subtitle={`${leads.length} total leads`}
+      actions={callingButton}
+    >
+      <AnalyticsBar leads={leads} />
+      <div className="flex items-center gap-3 px-4 py-2.5 bg-card border-b border-border flex-wrap">
+        <LeadsFilter
+          search={search}
+          onSearchChange={setSearch}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          consentFilter={consentFilter}
+          onConsentFilterChange={setConsentFilter}
         />
+        <CsvImport onImport={handleImportCsv} />
       </div>
+      <LeadsTable
+        leads={filteredLeads}
+        currentCallId={currentCallId}
+        onUpdateLead={handleUpdateLead}
+        onViewTranscript={handleViewTranscript}
+        onLeadClick={handleLeadClick}
+      />
 
       <CallTranscriptDialog
         open={transcriptOpen}
@@ -202,7 +223,7 @@ const Index = () => {
         lead={transcriptLead}
         calls={transcriptCalls}
       />
-    </div>
+    </DashboardLayout>
   );
 };
 

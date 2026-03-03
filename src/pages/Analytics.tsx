@@ -1,11 +1,10 @@
 import { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { Button } from "@/components/ui/button";
+import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  ArrowLeft, Phone, PhoneCall, PhoneOff, Users, ThumbsUp, UserCheck, TrendingUp,
+  Phone, PhoneCall, PhoneOff, Users, ThumbsUp, UserCheck, TrendingUp,
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -21,7 +20,6 @@ const COLORS = [
 
 const Analytics = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [leads, setLeads] = useState<any[]>([]);
   const [calls, setCalls] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -85,9 +83,11 @@ const Analytics = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-      </div>
+      <DashboardLayout title="Analytics" subtitle="Call performance and conversion insights">
+        <div className="flex flex-1 items-center justify-center">
+          <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+        </div>
+      </DashboardLayout>
     );
   }
 
@@ -101,20 +101,10 @@ const Analytics = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-5xl mx-auto px-4 py-8">
-        <div className="flex items-center gap-3 mb-8">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/")}>
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold font-display">Analytics</h1>
-            <p className="text-sm text-muted-foreground">Call performance and conversion insights</p>
-          </div>
-        </div>
-
+    <DashboardLayout title="Analytics" subtitle="Call performance and conversion insights">
+      <div className="flex-1 overflow-auto p-6 space-y-6">
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
           {statCards.map((s) => (
             <Card key={s.label}>
               <CardContent className="p-4 text-center">
@@ -126,8 +116,7 @@ const Analytics = () => {
           ))}
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2 mb-8">
-          {/* Status Pie */}
+        <div className="grid gap-6 md:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Lead Status Distribution</CardTitle>
@@ -151,7 +140,6 @@ const Analytics = () => {
             </CardContent>
           </Card>
 
-          {/* Outcome Pie */}
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Call Outcomes</CardTitle>
@@ -176,7 +164,6 @@ const Analytics = () => {
           </Card>
         </div>
 
-        {/* Daily Bar Chart */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Daily Activity</CardTitle>
@@ -201,7 +188,7 @@ const Analytics = () => {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </DashboardLayout>
   );
 };
 
