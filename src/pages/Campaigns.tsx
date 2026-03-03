@@ -4,9 +4,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Play, Pause } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, Play, Pause, Pencil, Trash2 } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useState } from "react";
+import { toast } from "sonner";
 
 const statusColor: Record<string, string> = {
   Active: "bg-green-500/10 text-green-600", Paused: "bg-yellow-500/10 text-yellow-600",
@@ -14,6 +21,13 @@ const statusColor: Record<string, string> = {
 };
 
 const Campaigns = () => {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [name, setName] = useState("");
+  const [status, setStatus] = useState("Draft");
+
   const { data: campaigns } = useQuery({
     queryKey: ["campaigns"],
     queryFn: async () => {
@@ -32,6 +46,41 @@ const Campaigns = () => {
     },
   });
 
+  const save = useMutation({
+    mutationFn: async () => {
+      if (editing) {
+        const { error } = await supabase.from("campaigns").update({ name, status }).eq("id", editing.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("campaigns").insert({ name, status, user_id: user!.id });
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["campaigns"] }); closeDialog(); toast.success(editing ? "Campaign updated" : "Campaign created"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const del = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("campaigns").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["campaigns"] }); toast.success("Campaign deleted"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const toggleStatus = useMutation({
+    mutationFn: async (c: any) => {
+      const newStatus = c.status === "Active" ? "Paused" : "Active";
+      const { error } = await supabase.from("campaigns").update({ status: newStatus }).eq("id", c.id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["campaigns"] }),
+  });
+
+  const closeDialog = () => { setOpen(false); setEditing(null); setName(""); setStatus("Draft"); };
+  const openEdit = (c: any) => { setEditing(c); setName(c.name); setStatus(c.status); setOpen(true); };
+
   const enriched = campaigns?.map((c) => {
     const cls = campaignLeads?.filter((cl) => cl.campaign_id === c.id) || [];
     const totalLeads = cls.length;
@@ -47,7 +96,7 @@ const Campaigns = () => {
   const overallConv = totalLeads > 0 ? ((totalConverted / totalLeads) * 100).toFixed(1) : "0";
 
   return (
-    <DashboardLayout title="Campaigns" subtitle="Manage calling campaigns" actions={<Button size="sm"><Plus className="h-4 w-4 mr-1" />New Campaign</Button>}>
+    <DashboardLayout title="Campaigns" subtitle="Manage calling campaigns" actions={<Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" />New Campaign</Button>}>
       <div className="flex-1 overflow-auto p-4 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           {[{ l: "Total Campaigns", v: String(enriched.length) }, { l: "Active", v: String(active) }, { l: "Total Leads", v: String(totalLeads) }, { l: "Overall Conversion", v: `${overallConv}%` }].map(s => (
@@ -67,7 +116,13 @@ const Campaigns = () => {
                       <TableCell><Badge variant="secondary" className={statusColor[c.status] || ""}>{c.status}</Badge></TableCell>
                       <TableCell>{c.totalLeads}</TableCell><TableCell>{c.called}</TableCell><TableCell>{c.converted}</TableCell>
                       <TableCell><div className="flex items-center gap-2"><Progress value={c.progress} className="w-20 h-2" /><span className="text-xs text-muted-foreground">{c.progress}%</span></div></TableCell>
-                      <TableCell><Button variant="ghost" size="icon" className="h-8 w-8">{c.status === "Active" ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</Button></TableCell>
+                      <TableCell>
+                        <div className="flex gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => toggleStatus.mutate(c)}>{c.status === "Active" ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(c)}><Pencil className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => del.mutate(c.id)}><Trash2 className="h-4 w-4" /></Button>
+                        </div>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -76,6 +131,19 @@ const Campaigns = () => {
           </CardContent>
         </Card>
       </div>
+
+      <Dialog open={open} onOpenChange={(v) => { if (!v) closeDialog(); else setOpen(true); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{editing ? "Edit Campaign" : "New Campaign"}</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2"><Label>Name</Label><Input value={name} onChange={e => setName(e.target.value)} placeholder="Campaign name" /></div>
+            <div className="space-y-2"><Label>Status</Label>
+              <Select value={status} onValueChange={setStatus}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Draft">Draft</SelectItem><SelectItem value="Active">Active</SelectItem><SelectItem value="Paused">Paused</SelectItem><SelectItem value="Completed">Completed</SelectItem></SelectContent></Select>
+            </div>
+          </div>
+          <DialogFooter><Button variant="outline" onClick={closeDialog}>Cancel</Button><Button onClick={() => save.mutate()} disabled={!name.trim() || save.isPending}>{editing ? "Save" : "Create"}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
