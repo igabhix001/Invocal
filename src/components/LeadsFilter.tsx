@@ -1,4 +1,4 @@
-import { Search, Filter } from "lucide-react";
+import { Search, Filter, Tag } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -8,6 +8,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+export interface TagOption {
+  id: string;
+  name: string;
+  color: string;
+}
+
 interface LeadsFilterProps {
   search: string;
   onSearchChange: (value: string) => void;
@@ -15,6 +21,9 @@ interface LeadsFilterProps {
   onStatusFilterChange: (value: string) => void;
   consentFilter: string;
   onConsentFilterChange: (value: string) => void;
+  tagFilter?: string;
+  onTagFilterChange?: (value: string) => void;
+  availableTags?: TagOption[];
 }
 
 const LeadsFilter = ({
@@ -24,6 +33,9 @@ const LeadsFilter = ({
   onStatusFilterChange,
   consentFilter,
   onConsentFilterChange,
+  tagFilter,
+  onTagFilterChange,
+  availableTags,
 }: LeadsFilterProps) => {
   return (
     <div className="flex items-center gap-3 flex-1">
@@ -61,6 +73,21 @@ const LeadsFilter = ({
           <SelectItem value="false">No Consent</SelectItem>
         </SelectContent>
       </Select>
+
+      {onTagFilterChange && availableTags && availableTags.length > 0 && (
+        <Select value={tagFilter || "all"} onValueChange={onTagFilterChange}>
+          <SelectTrigger className="w-[140px] h-9 text-sm">
+            <Tag className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
+            <SelectValue placeholder="Tag" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Tags</SelectItem>
+            {availableTags.map(t => (
+              <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
     </div>
   );
 };

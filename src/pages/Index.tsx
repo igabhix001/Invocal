@@ -28,6 +28,7 @@ const Index = () => {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [consentFilter, setConsentFilter] = useState("all");
+  const [tagFilter, setTagFilter] = useState("all");
 
   const [transcriptLead, setTranscriptLead] = useState<Lead | null>(null);
   const [transcriptCalls, setTranscriptCalls] = useState<CallRecord[]>([]);
@@ -36,7 +37,7 @@ const Index = () => {
   const [importPickerOpen, setImportPickerOpen] = useState(false);
   const [importListId, setImportListId] = useState("");
 
-  // Fetch lists and list members for the Lists column
+  // Fetch lists and list members
   const { data: lists } = useQuery({
     queryKey: ["contact-lists"],
     queryFn: async () => {
@@ -50,6 +51,25 @@ const Index = () => {
     queryKey: ["list-members"],
     queryFn: async () => {
       const { data, error } = await supabase.from("list_members").select("*");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  // Fetch tags and lead_tags
+  const { data: tags } = useQuery({
+    queryKey: ["tags"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("tags").select("*").order("name");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const { data: leadTags } = useQuery({
+    queryKey: ["lead-tags"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("lead_tags").select("*");
       if (error) throw error;
       return data;
     },
@@ -69,6 +89,21 @@ const Index = () => {
     return map;
   }, [listMembers, lists]);
 
+  // Build lead → tags map
+  const leadTagMap = useMemo(() => {
+    const map: Record<string, { id: string; name: string; color: string }[]> = {};
+    if (!leadTags || !tags) return map;
+    for (const lt of leadTags) {
+      const tag = tags.find(t => t.id === lt.tag_id);
+      if (tag) {
+        if (!map[lt.lead_id]) map[lt.lead_id] = [];
+        map[lt.lead_id].push({ id: tag.id, name: tag.name, color: tag.color || "blue" });
+      }
+    }
+    return map;
+  }, [leadTags, tags]);
+
+  const allTags = useMemo(() => (tags || []).map(t => ({ id: t.id, name: t.name, color: t.color || "blue" })), [tags]);
   const availableLists = useMemo(() => (lists || []).map(l => ({ id: l.id, name: l.name })), [lists]);
 
   const assignToList = useMutation({
@@ -89,6 +124,35 @@ const Index = () => {
     onError: (e: any) => toast.error(e.message),
   });
 
+  // Toggle a single tag on a lead
+  const toggleTag = useCallback(async (leadId: string, tagId: string, assigned: boolean) => {
+    if (assigned) {
+      const { error } = await supabase.from("lead_tags").insert({ lead_id: leadId, tag_id: tagId });
+      if (error) { toast.error("Failed to assign tag"); return; }
+    } else {
+      const { error } = await supabase.from("lead_tags").delete().eq("lead_id", leadId).eq("tag_id", tagId);
+      if (error) { toast.error("Failed to remove tag"); return; }
+    }
+    qc.invalidateQueries({ queryKey: ["lead-tags"] });
+  }, [qc]);
+
+  // Bulk assign tag
+  const bulkAssignTag = useCallback(async (leadIds: string[], tagId: string) => {
+    const existingSet = new Set((leadTags || []).filter(lt => lt.tag_id === tagId).map(lt => lt.lead_id));
+    const newRows = leadIds.filter(id => !existingSet.has(id)).map(id => ({ lead_id: id, tag_id: tagId }));
+    if (newRows.length === 0) { toast.info("All selected leads already have this tag."); return; }
+    const { error } = await supabase.from("lead_tags").insert(newRows);
+    if (error) { toast.error("Failed to assign tag"); return; }
+    qc.invalidateQueries({ queryKey: ["lead-tags"] });
+    toast.success(`Tagged ${newRows.length} leads`);
+  }, [leadTags, qc]);
+
+  // Build set of lead IDs that have the selected tag
+  const tagFilteredIds = useMemo(() => {
+    if (tagFilter === "all" || !leadTags) return null;
+    return new Set(leadTags.filter(lt => lt.tag_id === tagFilter).map(lt => lt.lead_id));
+  }, [tagFilter, leadTags]);
+
   const filteredLeads = useMemo(() => {
     return leads.filter((lead) => {
       const matchesSearch =
@@ -100,9 +164,10 @@ const Index = () => {
       const matchesConsent =
         consentFilter === "all" ||
         (consentFilter === "true" ? lead.consent : !lead.consent);
-      return matchesSearch && matchesStatus && matchesConsent;
+      const matchesTag = !tagFilteredIds || tagFilteredIds.has(lead.id);
+      return matchesSearch && matchesStatus && matchesConsent && matchesTag;
     });
-  }, [leads, search, statusFilter, consentFilter]);
+  }, [leads, search, statusFilter, consentFilter, tagFilteredIds]);
 
   const handleViewTranscript = useCallback(async (lead: Lead) => {
     const calls = await fetchCallsForLead(lead.id);
@@ -151,6 +216,8 @@ const Index = () => {
           search={search} onSearchChange={setSearch}
           statusFilter={statusFilter} onStatusFilterChange={setStatusFilter}
           consentFilter={consentFilter} onConsentFilterChange={setConsentFilter}
+          tagFilter={tagFilter} onTagFilterChange={setTagFilter}
+          availableTags={allTags}
         />
       </div>
 
@@ -160,6 +227,10 @@ const Index = () => {
           leadListMap={leadListMap}
           availableLists={availableLists}
           onAssignToList={(leadIds, listId) => assignToList.mutate({ leadIds, listId })}
+          leadTagMap={leadTagMap}
+          allTags={allTags}
+          onToggleTag={toggleTag}
+          onBulkAssignTag={bulkAssignTag}
           onUpdateLead={(id, field, value) => {
             if (field === "consent") {
               updateLead(id, field, value === "true");
