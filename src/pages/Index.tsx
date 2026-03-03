@@ -1,24 +1,29 @@
 import { useState, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import DashboardLayout from "@/components/DashboardLayout";
 import LeadsTable from "@/components/LeadsTable";
 import LeadsFilter from "@/components/LeadsFilter";
-
 import AnalyticsBar from "@/components/AnalyticsBar";
 import CallTranscriptDialog from "@/components/CallTranscriptDialog";
 import AIChatPanel from "@/components/AIChatPanel";
+import CsvImport from "@/components/CsvImport";
 import { useLeads } from "@/hooks/useLeads";
 import { useCalls } from "@/hooks/useCalls";
+import { supabase } from "@/integrations/supabase/client";
 import type { Lead } from "@/components/LeadsTable";
 import type { CallRecord } from "@/hooks/useCalls";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Sparkles } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sparkles, Upload } from "lucide-react";
 
 const Index = () => {
   const { leads, loading, addLead, importLeads, updateLead, updateLeadLocal, deleteLeads } = useLeads();
   const { fetchCallsForLead } = useCalls();
   const navigate = useNavigate();
+  const qc = useQueryClient();
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -28,6 +33,61 @@ const Index = () => {
   const [transcriptCalls, setTranscriptCalls] = useState<CallRecord[]>([]);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [showAI, setShowAI] = useState(false);
+  const [importPickerOpen, setImportPickerOpen] = useState(false);
+  const [importListId, setImportListId] = useState("");
+
+  // Fetch lists and list members for the Lists column
+  const { data: lists } = useQuery({
+    queryKey: ["contact-lists"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("contact_lists").select("*").order("name");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const { data: listMembers } = useQuery({
+    queryKey: ["list-members"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("list_members").select("*");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  // Build lead → list names map
+  const leadListMap = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    if (!listMembers || !lists) return map;
+    for (const m of listMembers) {
+      const listName = lists.find(l => l.id === m.list_id)?.name;
+      if (listName) {
+        if (!map[m.lead_id]) map[m.lead_id] = [];
+        map[m.lead_id].push(listName);
+      }
+    }
+    return map;
+  }, [listMembers, lists]);
+
+  const availableLists = useMemo(() => (lists || []).map(l => ({ id: l.id, name: l.name })), [lists]);
+
+  const assignToList = useMutation({
+    mutationFn: async ({ leadIds, listId }: { leadIds: string[]; listId: string }) => {
+      const existing = (listMembers || []).filter(m => m.list_id === listId).map(m => m.lead_id);
+      const newMembers = leadIds.filter(id => !existing.includes(id)).map(id => ({ list_id: listId, lead_id: id }));
+      if (newMembers.length === 0) { toast.info("All selected leads are already in this list."); return 0; }
+      const { error } = await supabase.from("list_members").insert(newMembers);
+      if (error) throw error;
+      return newMembers.length;
+    },
+    onSuccess: (count) => {
+      if (count) {
+        qc.invalidateQueries({ queryKey: ["list-members"] });
+        toast.success(`Added ${count} leads to list`);
+      }
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
 
   const filteredLeads = useMemo(() => {
     return leads.filter((lead) => {
@@ -51,6 +111,8 @@ const Index = () => {
     setTranscriptOpen(true);
   }, [fetchCallsForLead]);
 
+  const inListsCount = useMemo(() => new Set((listMembers || []).map(m => m.lead_id)).size, [listMembers]);
+
   if (loading) {
     return (
       <DashboardLayout title="Leads">
@@ -66,6 +128,14 @@ const Index = () => {
 
   const headerActions = (
     <div className="flex items-center gap-2">
+      {importListId ? (
+        <CsvImport listId={importListId} onComplete={() => { qc.invalidateQueries({ queryKey: ["list-members"] }); setImportListId(""); }} />
+      ) : (
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setImportPickerOpen(true)}>
+          <Upload className="h-4 w-4" />
+          Import CSV
+        </Button>
+      )}
       <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setShowAI(!showAI)}>
         <Sparkles className="h-4 w-4" />
         {showAI ? "Hide AI" : "AI Assistant"}
@@ -74,7 +144,7 @@ const Index = () => {
   );
 
   return (
-    <DashboardLayout title="Leads" subtitle={`${leads.length} total leads`} actions={headerActions}>
+    <DashboardLayout title="Leads" subtitle={`${leads.length} total leads · ${inListsCount} in lists`} actions={headerActions}>
       <AnalyticsBar leads={leads} />
       <div className="flex items-center gap-3 px-4 py-2.5 bg-card border-b border-border flex-wrap">
         <LeadsFilter
@@ -87,6 +157,9 @@ const Index = () => {
       <div className="flex flex-1 overflow-hidden">
         <LeadsTable
           leads={filteredLeads}
+          leadListMap={leadListMap}
+          availableLists={availableLists}
+          onAssignToList={(leadIds, listId) => assignToList.mutate({ leadIds, listId })}
           onUpdateLead={(id, field, value) => {
             if (field === "consent") {
               updateLead(id, field, value === "true");
@@ -108,6 +181,25 @@ const Index = () => {
       </div>
 
       <CallTranscriptDialog open={transcriptOpen} onOpenChange={setTranscriptOpen} lead={transcriptLead} calls={transcriptCalls} />
+
+      {/* Import CSV — pick list first */}
+      <Dialog open={importPickerOpen} onOpenChange={setImportPickerOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Select a list for CSV import</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Imported contacts will be added to this list.</p>
+          <Select value={importListId} onValueChange={setImportListId}>
+            <SelectTrigger><SelectValue placeholder="Select a list" /></SelectTrigger>
+            <SelectContent>
+              {(lists || []).map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {(!lists || lists.length === 0) && <p className="text-xs text-muted-foreground">No lists yet. Create one on the Lists page first.</p>}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setImportPickerOpen(false); setImportListId(""); }}>Cancel</Button>
+            <Button disabled={!importListId} onClick={() => setImportPickerOpen(false)}>Continue</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };

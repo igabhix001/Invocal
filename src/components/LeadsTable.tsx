@@ -3,7 +3,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FileText, Trash2, Plus, X } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FileText, Trash2, Plus, X, Users } from "lucide-react";
 
 export interface Lead {
   id: string;
@@ -20,6 +22,11 @@ export interface Lead {
   note: string;
 }
 
+export interface ListInfo {
+  id: string;
+  name: string;
+}
+
 interface LeadsTableProps {
   leads: Lead[];
   currentCallId?: string | null;
@@ -28,6 +35,12 @@ interface LeadsTableProps {
   onLeadClick?: (lead: Lead) => void;
   onAddLead?: (lead: Omit<Lead, "id">) => void;
   onDeleteLeads?: (ids: string[]) => void;
+  /** Map of lead ID → list names the lead belongs to */
+  leadListMap?: Record<string, string[]>;
+  /** Available lists for bulk assign */
+  availableLists?: ListInfo[];
+  /** Called when user assigns leads to a list */
+  onAssignToList?: (leadIds: string[], listId: string) => void;
 }
 
 const StatusBadge = ({ status }: { status: string }) => {
@@ -59,6 +72,7 @@ const columns = [
   { key: "reason", label: "Reason", width: "w-48", editable: true },
   { key: "consent", label: "Consent", width: "w-20", editable: true },
   { key: "status", label: "Status", width: "w-40", editable: true },
+  { key: "lists", label: "Lists", width: "w-36", editable: false },
   { key: "reached", label: "Reached?", width: "w-24", editable: true },
   { key: "interested", label: "Interested?", width: "w-24", editable: true },
   { key: "timePreference", label: "Time Preference", width: "w-32", editable: true },
@@ -72,13 +86,15 @@ const EMPTY_NEW_LEAD = {
   reached: "", interested: "", timePreference: "", followUp: "", note: "",
 };
 
-const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLeadClick, onAddLead, onDeleteLeads }: LeadsTableProps) => {
+const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLeadClick, onAddLead, onDeleteLeads, leadListMap, availableLists, onAssignToList }: LeadsTableProps) => {
   const [selected, setSelected] = useState<CellAddress | null>(null);
   const [editing, setEditing] = useState<CellAddress | null>(null);
   const [draft, setDraft] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showAddRow, setShowAddRow] = useState(false);
   const [newLead, setNewLead] = useState(EMPTY_NEW_LEAD);
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [assignListId, setAssignListId] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const isEditable = (col: number) => columns[col]?.editable && !!onUpdateLead;
@@ -104,6 +120,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
 
   const getCellValue = (lead: Lead, col: number): string => {
     const field = columns[col].key as keyof Lead;
+    if (field === "lists" as any) return "";
     return String(lead[field] || "");
   };
 
@@ -122,8 +139,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (showAddRow) return; // let add row handle its own keys
-
+      if (showAddRow) return;
       if (editing) {
         if (e.key === "Escape") { cancelEdit(); e.preventDefault(); }
         if (e.key === "Enter") { commitEdit(); moveSelection(1, 0); e.preventDefault(); }
@@ -178,6 +194,14 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
     setSelectedIds(new Set());
   };
 
+  const handleBulkAssign = () => {
+    if (!assignListId || selectedIds.size === 0) return;
+    onAssignToList?.(Array.from(selectedIds), assignListId);
+    setAssignOpen(false);
+    setAssignListId("");
+    setSelectedIds(new Set());
+  };
+
   const handleAddLead = () => {
     if (!newLead.firstName || !newLead.phone) return;
     onAddLead?.(newLead);
@@ -224,6 +248,22 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
       else if (colIdx === 0) onLeadClick?.(lead);
     };
 
+    // Lists column
+    if (col.key === "lists") {
+      const listNames = leadListMap?.[lead.id] || [];
+      return (
+        <td key={col.key} className={`${baseClass}`} onClick={handleClick}>
+          {listNames.length > 0 ? (
+            <div className="flex flex-wrap gap-1">
+              {listNames.map(n => (
+                <span key={n} className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">{n}</span>
+              ))}
+            </div>
+          ) : <span className="text-muted-foreground/30">—</span>}
+        </td>
+      );
+    }
+
     if (col.key === "consent") {
       const toggleConsent = () => { onUpdateLead?.(lead.id, "consent", String(!lead.consent)); };
       return (
@@ -251,6 +291,11 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
       {hasSelection && (
         <div className="flex items-center gap-3 px-4 py-2 bg-primary/5 border-b border-primary/20 text-sm">
           <span className="font-medium text-primary">{selectedIds.size} selected</span>
+          {onAssignToList && availableLists && availableLists.length > 0 && (
+            <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => setAssignOpen(true)}>
+              <Users className="h-3.5 w-3.5" /> Add to List
+            </Button>
+          )}
           {onDeleteLeads && (
             <Button variant="destructive" size="sm" className="h-7 gap-1 text-xs" onClick={handleBulkDelete}>
               <Trash2 className="h-3.5 w-3.5" /> Delete
@@ -338,6 +383,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
                 </td>
                 <td className="px-3 py-1.5 border-r border-border text-center"><ConsentBadge value={true} /></td>
                 <td className="px-3 py-1.5 border-r border-border"><StatusBadge status="Waiting to be called" /></td>
+                <td className="px-3 py-1.5 border-r border-border" /> {/* Lists placeholder */}
                 <td colSpan={5} className="px-3 py-1.5 border-r border-border">
                   <div className="flex gap-2 items-center">
                     <Button size="sm" className="h-7 text-xs gap-1" onClick={handleAddLead} disabled={!newLead.firstName || !newLead.phone}>
@@ -378,6 +424,26 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
           {selected ? `${columns[selected.col]?.label || ""} · Row ${selected.row + 1}` : `${leads.length} leads`}
         </span>
       </div>
+
+      {/* Assign to List dialog */}
+      <Dialog open={assignOpen} onOpenChange={setAssignOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Add {selectedIds.size} leads to a list</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <Select value={assignListId} onValueChange={setAssignListId}>
+              <SelectTrigger><SelectValue placeholder="Select a list" /></SelectTrigger>
+              <SelectContent>
+                {(availableLists || []).map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            {(!availableLists || availableLists.length === 0) && <p className="text-xs text-muted-foreground">No lists yet. Create one on the Lists page first.</p>}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAssignOpen(false)}>Cancel</Button>
+            <Button onClick={handleBulkAssign} disabled={!assignListId}>Add to List</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
