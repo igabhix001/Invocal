@@ -7,9 +7,36 @@ import {
   Users,
   FileText,
   Bot,
+  LayoutDashboard,
+  Megaphone,
+  ListOrdered,
+  History,
+  Mic,
+  Voicemail,
+  Contact,
+  List,
+  Tag,
+  ArrowUpDown,
+  Ban,
+  Star,
+  MessageSquare,
+  Mail,
+  Calendar,
+  Clock,
+  Cpu,
+  GitBranch,
+  Zap,
+  GraduationCap,
+  PieChart,
+  Trophy,
+  Target,
+  UserPlus,
+  Lock,
+  Puzzle,
+  CreditCard,
+  ScrollText,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
-import { useLocation, useNavigate } from "react-router-dom";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -26,23 +53,72 @@ import {
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 
-const mainNav = [
+const coreOps = [
+  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Leads", url: "/", icon: Users },
+  { title: "Campaigns", url: "/campaigns", icon: Megaphone },
+  { title: "Call Queue", url: "/call-queue", icon: ListOrdered },
+  { title: "Call History", url: "/call-history", icon: History },
+  { title: "Recordings", url: "/recordings", icon: Mic },
+  { title: "Voicemail Drops", url: "/voicemail-drops", icon: Voicemail },
+];
+
+const leadMgmt = [
+  { title: "Contacts", url: "/contacts", icon: Contact },
+  { title: "Lists", url: "/lists", icon: List },
+  { title: "Tags", url: "/tags", icon: Tag },
+  { title: "Import / Export", url: "/import-export", icon: ArrowUpDown },
+  { title: "DNC List", url: "/dnc-list", icon: Ban },
+  { title: "Lead Scoring", url: "/lead-scoring", icon: Star },
+];
+
+const commAi = [
+  { title: "SMS / Texting", url: "/sms", icon: MessageSquare },
+  { title: "Email Templates", url: "/email-templates", icon: Mail },
+  { title: "Calendar", url: "/calendar", icon: Calendar },
+  { title: "Follow-Ups", url: "/follow-ups", icon: Clock },
+  { title: "AI Agents", url: "/ai-agents", icon: Cpu },
+  { title: "Workflows", url: "/workflows", icon: GitBranch },
+  { title: "Triggers", url: "/triggers", icon: Zap },
+  { title: "Training", url: "/training", icon: GraduationCap },
+];
+
+const reportingAdmin = [
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
+  { title: "Reports", url: "/reports", icon: PieChart },
+  { title: "Leaderboard", url: "/leaderboard", icon: Trophy },
+  { title: "Conversions", url: "/conversions", icon: Target },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 
 const adminNav = [
   { title: "Admin", url: "/admin", icon: Shield },
   { title: "Call Scripts", url: "/admin/scripts", icon: FileText },
+  { title: "Team Members", url: "/admin/team", icon: UserPlus },
+  { title: "Roles & Permissions", url: "/admin/roles", icon: Lock },
+  { title: "Integrations", url: "/admin/integrations", icon: Puzzle },
+  { title: "Billing", url: "/admin/billing", icon: CreditCard },
+  { title: "Audit Log", url: "/admin/audit-log", icon: ScrollText },
 ];
+
+type NavSection = { label: string; items: typeof coreOps };
 
 export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const { isAdmin } = useAdmin();
   const { signOut } = useAuth();
-  const navigate = useNavigate();
+
+  const sections: NavSection[] = [
+    { label: "Core Operations", items: coreOps },
+    { label: "Lead Management", items: leadMgmt },
+    { label: "Communication & AI", items: commAi },
+    { label: "Reporting", items: reportingAdmin },
+  ];
+
+  if (isAdmin) {
+    sections.push({ label: "Administration", items: adminNav });
+  }
 
   return (
     <Sidebar collapsible="icon">
@@ -60,42 +136,17 @@ export function AppSidebar() {
           )}
         </div>
 
-        {/* Main Nav */}
-        <SidebarGroup>
-          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {mainNav.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild>
-                    <NavLink
-                      to={item.url}
-                      end={item.url === "/"}
-                      className="hover:bg-muted/50"
-                      activeClassName="bg-muted text-primary font-medium"
-                    >
-                      <item.icon className="mr-2 h-4 w-4" />
-                      {!collapsed && <span>{item.title}</span>}
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        {/* Admin Nav */}
-        {isAdmin && (
-          <SidebarGroup>
-            <SidebarGroupLabel>Admin</SidebarGroupLabel>
+        {sections.map((section) => (
+          <SidebarGroup key={section.label}>
+            <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {adminNav.map((item) => (
+                {section.items.map((item) => (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton asChild>
                       <NavLink
                         to={item.url}
-                        end
+                        end={item.url === "/"}
                         className="hover:bg-muted/50"
                         activeClassName="bg-muted text-primary font-medium"
                       >
@@ -108,7 +159,7 @@ export function AppSidebar() {
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-        )}
+        ))}
       </SidebarContent>
 
       <SidebarFooter className="p-2">
