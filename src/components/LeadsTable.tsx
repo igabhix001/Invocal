@@ -22,6 +22,7 @@ interface LeadsTableProps {
   currentCallId?: string | null;
   onUpdateLead?: (id: string, field: keyof Lead, value: string) => void;
   onViewTranscript?: (lead: Lead) => void;
+  onLeadClick?: (lead: Lead) => void;
 }
 
 const StatusBadge = ({ status }: { status: string }) => {
@@ -111,7 +112,7 @@ const columns = [
 
 const EDITABLE_FIELDS: (keyof Lead)[] = ["note", "followUp", "timePreference", "reached", "interested"];
 
-const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript }: LeadsTableProps) => {
+const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLeadClick }: LeadsTableProps) => {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Table */}
@@ -135,10 +136,16 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript }: Le
                 key={lead.id}
                 className={`border-b border-border transition-colors ${lead.id === currentCallId ? "bg-primary/5 ring-1 ring-inset ring-primary/20" : "hover:bg-accent/30"}`}
               >
-                <td className="px-3 py-2 text-muted-foreground text-xs border-r border-border font-mono">
+                <td
+                  className="px-3 py-2 text-muted-foreground text-xs border-r border-border font-mono cursor-pointer"
+                  onClick={() => onLeadClick?.(lead)}
+                >
                   {idx + 2}
                 </td>
-                <td className="px-3 py-2 border-r border-border font-medium">
+                <td
+                  className="px-3 py-2 border-r border-border font-medium cursor-pointer hover:text-primary transition-colors"
+                  onClick={() => onLeadClick?.(lead)}
+                >
                   {lead.firstName}
                 </td>
                 <td className="px-3 py-2 border-r border-border">
