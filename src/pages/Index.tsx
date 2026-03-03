@@ -145,7 +145,13 @@ const Index = () => {
         <LeadsTable
           leads={filteredLeads}
           currentCallId={currentCallId}
-          onUpdateLead={(id, field, value) => updateLead(id, field, value)}
+          onUpdateLead={(id, field, value) => {
+            if (field === "consent") {
+              updateLead(id, field, value === "true");
+            } else {
+              updateLead(id, field, value);
+            }
+          }}
           onViewTranscript={handleViewTranscript}
           onLeadClick={(lead) => navigate(`/leads/${lead.id}`)}
           onAddLead={(lead) => addLead(lead)}
