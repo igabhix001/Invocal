@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdmin } from "@/hooks/useAdmin";
+import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -10,10 +11,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
+  Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { ArrowLeft, Plus, Edit, Trash2, MessageSquare, Sparkles } from "lucide-react";
+import { Edit, Sparkles } from "lucide-react";
 
 interface CallScript {
   id: string;
@@ -47,7 +48,6 @@ const ScriptManager = () => {
   const [editScript, setEditScript] = useState<CallScript | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  // Edit form state
   const [formName, setFormName] = useState("");
   const [formGreeting, setFormGreeting] = useState("");
   const [formPrompt, setFormPrompt] = useState("");
@@ -130,32 +130,19 @@ const ScriptManager = () => {
 
   if (adminLoading || loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-      </div>
+      <DashboardLayout title="Call Scripts" subtitle="Manage AI agent scripts for each call intent">
+        <div className="flex flex-1 items-center justify-center">
+          <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+        </div>
+      </DashboardLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-5xl mx-auto px-4 py-8">
-        <div className="flex items-center gap-3 mb-8">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/admin")}>
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div className="flex-1">
-            <h1 className="text-2xl font-bold font-display flex items-center gap-2">
-              <MessageSquare className="h-6 w-6 text-primary" />
-              Call Scripts & Intent Routing
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Manage AI agent scripts for each call intent type
-            </p>
-          </div>
-        </div>
-
+    <DashboardLayout title="Call Scripts" subtitle="Manage AI agent scripts for each call intent">
+      <div className="flex-1 overflow-auto p-6 space-y-6">
         {/* How it works */}
-        <Card className="mb-6 border-primary/20">
+        <Card className="border-primary/20">
           <CardContent className="p-4 flex items-start gap-3">
             <Sparkles className="h-5 w-5 text-primary mt-0.5 shrink-0" />
             <div className="text-sm">
@@ -206,7 +193,6 @@ const ScriptManager = () => {
           })}
         </div>
 
-        {/* Edit Dialog */}
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
             <DialogHeader>
@@ -242,7 +228,7 @@ const ScriptManager = () => {
           </DialogContent>
         </Dialog>
       </div>
-    </div>
+    </DashboardLayout>
   );
 };
 

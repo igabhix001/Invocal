@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { ArrowLeft, User, Shield, Bot } from "lucide-react";
+import { User, Shield, Bot } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const Settings = () => {
@@ -45,20 +46,9 @@ const Settings = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-2xl mx-auto px-4 py-8">
-        <div className="flex items-center gap-3 mb-8">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/")}>
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold font-display">Settings</h1>
-            <p className="text-sm text-muted-foreground">Manage your account and integrations</p>
-          </div>
-        </div>
-
-        <div className="space-y-6">
-          {/* Profile */}
+    <DashboardLayout title="Settings" subtitle="Manage your account and integrations">
+      <div className="flex-1 overflow-auto p-6">
+        <div className="max-w-2xl space-y-6">
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">
@@ -86,7 +76,6 @@ const Settings = () => {
             </CardContent>
           </Card>
 
-          {/* AI Calling Config */}
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">
@@ -109,7 +98,6 @@ const Settings = () => {
             </CardContent>
           </Card>
 
-          {/* Security */}
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">
@@ -129,7 +117,7 @@ const Settings = () => {
           </Card>
         </div>
       </div>
-    </div>
+    </DashboardLayout>
   );
 };
 

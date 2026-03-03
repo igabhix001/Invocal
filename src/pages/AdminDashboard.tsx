@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAuth } from "@/hooks/useAuth";
+import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Users, Phone, PhoneCall, Settings, Shield, Trash2, UserPlus, Search,
+  Users, Phone, PhoneCall, Settings, Shield, Search,
   BarChart3, TrendingUp,
 } from "lucide-react";
 
@@ -61,7 +62,6 @@ const AdminDashboard = () => {
   };
 
   const handleSetRole = async (userId: string, role: string) => {
-    // Remove existing role
     await supabase.from("user_roles").delete().eq("user_id", userId);
 
     if (role !== "user") {
@@ -81,15 +81,16 @@ const AdminDashboard = () => {
 
   if (adminLoading || loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-      </div>
+      <DashboardLayout title="Admin Dashboard" subtitle="Manage users, leads, and system settings">
+        <div className="flex flex-1 items-center justify-center">
+          <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+        </div>
+      </DashboardLayout>
     );
   }
 
   if (!isAdmin) return null;
 
-  // Stats
   const totalLeads = leads.length;
   const totalCalls = calls.length;
   const totalUsers = users.length;
@@ -107,31 +108,16 @@ const AdminDashboard = () => {
     `${l.first_name} ${l.last_name} ${l.phone} ${l.reason}`.toLowerCase().includes(searchLeads.toLowerCase())
   );
 
-  // Leads per user
   const leadsPerUser: Record<string, number> = {};
   leads.forEach((l) => {
     leadsPerUser[l.user_id] = (leadsPerUser[l.user_id] || 0) + 1;
   });
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="flex items-center gap-3 mb-8">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/")}>
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div className="flex-1">
-            <h1 className="text-2xl font-bold font-display flex items-center gap-2">
-              <Shield className="h-6 w-6 text-primary" />
-              Admin Dashboard
-            </h1>
-            <p className="text-sm text-muted-foreground">Manage users, leads, and system settings</p>
-          </div>
-        </div>
-
+    <DashboardLayout title="Admin Dashboard" subtitle="Manage users, leads, and system settings">
+      <div className="flex-1 overflow-auto p-6 space-y-6">
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
             { label: "Total Users", value: totalUsers, icon: Users },
             { label: "Total Leads", value: totalLeads, icon: Phone },
@@ -149,7 +135,7 @@ const AdminDashboard = () => {
         </div>
 
         {/* Conversion funnel */}
-        <Card className="mb-8">
+        <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <BarChart3 className="h-4 w-4 text-primary" /> Platform Conversion Funnel
@@ -162,13 +148,10 @@ const AdminDashboard = () => {
                 { label: "Called", value: calledLeads, pct: totalLeads > 0 ? `${Math.round((calledLeads / totalLeads) * 100)}%` : "0%" },
                 { label: "Reached", value: reachedLeads, pct: calledLeads > 0 ? `${Math.round((reachedLeads / calledLeads) * 100)}%` : "0%" },
                 { label: "Interested", value: interestedLeads, pct: reachedLeads > 0 ? `${Math.round((interestedLeads / reachedLeads) * 100)}%` : "0%" },
-              ].map((step, i) => (
+              ].map((step) => (
                 <div key={step.label} className="flex-1 text-center">
                   <div className="h-2 rounded-full bg-primary/20 mb-2">
-                    <div
-                      className="h-full rounded-full bg-primary transition-all"
-                      style={{ width: step.pct }}
-                    />
+                    <div className="h-full rounded-full bg-primary transition-all" style={{ width: step.pct }} />
                   </div>
                   <p className="text-lg font-bold">{step.value}</p>
                   <p className="text-xs text-muted-foreground">{step.label}</p>
@@ -180,7 +163,7 @@ const AdminDashboard = () => {
         </Card>
 
         {/* Quick actions */}
-        <div className="flex gap-3 mb-8">
+        <div className="flex gap-3">
           <Button variant="outline" onClick={() => navigate("/admin/scripts")}>
             <Settings className="h-4 w-4 mr-2" /> Manage Call Scripts
           </Button>
@@ -193,17 +176,11 @@ const AdminDashboard = () => {
             <TabsTrigger value="settings" className="gap-1.5"><Settings className="h-4 w-4" />Settings</TabsTrigger>
           </TabsList>
 
-          {/* USERS TAB */}
           <TabsContent value="users">
             <div className="mb-4">
               <div className="relative max-w-xs">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search users..."
-                  value={searchUsers}
-                  onChange={(e) => setSearchUsers(e.target.value)}
-                  className="pl-9"
-                />
+                <Input placeholder="Search users..." value={searchUsers} onChange={(e) => setSearchUsers(e.target.value)} className="pl-9" />
               </div>
             </div>
             <div className="border border-border rounded-lg overflow-hidden">
@@ -224,11 +201,7 @@ const AdminDashboard = () => {
                       <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{u.id.slice(0, 8)}...</td>
                       <td className="px-4 py-3">{leadsPerUser[u.id] || 0}</td>
                       <td className="px-4 py-3">
-                        <Select
-                          value={getUserRole(u.id)}
-                          onValueChange={(v) => handleSetRole(u.id, v)}
-                          disabled={u.id === user?.id}
-                        >
+                        <Select value={getUserRole(u.id)} onValueChange={(v) => handleSetRole(u.id, v)} disabled={u.id === user?.id}>
                           <SelectTrigger className="w-[120px] h-8 text-xs">
                             <SelectValue />
                           </SelectTrigger>
@@ -239,9 +212,7 @@ const AdminDashboard = () => {
                           </SelectContent>
                         </Select>
                       </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {new Date(u.created_at).toLocaleDateString()}
-                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(u.created_at).toLocaleDateString()}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -249,17 +220,11 @@ const AdminDashboard = () => {
             </div>
           </TabsContent>
 
-          {/* LEADS TAB */}
           <TabsContent value="leads">
             <div className="mb-4">
               <div className="relative max-w-xs">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search leads..."
-                  value={searchLeads}
-                  onChange={(e) => setSearchLeads(e.target.value)}
-                  className="pl-9"
-                />
+                <Input placeholder="Search leads..." value={searchLeads} onChange={(e) => setSearchLeads(e.target.value)} className="pl-9" />
               </div>
             </div>
             <div className="border border-border rounded-lg overflow-hidden">
@@ -284,9 +249,7 @@ const AdminDashboard = () => {
                         <td className="px-4 py-3 font-medium">{l.first_name} {l.last_name}</td>
                         <td className="px-4 py-3 font-mono text-xs">{l.phone}</td>
                         <td className="px-4 py-3 text-xs">{l.reason || "—"}</td>
-                        <td className="px-4 py-3">
-                          <Badge variant="outline" className="text-xs">{l.status}</Badge>
-                        </td>
+                        <td className="px-4 py-3"><Badge variant="outline" className="text-xs">{l.status}</Badge></td>
                         <td className="px-4 py-3 text-xs">{l.reached || "—"}</td>
                         <td className="px-4 py-3 text-xs">{l.interested || "—"}</td>
                         <td className="px-4 py-3 text-xs text-muted-foreground">{owner?.full_name || l.user_id.slice(0, 8)}</td>
@@ -308,7 +271,6 @@ const AdminDashboard = () => {
             </div>
           </TabsContent>
 
-          {/* SETTINGS TAB */}
           <TabsContent value="settings">
             <div className="grid gap-6 md:grid-cols-2">
               <Card>
@@ -333,33 +295,18 @@ const AdminDashboard = () => {
                   <CardTitle className="text-base">Platform Usage</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Total Users</span>
-                    <span className="font-medium">{totalUsers}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Total Leads</span>
-                    <span className="font-medium">{totalLeads}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Total Calls</span>
-                    <span className="font-medium">{totalCalls}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Total Call Time</span>
-                    <span className="font-medium">{Math.round(totalDuration / 60)} min</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Avg Call Duration</span>
-                    <span className="font-medium">{totalCalls > 0 ? Math.round(totalDuration / totalCalls) : 0}s</span>
-                  </div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Total Users</span><span className="font-medium">{totalUsers}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Total Leads</span><span className="font-medium">{totalLeads}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Total Calls</span><span className="font-medium">{totalCalls}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Total Call Time</span><span className="font-medium">{Math.round(totalDuration / 60)} min</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Avg Call Duration</span><span className="font-medium">{totalCalls > 0 ? Math.round(totalDuration / totalCalls) : 0}s</span></div>
                 </CardContent>
               </Card>
             </div>
           </TabsContent>
         </Tabs>
       </div>
-    </div>
+    </DashboardLayout>
   );
 };
 
