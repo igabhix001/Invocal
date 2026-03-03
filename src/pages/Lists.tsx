@@ -5,13 +5,15 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, Users, Pencil, Trash2 } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Plus, Users, Pencil, Trash2, Settings2, Eye } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { format } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
+import CsvImport from "@/components/CsvImport";
 
 const Lists = () => {
   const { user } = useAuth();
@@ -19,9 +21,17 @@ const Lists = () => {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [name, setName] = useState("");
+  const [viewingList, setViewingList] = useState<any>(null);
+
+  // Custom field management
+  const [fieldsOpen, setFieldsOpen] = useState(false);
+  const [fieldsListId, setFieldsListId] = useState<string>("");
+  const [newFieldName, setNewFieldName] = useState("");
 
   const { data: lists } = useQuery({ queryKey: ["contact-lists"], queryFn: async () => { const { data, error } = await supabase.from("contact_lists").select("*").order("created_at", { ascending: false }); if (error) throw error; return data; } });
-  const { data: members } = useQuery({ queryKey: ["list-members"], queryFn: async () => { const { data, error } = await supabase.from("list_members").select("*"); if (error) throw error; return data; } });
+  const { data: members } = useQuery({ queryKey: ["list-members"], queryFn: async () => { const { data, error } = await supabase.from("list_members").select("*, leads(*)"); if (error) throw error; return data; } });
+  const { data: customFields } = useQuery({ queryKey: ["list-custom-fields"], queryFn: async () => { const { data, error } = await supabase.from("list_custom_fields").select("*").order("field_order"); if (error) throw error; return data; } });
+  const { data: customValues } = useQuery({ queryKey: ["list-member-custom-values"], queryFn: async () => { const { data, error } = await supabase.from("list_member_custom_values").select("*"); if (error) throw error; return data; } });
 
   const save = useMutation({
     mutationFn: async () => {
@@ -43,11 +53,45 @@ const Lists = () => {
     onError: (e: any) => toast.error(e.message),
   });
 
+  const addField = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("list_custom_fields").insert({ list_id: fieldsListId, field_name: newFieldName });
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["list-custom-fields"] }); setNewFieldName(""); toast.success("Field added"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const deleteField = useMutation({
+    mutationFn: async (id: string) => { const { error } = await supabase.from("list_custom_fields").delete().eq("id", id); if (error) throw error; },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["list-custom-fields", "list-member-custom-values"] }); toast.success("Field removed"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+
   const closeDialog = () => { setOpen(false); setEditing(null); setName(""); };
   const openEdit = (l: any) => { setEditing(l); setName(l.name); setOpen(true); };
+  const openFields = (l: any) => { setFieldsListId(l.id); setFieldsOpen(true); };
 
   const enriched = (lists || []).map(l => ({ ...l, count: (members || []).filter(m => m.list_id === l.id).length }));
   const totalContacts = enriched.reduce((s, l) => s + l.count, 0);
+
+  const listFields = (customFields || []).filter(f => f.list_id === fieldsListId);
+
+  // View list members
+  const viewMembers = viewingList ? (members || []).filter(m => m.list_id === viewingList.id) : [];
+  const viewFields = viewingList ? (customFields || []).filter(f => f.list_id === viewingList.id) : [];
+
+  const getCustomValue = (memberId: string, fieldId: string) => {
+    return (customValues || []).find(v => v.list_member_id === memberId && v.field_id === fieldId)?.value || "";
+  };
+
+  const invalidateAll = () => {
+    qc.invalidateQueries({ queryKey: ["contact-lists"] });
+    qc.invalidateQueries({ queryKey: ["list-members"] });
+    qc.invalidateQueries({ queryKey: ["list-custom-fields"] });
+    qc.invalidateQueries({ queryKey: ["list-member-custom-values"] });
+    qc.invalidateQueries({ queryKey: ["contacts"] });
+  };
 
   return (
     <DashboardLayout title="Lists" subtitle="Organize contacts into lists" actions={<Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" />New List</Button>}>
@@ -65,6 +109,9 @@ const Lists = () => {
                   <div className="flex items-start justify-between">
                     <div><p className="font-medium text-sm">{l.name}</p><p className="text-xs text-muted-foreground">Created {format(new Date(l.created_at), "MMM d")}</p></div>
                     <div className="flex gap-1">
+                      <CsvImport listId={l.id} onComplete={invalidateAll} />
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setViewingList(l)} title="View contacts"><Eye className="h-4 w-4" /></Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openFields(l)} title="Custom fields"><Settings2 className="h-4 w-4" /></Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(l)}><Pencil className="h-4 w-4" /></Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => del.mutate(l.id)}><Trash2 className="h-4 w-4" /></Button>
                     </div>
@@ -81,6 +128,7 @@ const Lists = () => {
         ) : <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No lists yet. Create one to organize your contacts.</CardContent></Card>}
       </div>
 
+      {/* Create/Edit List Dialog */}
       <Dialog open={open} onOpenChange={(v) => { if (!v) closeDialog(); else setOpen(true); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{editing ? "Edit List" : "New List"}</DialogTitle></DialogHeader>
@@ -88,6 +136,57 @@ const Lists = () => {
             <div className="space-y-2"><Label>Name</Label><Input value={name} onChange={e => setName(e.target.value)} placeholder="List name" /></div>
           </div>
           <DialogFooter><Button variant="outline" onClick={closeDialog}>Cancel</Button><Button onClick={() => save.mutate()} disabled={!name.trim() || save.isPending}>{editing ? "Save" : "Create"}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Custom Fields Management Dialog */}
+      <Dialog open={fieldsOpen} onOpenChange={setFieldsOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Custom Fields</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Manage custom column headers for this list.</p>
+          <div className="space-y-2">
+            {listFields.length > 0 ? listFields.map(f => (
+              <div key={f.id} className="flex items-center justify-between p-2 rounded border">
+                <span className="text-sm">{f.field_name}</span>
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteField.mutate(f.id)}><Trash2 className="h-4 w-4" /></Button>
+              </div>
+            )) : <p className="text-xs text-muted-foreground">No custom fields yet.</p>}
+          </div>
+          <div className="flex gap-2">
+            <Input value={newFieldName} onChange={e => setNewFieldName(e.target.value)} placeholder="New field name" className="flex-1" />
+            <Button size="sm" onClick={() => addField.mutate()} disabled={!newFieldName.trim() || addField.isPending}>Add</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* View List Members Dialog */}
+      <Dialog open={!!viewingList} onOpenChange={(v) => { if (!v) setViewingList(null); }}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-auto">
+          <DialogHeader><DialogTitle>{viewingList?.name} — Contacts</DialogTitle></DialogHeader>
+          {viewMembers.length > 0 ? (
+            <div className="overflow-auto rounded border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Phone</TableHead>
+                    <TableHead>Status</TableHead>
+                    {viewFields.map(f => <TableHead key={f.id} className="text-primary">{f.field_name}</TableHead>)}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {viewMembers.map((m: any) => (
+                    <TableRow key={m.id}>
+                      <TableCell className="font-medium">{m.leads?.first_name} {m.leads?.last_name}</TableCell>
+                      <TableCell className="text-muted-foreground">{m.leads?.phone}</TableCell>
+                      <TableCell>{m.leads?.status}</TableCell>
+                      {viewFields.map(f => <TableCell key={f.id}>{getCustomValue(m.id, f.id) || "—"}</TableCell>)}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ) : <p className="text-sm text-muted-foreground text-center py-4">No contacts in this list yet. Use Import CSV to add contacts.</p>}
         </DialogContent>
       </Dialog>
     </DashboardLayout>
