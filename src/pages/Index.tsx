@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import Sidebar from "@/components/Sidebar";
 import LeadsTable from "@/components/LeadsTable";
 import LeadsFilter from "@/components/LeadsFilter";
@@ -8,49 +9,27 @@ import CallTranscriptDialog from "@/components/CallTranscriptDialog";
 import { useLeads } from "@/hooks/useLeads";
 import { useCalls } from "@/hooks/useCalls";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import type { Lead } from "@/components/LeadsTable";
 import type { CallRecord } from "@/hooks/useCalls";
 import { toast } from "sonner";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// Simulated call transcripts
-const SIMULATED_TRANSCRIPTS = [
-  "Agent: Hi, this is your AI assistant calling about {reason}. Is this a good time?\nLead: Yes, go ahead.\nAgent: Great! I wanted to follow up and see if you're still interested.\nLead: Yes, I'd like to schedule something.\nAgent: Perfect, I'll have someone reach out to confirm the details. Thank you!",
-  "Agent: Hello, I'm calling regarding {reason}.\nLead: Sorry, I'm not interested right now.\nAgent: No problem at all. Would you like us to follow up at a later date?\nLead: Maybe in a month.\nAgent: Got it, I'll note that down. Have a great day!",
-  "Agent: Hi there! Calling about {reason}. Do you have a moment?\n[No answer - voicemail]\nAgent: Hi, this is a message from your dealership. We're calling about {reason}. Please call us back at your convenience. Thank you!",
-];
-
-// Sound effect URLs (free, public domain)
-const RING_SOUND = "https://cdn.freesound.org/previews/442/442943_1676145-lq.mp3";
-const HANGUP_SOUND = "https://cdn.freesound.org/previews/346/346116_4939433-lq.mp3";
-
-const playSound = (url: string) => {
-  try {
-    const audio = new Audio(url);
-    audio.volume = 0.3;
-    audio.play().catch(() => {});
-    return audio;
-  } catch {
-    return null;
-  }
-};
-
 const Index = () => {
   const { leads, loading, importLeads, updateLead, updateLeadLocal } = useLeads();
   const { addCall, fetchCallsForLead } = useCalls();
   const { signOut } = useAuth();
+  const navigate = useNavigate();
 
   const [isCalling, setIsCalling] = useState(false);
   const [currentCallId, setCurrentCallId] = useState<string | null>(null);
   const stopRef = useRef(false);
 
-  // Filter state
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [consentFilter, setConsentFilter] = useState("all");
 
-  // Transcript dialog
   const [transcriptLead, setTranscriptLead] = useState<Lead | null>(null);
   const [transcriptCalls, setTranscriptCalls] = useState<CallRecord[]>([]);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
@@ -95,44 +74,52 @@ const Index = () => {
         break;
       }
 
-      // Ring sound
-      const ringAudio = playSound(RING_SOUND);
-
       setCurrentCallId(lead.id);
       updateLeadLocal(lead.id, { status: "Calling..." });
 
-      // Simulate call
-      const callDuration = 3000 + Math.random() * 3000;
-      await sleep(callDuration);
+      try {
+        // Call the real Retell AI edge function
+        const { data, error } = await supabase.functions.invoke("retell-call", {
+          body: {
+            phone_number: lead.phone,
+            metadata: {
+              lead_id: lead.id,
+              first_name: lead.firstName,
+              last_name: lead.lastName,
+              reason: lead.reason,
+            },
+          },
+        });
 
-      ringAudio?.pause();
+        if (error || !data?.success) {
+          const errorMsg = data?.error || error?.message || "Call failed";
+          console.error("Call error:", errorMsg);
+          await updateLead(lead.id, "status", "Failed");
+          toast.error(`Failed: ${lead.firstName} — ${errorMsg}`);
+          continue;
+        }
+
+        // Call initiated successfully
+        await updateLead(lead.id, "status", "Called");
+
+        // Save call record
+        const callData = data.call || {};
+        await addCall(lead.id, callData.transcript || "", callData.duration_seconds || 0);
+
+        toast.success(`Called ${lead.firstName} ${lead.lastName}`);
+      } catch (err) {
+        console.error("Call error:", err);
+        await updateLead(lead.id, "status", "Failed");
+        toast.error(`Error calling ${lead.firstName}`);
+      }
+
+      // Small delay between calls
+      await sleep(1000);
 
       if (stopRef.current) {
-        updateLeadLocal(lead.id, { status: "Waiting to be called" });
         toast.info("Calling stopped.");
         break;
       }
-
-      // Hangup sound
-      playSound(HANGUP_SOUND);
-
-      const reached = Math.random() > 0.3 ? "Yes" : "No";
-      const interested = reached === "Yes" ? (Math.random() > 0.4 ? "Yes" : "No") : "";
-
-      // Save to DB
-      await updateLead(lead.id, "status", "Called");
-      await updateLead(lead.id, "reached", reached);
-      await updateLead(lead.id, "interested", interested);
-
-      // Generate and save transcript
-      const templateIdx = reached === "Yes"
-        ? (interested === "Yes" ? 0 : 1)
-        : 2;
-      const transcript = SIMULATED_TRANSCRIPTS[templateIdx].replace(
-        /\{reason\}/g,
-        lead.reason || "your inquiry"
-      );
-      await addCall(lead.id, transcript, Math.round(callDuration / 1000));
     }
 
     setCurrentCallId(null);
@@ -164,6 +151,13 @@ const Index = () => {
       setTranscriptOpen(true);
     },
     [fetchCallsForLead]
+  );
+
+  const handleLeadClick = useCallback(
+    (lead: Lead) => {
+      navigate(`/leads/${lead.id}`);
+    },
+    [navigate]
   );
 
   if (loading) {
@@ -198,6 +192,7 @@ const Index = () => {
           currentCallId={currentCallId}
           onUpdateLead={handleUpdateLead}
           onViewTranscript={handleViewTranscript}
+          onLeadClick={handleLeadClick}
         />
       </div>
 

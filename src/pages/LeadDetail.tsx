@@ -1,0 +1,233 @@
+import { useState, useEffect, useCallback } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "sonner";
+import {
+  ArrowLeft, Phone, Clock, FileText, User, Calendar, MessageSquare,
+} from "lucide-react";
+import type { CallRecord } from "@/hooks/useCalls";
+
+const LeadDetail = () => {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [lead, setLead] = useState<any>(null);
+  const [calls, setCalls] = useState<CallRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [note, setNote] = useState("");
+  const [followUp, setFollowUp] = useState("");
+  const [timePreference, setTimePreference] = useState("");
+
+  const fetchLead = useCallback(async () => {
+    if (!id) return;
+    const { data, error } = await supabase
+      .from("leads")
+      .select("*")
+      .eq("id", id)
+      .single();
+
+    if (error || !data) {
+      toast.error("Lead not found");
+      navigate("/");
+      return;
+    }
+    setLead(data);
+    setNote(data.note || "");
+    setFollowUp(data.follow_up || "");
+    setTimePreference(data.time_preference || "");
+
+    const { data: callData } = await supabase
+      .from("calls")
+      .select("*")
+      .eq("lead_id", id)
+      .order("created_at", { ascending: false });
+
+    setCalls(
+      (callData || []).map((r) => ({
+        id: r.id,
+        leadId: r.lead_id,
+        transcript: r.transcript || "",
+        recordingUrl: r.recording_url || "",
+        durationSeconds: r.duration_seconds || 0,
+        createdAt: r.created_at,
+      }))
+    );
+    setLoading(false);
+  }, [id, navigate]);
+
+  useEffect(() => {
+    fetchLead();
+  }, [fetchLead]);
+
+  const handleSave = async () => {
+    if (!id) return;
+    const { error } = await supabase
+      .from("leads")
+      .update({ note, follow_up: followUp, time_preference: timePreference })
+      .eq("id", id);
+
+    if (error) {
+      toast.error("Failed to save");
+    } else {
+      toast.success("Lead updated");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!lead) return null;
+
+  const statusColor: Record<string, string> = {
+    "Waiting to be called": "bg-[hsl(var(--status-waiting))]/10 text-[hsl(var(--status-waiting))]",
+    Called: "bg-[hsl(var(--status-success))]/10 text-[hsl(var(--status-success))]",
+    Failed: "bg-[hsl(var(--status-failed))]/10 text-[hsl(var(--status-failed))]",
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="max-w-3xl mx-auto px-4 py-8">
+        <div className="flex items-center gap-3 mb-8">
+          <Button variant="ghost" size="icon" onClick={() => navigate("/")}>
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <div className="flex-1">
+            <h1 className="text-2xl font-bold font-display">
+              {lead.first_name} {lead.last_name}
+            </h1>
+            <p className="text-sm text-muted-foreground font-mono">{lead.phone}</p>
+          </div>
+          <Badge className={statusColor[lead.status] || "bg-secondary text-secondary-foreground"}>
+            {lead.status}
+          </Badge>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-2">
+          {/* Info card */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <User className="h-4 w-4 text-primary" /> Lead Info
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Reason</span>
+                <span>{lead.reason || "—"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Consent</span>
+                <span className={lead.consent ? "text-[hsl(var(--status-success))]" : "text-[hsl(var(--status-failed))]"}>
+                  {lead.consent ? "Yes" : "No"}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Reached</span>
+                <span>{lead.reached || "—"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Interested</span>
+                <span>{lead.interested || "—"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Created</span>
+                <span>{new Date(lead.created_at).toLocaleDateString()}</span>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Follow-up card */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-primary" /> Follow-up
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-xs">Follow-up Date</Label>
+                <Input
+                  type="date"
+                  value={followUp}
+                  onChange={(e) => setFollowUp(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs">Time Preference</Label>
+                <Input
+                  value={timePreference}
+                  onChange={(e) => setTimePreference(e.target.value)}
+                  placeholder="e.g. Morning, Afternoon"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs">Notes</Label>
+                <Textarea
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Add notes about this lead..."
+                  rows={3}
+                />
+              </div>
+              <Button onClick={handleSave} className="w-full">Save Changes</Button>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Call History */}
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Phone className="h-4 w-4 text-primary" /> Call History
+              <Badge variant="outline" className="ml-auto text-xs">{calls.length} calls</Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {calls.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                <p>No calls recorded yet.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {calls.map((call) => (
+                  <div key={call.id} className="border border-border rounded-lg p-4">
+                    <div className="flex items-center gap-2 mb-3 text-xs text-muted-foreground">
+                      <Clock className="h-3.5 w-3.5" />
+                      <span>{new Date(call.createdAt).toLocaleString()}</span>
+                      <span>•</span>
+                      <span>{call.durationSeconds}s</span>
+                      {call.recordingUrl && (
+                        <>
+                          <span>•</span>
+                          <a href={call.recordingUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                            Play Recording
+                          </a>
+                        </>
+                      )}
+                    </div>
+                    <pre className="text-sm whitespace-pre-wrap font-body leading-relaxed text-foreground/90">
+                      {call.transcript || "No transcript available."}
+                    </pre>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+export default LeadDetail;

@@ -1,5 +1,6 @@
-import { Phone, Activity, Bot, LogOut } from "lucide-react";
+import { Phone, Activity, Bot, LogOut, Settings, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
 
 interface SidebarProps {
   onStartCalling: () => void;
@@ -8,6 +9,8 @@ interface SidebarProps {
 }
 
 const Sidebar = ({ onStartCalling, isCalling, onSignOut }: SidebarProps) => {
+  const navigate = useNavigate();
+
   return (
     <aside className="w-full md:w-[320px] md:min-h-screen bg-sidebar-dark flex flex-col justify-between p-6 md:p-8 border-b md:border-b-0 md:border-r border-border">
       <div>
@@ -18,11 +21,19 @@ const Sidebar = ({ onStartCalling, isCalling, onSignOut }: SidebarProps) => {
               AI Voice Agent
             </span>
           </div>
-          {onSignOut && (
-            <Button variant="ghost" size="icon" onClick={onSignOut} title="Sign out">
-              <LogOut className="h-4 w-4" />
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" onClick={() => navigate("/analytics")} title="Analytics">
+              <BarChart3 className="h-4 w-4" />
             </Button>
-          )}
+            <Button variant="ghost" size="icon" onClick={() => navigate("/settings")} title="Settings">
+              <Settings className="h-4 w-4" />
+            </Button>
+            {onSignOut && (
+              <Button variant="ghost" size="icon" onClick={onSignOut} title="Sign out">
+                <LogOut className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
         </div>
 
         <h1 className="text-4xl md:text-5xl font-bold leading-[1.1] mb-4 md:mb-6 font-display text-gradient">
