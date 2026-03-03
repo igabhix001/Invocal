@@ -21,7 +21,17 @@ serve(async (req) => {
 
     const { phone_number, agent_id, metadata } = await req.json();
 
-    if (!phone_number) {
+    // Ensure E.164 format: prepend +1 if missing country code
+    let formattedPhone = phone_number?.replace(/\D/g, '') || '';
+    if (formattedPhone && !formattedPhone.startsWith('+')) {
+      if (!formattedPhone.startsWith('1') || formattedPhone.length === 10) {
+        formattedPhone = '+1' + formattedPhone;
+      } else {
+        formattedPhone = '+' + formattedPhone;
+      }
+    }
+
+    if (!formattedPhone) {
       return new Response(
         JSON.stringify({ error: 'phone_number is required' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -47,7 +57,7 @@ serve(async (req) => {
       },
       body: JSON.stringify({
         from_number: fromNumber || undefined,
-        to_number: phone_number,
+        to_number: formattedPhone,
         agent_id: retellAgentId,
         metadata: metadata || {},
       }),
