@@ -16,7 +16,7 @@ import {
   
   List,
   Tag,
-  ArrowUpDown,
+  
   Ban,
   Star,
   MessageSquare,
@@ -55,17 +55,15 @@ import { Button } from "@/components/ui/button";
 
 const coreOps = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
-  { title: "Leads", url: "/", icon: Users },
+  { title: "Contacts", url: "/", icon: Users },
   { title: "Campaigns", url: "/campaigns", icon: Megaphone },
   { title: "Call History", url: "/call-history", icon: History },
   { title: "Voicemail Drops", url: "/voicemail-drops", icon: Voicemail },
 ];
 
 const leadMgmt = [
-  
   { title: "Lists", url: "/lists", icon: List },
   { title: "Tags", url: "/tags", icon: Tag },
-  { title: "Import / Export", url: "/import-export", icon: ArrowUpDown },
   { title: "DNC List", url: "/dnc-list", icon: Ban },
   { title: "Lead Scoring", url: "/lead-scoring", icon: Star },
 ];
@@ -109,7 +107,7 @@ export function AppSidebar() {
 
   const sections: NavSection[] = [
     { label: "Core Operations", items: coreOps },
-    { label: "Lead Management", items: leadMgmt },
+    { label: "Contact Management", items: leadMgmt },
     { label: "Communication & AI", items: commAi },
     { label: "Reporting", items: reportingAdmin },
   ];

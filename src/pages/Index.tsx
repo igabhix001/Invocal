@@ -180,11 +180,11 @@ const Index = () => {
 
   if (loading) {
     return (
-      <DashboardLayout title="Leads">
+      <DashboardLayout title="Contacts">
         <div className="flex flex-1 items-center justify-center">
           <div className="text-center">
             <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-            <p className="text-muted-foreground">Loading leads...</p>
+            <p className="text-muted-foreground">Loading contacts...</p>
           </div>
         </div>
       </DashboardLayout>
@@ -209,7 +209,7 @@ const Index = () => {
   );
 
   return (
-    <DashboardLayout title="Leads" subtitle={`${leads.length} total leads · ${inListsCount} in lists`} actions={headerActions}>
+    <DashboardLayout title="Contacts" subtitle={`${leads.length} total contacts · ${inListsCount} in lists`} actions={headerActions}>
       <AnalyticsBar leads={leads} />
       <div className="flex items-center gap-3 px-4 py-2.5 bg-card border-b border-border flex-wrap">
         <LeadsFilter
