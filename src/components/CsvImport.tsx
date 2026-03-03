@@ -5,7 +5,7 @@ import type { Lead } from "@/components/LeadsTable";
 import { toast } from "sonner";
 
 interface CsvImportProps {
-  onImport: (leads: Lead[]) => void;
+  onImport: (leads: Omit<Lead, "id">[]) => void;
 }
 
 const parseCsvLine = (line: string): string[] => {
@@ -56,10 +56,9 @@ const CsvImport = ({ onImport }: CsvImportProps) => {
         return;
       }
 
-      const leads: Lead[] = lines.slice(1).map((line, i) => {
+      const leads: Omit<Lead, "id">[] = lines.slice(1).map((line) => {
         const cols = parseCsvLine(line);
         return {
-          id: Date.now() + i,
           firstName: cols[firstNameIdx] || "",
           lastName: lastNameIdx >= 0 ? cols[lastNameIdx] || "" : "",
           phone: cols[phoneIdx] || "",
@@ -75,10 +74,8 @@ const CsvImport = ({ onImport }: CsvImportProps) => {
       });
 
       onImport(leads);
-      toast.success(`Imported ${leads.length} leads from CSV`);
     };
     reader.readAsText(file);
-    // Reset input
     if (inputRef.current) inputRef.current.value = "";
   };
 
