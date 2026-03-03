@@ -1,36 +1,46 @@
 
 
-## Plan: Merge Contacts into Leads (Single Unified Page)
+## Recommendation: Keep Everything in the Retell AI Dashboard
 
-### Approach
+Given your app structure, the Retell AI Dashboard (`/retell`) should be the **single hub** for all Retell-related features. Here's why and how:
 
-Merge the unique Contacts features into the Leads page, then remove the Contacts page entirely.
+### Current Layout
 
-### What moves from Contacts → Leads page
+Your sidebar already separates concerns well:
+- **Core Ops** -- Contacts, Call History, Campaigns (your data)
+- **Communication & AI** -- where Retell AI lives (the tooling)
 
-1. **List membership column** — show which lists each lead belongs to (the colored badges)
-2. **Bulk "Add to List" action** — when leads are selected, show the "Add to List" button + dialog
-3. **CSV Import with list context** — the import button that asks which list to target first
-4. **Stats row enhancement** — add "In Lists" stat card alongside existing analytics bar
+The Retell AI page is the right place because it's the **control center for the AI voice agent itself**, not for viewing contact data (that's Contacts/Call History).
 
-### What stays as-is on Leads page
+### What belongs in Retell AI Dashboard (all as tabs)
 
-- Analytics bar, filters, AI assistant panel, call transcript dialog, inline editing, add/delete
+| Tab | Purpose |
+|-----|---------|
+| **Overview** | Stats, charts, call volume trends, intent/sentiment analytics (already exists, enhance with charts) |
+| **Web Call** | Browser-based calling using the `retell-web-call` edge function + Retell SDK (already installed) |
+| **Live Call** | Outbound PSTN dialing (already exists) |
+| **Call Log** | Retell-specific call log with transcripts and audio player (already exists, enhance inline) |
+| **Agents** | Multi-agent management -- list, create, configure different AI agents for different use cases |
+| **Configuration** | API keys, phone numbers, webhook setup, voice/language settings (already exists, expand) |
 
-### Cleanup
+### What stays elsewhere
 
-- Delete `src/pages/Contacts.tsx`
-- Remove `/contacts` route from `App.tsx`
-- Remove "Contacts" from sidebar in `AppSidebar.tsx`
-- The "Leads" sidebar item becomes the single entry point for all contact/lead management
+- **Call History page** -- all calls regardless of source, already has contact context
+- **Contacts page** -- already pulls in last call intent/sentiment from calls table
+- **Campaigns page** -- batch dialing config stays there, but can reference Retell agents
 
-### Files changed
+### Implementation Plan
 
-| File | Change |
-|---|---|
-| `src/pages/Index.tsx` | Add list membership display, bulk assign-to-list, CSV import with list picker |
-| `src/components/LeadsTable.tsx` | Add "Lists" column showing list badges per lead; integrate bulk selection for list assignment |
-| `src/App.tsx` | Remove `/contacts` route and import |
-| `src/components/AppSidebar.tsx` | Remove "Contacts" nav item |
-| `src/pages/Contacts.tsx` | Delete |
+1. **Add Web Call tab** -- integrate `retell-client-js-sdk` (already in dependencies) with the `retell-web-call` edge function to enable browser-based calls with live transcript display
+2. **Add call volume chart to Overview** -- group calls by day/week using recharts (already installed) to show trends
+3. **Enhance Call Log tab** -- add inline audio player and expandable transcript rows with speaker labels
+4. **Add Agents tab** -- CRUD interface for managing multiple Retell agent configurations (store in `app_settings` or a new `retell_agents` table)
+5. **Expand Configuration tab** -- add webhook URL display, voice selection dropdown, call disposition options, and auto-tagging rules
+
+### Database Changes
+
+- New `retell_agents` table for multi-agent support (id, name, agent_id, description, is_default, voice, language, user_id)
+- No changes needed for existing tables -- calls table already captures all needed fields
+
+This keeps the Retell AI Dashboard self-contained as the "engine room" while Contacts and Call History remain the user-facing data views.
 
