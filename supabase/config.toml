@@ -1,1 +1,7 @@
 project_id = "dzwznmwkavffqfsijjue"
+
+[functions.retell-call]
+verify_jwt = false
+
+[functions.elevenlabs-tts]
+verify_jwt = false
