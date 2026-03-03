@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { FileText, Trash2, Plus, X, Users } from "lucide-react";
+import { FileText, Trash2, Plus, X, Users, Tag } from "lucide-react";
+import LeadTagPicker, { type TagInfo } from "@/components/LeadTagPicker";
 
 export interface Lead {
   id: string;
@@ -41,6 +42,14 @@ interface LeadsTableProps {
   availableLists?: ListInfo[];
   /** Called when user assigns leads to a list */
   onAssignToList?: (leadIds: string[], listId: string) => void;
+  /** Map of lead ID → assigned tags */
+  leadTagMap?: Record<string, TagInfo[]>;
+  /** All available tags */
+  allTags?: TagInfo[];
+  /** Called when a tag is toggled on a lead */
+  onToggleTag?: (leadId: string, tagId: string, assigned: boolean) => void;
+  /** Called when bulk assigning tags */
+  onBulkAssignTag?: (leadIds: string[], tagId: string) => void;
 }
 
 const StatusBadge = ({ status }: { status: string }) => {
@@ -73,6 +82,7 @@ const columns = [
   { key: "consent", label: "Consent", width: "w-20", editable: true },
   { key: "status", label: "Status", width: "w-40", editable: true },
   { key: "lists", label: "Lists", width: "w-36", editable: false },
+  { key: "tags", label: "Tags", width: "w-36", editable: false },
   { key: "reached", label: "Reached?", width: "w-24", editable: true },
   { key: "interested", label: "Interested?", width: "w-24", editable: true },
   { key: "timePreference", label: "Time Preference", width: "w-32", editable: true },
@@ -86,7 +96,7 @@ const EMPTY_NEW_LEAD = {
   reached: "", interested: "", timePreference: "", followUp: "", note: "",
 };
 
-const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLeadClick, onAddLead, onDeleteLeads, leadListMap, availableLists, onAssignToList }: LeadsTableProps) => {
+const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLeadClick, onAddLead, onDeleteLeads, leadListMap, availableLists, onAssignToList, leadTagMap, allTags, onToggleTag, onBulkAssignTag }: LeadsTableProps) => {
   const [selected, setSelected] = useState<CellAddress | null>(null);
   const [editing, setEditing] = useState<CellAddress | null>(null);
   const [draft, setDraft] = useState("");
@@ -95,6 +105,8 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
   const [newLead, setNewLead] = useState(EMPTY_NEW_LEAD);
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignListId, setAssignListId] = useState("");
+  const [bulkTagOpen, setBulkTagOpen] = useState(false);
+  const [bulkTagId, setBulkTagId] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const isEditable = (col: number) => columns[col]?.editable && !!onUpdateLead;
@@ -264,6 +276,27 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
       );
     }
 
+    // Tags column
+    if (col.key === "tags") {
+      const tags = leadTagMap?.[lead.id] || [];
+      return (
+        <td key={col.key} className={`${baseClass}`} onClick={handleClick}>
+          {onToggleTag && allTags ? (
+            <LeadTagPicker
+              assignedTags={tags}
+              allTags={allTags}
+              onToggleTag={(tagId, assigned) => onToggleTag(lead.id, tagId, assigned)}
+            />
+          ) : tags.length > 0 ? (
+            <div className="flex flex-wrap gap-1">
+              {tags.map(t => (
+                <span key={t.id} className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">{t.name}</span>
+              ))}
+            </div>
+          ) : <span className="text-muted-foreground/30">—</span>}
+        </td>
+      );
+    }
     if (col.key === "consent") {
       const toggleConsent = () => { onUpdateLead?.(lead.id, "consent", String(!lead.consent)); };
       return (
@@ -294,6 +327,11 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
           {onAssignToList && availableLists && availableLists.length > 0 && (
             <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => setAssignOpen(true)}>
               <Users className="h-3.5 w-3.5" /> Add to List
+            </Button>
+          )}
+          {onBulkAssignTag && allTags && allTags.length > 0 && (
+            <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => setBulkTagOpen(true)}>
+              <Tag className="h-3.5 w-3.5" /> Assign Tag
             </Button>
           )}
           {onDeleteLeads && (
@@ -441,6 +479,32 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
           <DialogFooter>
             <Button variant="outline" onClick={() => setAssignOpen(false)}>Cancel</Button>
             <Button onClick={handleBulkAssign} disabled={!assignListId}>Add to List</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk assign tag dialog */}
+      <Dialog open={bulkTagOpen} onOpenChange={setBulkTagOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Assign tag to {selectedIds.size} leads</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <Select value={bulkTagId} onValueChange={setBulkTagId}>
+              <SelectTrigger><SelectValue placeholder="Select a tag" /></SelectTrigger>
+              <SelectContent>
+                {(allTags || []).map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBulkTagOpen(false)}>Cancel</Button>
+            <Button onClick={() => {
+              if (bulkTagId && onBulkAssignTag) {
+                onBulkAssignTag(Array.from(selectedIds), bulkTagId);
+                setBulkTagOpen(false);
+                setBulkTagId("");
+                setSelectedIds(new Set());
+              }
+            }} disabled={!bulkTagId}>Assign Tag</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
