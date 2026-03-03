@@ -60,7 +60,7 @@ const EditableCell = ({ value, onSave, className = "" }: EditableCellProps) => {
     return (
       <input
         autoFocus
-        className={`w-full bg-transparent border-b border-primary/40 outline-none text-xs px-0 py-0 ${className}`}
+        className={`w-full bg-card border border-primary/40 rounded px-1.5 py-0.5 outline-none text-xs ring-2 ring-primary/20 ${className}`}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => {
@@ -83,7 +83,7 @@ const EditableCell = ({ value, onSave, className = "" }: EditableCellProps) => {
 
   return (
     <span
-      className={`cursor-pointer hover:bg-primary/5 rounded px-1 -mx-1 min-h-[1.25rem] inline-block min-w-[2rem] ${className}`}
+      className={`cursor-pointer hover:bg-primary/10 rounded px-1.5 py-0.5 -mx-1 min-h-[1.25rem] inline-block min-w-[2rem] transition-colors ${className}`}
       onClick={() => {
         setDraft(value);
         setEditing(true);
