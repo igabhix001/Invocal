@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 
 export interface Lead {
@@ -18,6 +19,7 @@ export interface Lead {
 interface LeadsTableProps {
   leads: Lead[];
   currentCallId?: number | null;
+  onUpdateLead?: (id: number, field: keyof Lead, value: string) => void;
 }
 
 const StatusBadge = ({ status }: { status: string }) => {
@@ -41,6 +43,55 @@ const ConsentBadge = ({ value }: { value: boolean }) => (
   </span>
 );
 
+interface EditableCellProps {
+  value: string;
+  onSave: (value: string) => void;
+  className?: string;
+}
+
+const EditableCell = ({ value, onSave, className = "" }: EditableCellProps) => {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        className={`w-full bg-transparent border-b border-primary/40 outline-none text-xs px-0 py-0 ${className}`}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => {
+          setEditing(false);
+          if (draft !== value) onSave(draft);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            setEditing(false);
+            if (draft !== value) onSave(draft);
+          }
+          if (e.key === "Escape") {
+            setEditing(false);
+            setDraft(value);
+          }
+        }}
+      />
+    );
+  }
+
+  return (
+    <span
+      className={`cursor-pointer hover:bg-primary/5 rounded px-1 -mx-1 min-h-[1.25rem] inline-block min-w-[2rem] ${className}`}
+      onClick={() => {
+        setDraft(value);
+        setEditing(true);
+      }}
+      title="Click to edit"
+    >
+      {value || <span className="text-muted-foreground/40">—</span>}
+    </span>
+  );
+};
+
 const columns = [
   { key: "id", label: "", width: "w-10" },
   { key: "firstName", label: "First Name", width: "w-28" },
@@ -56,25 +107,20 @@ const columns = [
   { key: "note", label: "Note", width: "w-48" },
 ];
 
-const LeadsTable = ({ leads, currentCallId }: LeadsTableProps) => {
-  return (
-    <div className="flex-1 overflow-auto">
-      {/* Spreadsheet header bar */}
-      <div className="flex items-center justify-between px-4 py-2 bg-card border-b border-border">
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">call-list.sheet</span>
-        </div>
-      </div>
+const EDITABLE_FIELDS: (keyof Lead)[] = ["note", "followUp", "timePreference", "reached", "interested"];
 
+const LeadsTable = ({ leads, currentCallId, onUpdateLead }: LeadsTableProps) => {
+  return (
+    <div className="flex-1 flex flex-col overflow-hidden">
       {/* Table */}
-      <div className="overflow-x-auto">
+      <div className="flex-1 overflow-auto">
         <table className="w-full text-sm border-collapse">
           <thead>
             <tr className="bg-accent/50">
               {columns.map((col) => (
                 <th
                   key={col.key}
-                  className={`${col.width} px-3 py-2.5 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border last:border-r-0 sticky top-0 bg-accent/50`}
+                  className={`${col.width} px-3 py-2.5 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border last:border-r-0 sticky top-0 bg-accent/50 z-10`}
                 >
                   {col.label}
                 </th>
@@ -109,22 +155,39 @@ const LeadsTable = ({ leads, currentCallId }: LeadsTableProps) => {
                   <StatusBadge status={lead.status} />
                 </td>
                 <td className="px-3 py-2 border-r border-border text-xs text-muted-foreground">
-                  {lead.reached}
+                  {EDITABLE_FIELDS.includes("reached") && onUpdateLead ? (
+                    <EditableCell value={lead.reached} onSave={(v) => onUpdateLead(lead.id, "reached", v)} />
+                  ) : lead.reached}
                 </td>
                 <td className="px-3 py-2 border-r border-border text-xs text-muted-foreground">
-                  {lead.interested}
+                  {EDITABLE_FIELDS.includes("interested") && onUpdateLead ? (
+                    <EditableCell value={lead.interested} onSave={(v) => onUpdateLead(lead.id, "interested", v)} />
+                  ) : lead.interested}
                 </td>
                 <td className="px-3 py-2 border-r border-border text-xs text-muted-foreground">
-                  {lead.timePreference}
+                  {onUpdateLead ? (
+                    <EditableCell value={lead.timePreference} onSave={(v) => onUpdateLead(lead.id, "timePreference", v)} />
+                  ) : lead.timePreference}
                 </td>
                 <td className="px-3 py-2 border-r border-border text-xs text-muted-foreground">
-                  {lead.followUp}
+                  {onUpdateLead ? (
+                    <EditableCell value={lead.followUp} onSave={(v) => onUpdateLead(lead.id, "followUp", v)} />
+                  ) : lead.followUp}
                 </td>
                 <td className="px-3 py-2 text-xs text-muted-foreground">
-                  {lead.note}
+                  {onUpdateLead ? (
+                    <EditableCell value={lead.note} onSave={(v) => onUpdateLead(lead.id, "note", v)} />
+                  ) : lead.note}
                 </td>
               </tr>
             ))}
+            {leads.length === 0 && (
+              <tr>
+                <td colSpan={columns.length} className="px-4 py-12 text-center text-muted-foreground">
+                  No leads found. Import a CSV or adjust your filters.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -136,6 +199,7 @@ const LeadsTable = ({ leads, currentCallId }: LeadsTableProps) => {
         <Badge variant="outline" className="text-xs font-medium bg-primary/5 text-primary border-primary/20">
           leads
         </Badge>
+        <span className="text-xs text-muted-foreground ml-auto">{leads.length} leads</span>
       </div>
     </div>
   );
