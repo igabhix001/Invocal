@@ -1,55 +1,40 @@
 
 
-## Active Calls Dashboard — Missing Features
+## Problem
 
-After reviewing the full implementation, here is what is currently missing or incomplete:
+The `retell-monitor-call` edge function is calling `POST https://api.retellai.com/v2/create-web-call` with `{ call_id, monitor_mode }`, but the Retell `create-web-call` endpoint requires `agent_id` (not `call_id`) and does not accept `monitor_mode` as a parameter. This causes Retell to return a non-2xx error.
 
-### 1. Listen-In / Call Monitoring (Barge/Whisper)
-The dashboard has no ability for a supervisor to silently listen to an active call. This is the core "listen in" feature. Retell's API supports monitor modes — we would add a **Listen** button per call row that opens an audio stream so a manager can hear the conversation live without the caller knowing.
+Retell AI does **not** expose a public API endpoint for listen-in/whisper/barge call monitoring. Their monitoring is only available through the Retell dashboard UI.
 
-### 2. Mute/Unmute Control
-The `Mic`/`MicOff` icons are imported but never used. There is no mute toggle on active call rows.
+## Plan
 
-### 3. Call Whisper
-Related to listen-in — the ability for a supervisor to speak only to the agent (not the caller). This is a step beyond listen-in.
+### 1. Replace the broken monitor approach with a Retell `get-call` polling approach
 
-### 4. Barge-In
-Allow a supervisor to join the call and speak to both parties.
+Since Retell doesn't offer a monitoring API, we should:
 
-### 5. Live Sentiment Indicator
-No real-time sentiment signal on each call row (e.g., green/yellow/red indicator based on transcript analysis).
+- **Remove the monitor edge function call** from the Listen-In/Whisper/Barge buttons
+- **Repurpose the monitor dialog** as a **live transcript viewer** that polls the Retell `GET /v2/get-call/{call_id}` endpoint to fetch the latest transcript and call status in real-time
+- This gives supervisors visibility into the call content without requiring audio streaming
 
-### 6. Call Recording Toggle
-No ability to start/stop recording mid-call.
+### 2. Update `retell-monitor-call` edge function
 
----
+Rewrite it to call `GET https://api.retellai.com/v2/get-call/{call_id}` instead of `POST create-web-call`. This fetches live call details including transcript, status, and sentiment.
 
-## Implementation Plan
+### 3. Update ActiveCalls.tsx monitor handler
 
-### Task 1: Add Listen-In button per call row
-- Add a **headphones icon button** to the actions column for each active call
-- Clicking it opens a "Listen-In" dialog with an `<audio>` element
-- Create a new edge function `retell-monitor-call` that calls Retell's API to get a monitor/listen stream URL
-- The dialog shows call info, a live audio player, and a "Stop Listening" button
+- `handleStartMonitor` will start a polling interval (every 3-5 seconds) that calls the updated edge function
+- The monitor dialog will display the live transcript streamed from the call
+- The Whisper/Barge buttons will show a tooltip explaining that audio monitoring requires the Retell dashboard
+- Listen-In becomes "Live View" — a read-only transcript viewer
 
-### Task 2: Add Mute/Unmute toggle
-- Add a `Mic`/`MicOff` toggle button to each call row's actions
-- Wire it to call `retell-cancel-call` or a new edge function that sends a mute command via Retell API
-- Track muted state locally per call
+### 4. Simplify supervisor controls
 
-### Task 3: Add Live Sentiment Indicator
-- Add a colored dot (green/yellow/red) to each call row
-- Use the live transcript data: when transcript updates, run a simple keyword-based sentiment check (positive/negative/neutral words)
-- Show tooltip with sentiment label on hover
+- **Listen-In** button becomes **Live View** (opens transcript polling dialog)
+- **Whisper** and **Barge** buttons get disabled with a tooltip: "Audio monitoring available via Retell dashboard"
+- Mute button remains as-is (uses the separate `retell-mute-call` function)
 
-### Task 4: Add Whisper/Barge buttons (supervisor controls)
-- Add "Whisper" and "Barge" buttons next to Listen-In (only visible to admin users)
-- Whisper: opens audio connection where supervisor audio goes only to the agent
-- Barge: opens audio connection where supervisor joins both sides
-- These require corresponding Retell API calls via new edge functions
+### Files to change
 
-### File Changes
-- **`src/pages/ActiveCalls.tsx`** — Add Listen-In, Mute, Whisper, Barge buttons and sentiment indicators to call rows; add Listen-In dialog with audio player
-- **`supabase/functions/retell-monitor-call/index.ts`** (new) — Edge function to initiate call monitoring via Retell API
-- **`supabase/functions/retell-mute-call/index.ts`** (new) — Edge function to toggle mute on a live call
+- `supabase/functions/retell-monitor-call/index.ts` — Rewrite to call `GET /v2/get-call/{call_id}` 
+- `src/pages/ActiveCalls.tsx` — Update monitor dialog to poll and display live transcript; rename Listen-In to Live View; disable Whisper/Barge with explanatory tooltips
 
