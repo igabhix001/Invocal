@@ -29,16 +29,19 @@ serve(async (req) => {
       );
     }
 
-    const response = await fetch(`https://api.retellai.com/v2/end-call/${call_id}`, {
-      method: 'POST',
+    const response = await fetch(`https://api.retellai.com/v2/delete-call/${call_id}`, {
+      method: 'DELETE',
       headers: {
         'Authorization': `Bearer ${RETELL_API_KEY}`,
-        'Content-Type': 'application/json',
       },
-      body: JSON.stringify({}),
     });
 
-    const data = await response.json();
+    // delete-call returns 204 on success with no body
+    let data = {};
+    if (response.status !== 204) {
+      const text = await response.text();
+      try { data = JSON.parse(text); } catch { data = { raw: text }; }
+    }
 
     // Also clean up active_calls
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
