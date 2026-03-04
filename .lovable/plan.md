@@ -1,45 +1,37 @@
 
 
-## Plan: Add Missing Retell Call History Columns
+## Plan: Backfill Historical Retell Call Data
 
-### What's needed
-The user wants the Call History table to match Retell's call log fields exactly. Comparing the requested list against what exists:
+### Problem
+Your database only has call data from when the webhook was configured. All previous Retell calls are missing. Retell provides a `POST /v2/list-calls` API that returns all historical call data including transcripts, recordings, costs, sentiment, etc.
 
-| Requested Field | Current State | Action |
-|---|---|---|
-| Agent (Name) | Exists as "Agent Name" | Rename label to "Agent" |
-| Call ID | Exists as "Session ID" (retell_call_id) | Rename label to "Call ID", make visible by default |
-| Batch Call ID | Not in DB | Add column to DB + webhook + UI |
-| Type | Exists as "Channel Type" | Rename label to "Type" |
-| Duration | Exists | No change |
-| From | Exists | Make visible by default |
-| To | Exists | Make visible by default |
-| User Sentiment | Exists | No change |
-| Disconnection Reason | Exists as "End Reason" | Rename label to "Disconnection Reason" |
-| Call Status | Exists as "Session Status" | Rename label to "Call Status" |
-| Call Successful | Not in DB | Add column to DB + webhook + UI |
-| E2E Latency | Exists | Make visible by default |
-| Cost | Exists | No change |
+### Approach
+Create a backend function that fetches all historical calls from Retell's API and upserts them into the `calls` table. Add a "Sync Retell History" button in the Call History UI to trigger it.
 
 ### Changes
 
-**1. Database migration**
-- Add two columns to `calls` table:
-  - `batch_call_id text` (nullable)
-  - `call_successful boolean` (nullable)
+**1. New backend function: `supabase/functions/retell-sync-history/index.ts`**
+- Calls Retell `POST https://api.retellai.com/v2/list-calls` with pagination (using `pagination_key`)
+- For each call returned, maps all fields (transcript, recording_url, duration, cost, sentiment, agent_id, agent_name, from_number, to_number, e2e_latency, disconnection_reason, call_status, call_successful, batch_call_id, channel_type, public_log_url, scrubbed_recording_url, agent_version, user_sentiment)
+- Tries to match each call to an existing lead by phone number (`from_number` or `to_number`)
+- Upserts into `calls` table using `retell_call_id` as the unique key (skip duplicates)
+- Uses `RETELL_API_KEY` secret (already configured)
+- Returns count of synced calls
 
-**2. Webhook update** (`supabase/functions/retell-webhook/index.ts`)
-- Extract `batch_call_id` and `call_successful` from the Retell payload and include in the update payload.
+**2. UI: Add sync button to `src/pages/CallHistory.tsx`**
+- Add a "Sync Retell History" button in the header area
+- On click, calls `supabase.functions.invoke('retell-sync-history')`
+- Shows loading spinner during sync, toast on completion with count
+- Refreshes the call list query after sync
 
-**3. Call History UI** (`src/pages/CallHistory.tsx`)
-- Rename column labels to match Retell naming:
-  - "Agent Name" → "Agent"
-  - "Session ID" → "Call ID"
-  - "Channel Type" → "Type"
-  - "End Reason" → "Disconnection Reason"
-  - "Session Status" → "Call Status"
-- Add two new column entries: "Batch Call ID" and "Call Successful"
-- Update default visibility: make Call ID, From, To, E2E Latency visible by default
-- Add render cases for the two new columns in the switch statement
-- Reorder columns to match the user's requested order
+**3. Database: No schema changes needed**
+- All required columns already exist in the `calls` table
+- The function will need a fallback `user_id` for leads (will use the authenticated user or first admin)
+
+### How it works
+1. User clicks "Sync Retell History" button on Call History page
+2. Backend function pages through all Retell calls via their API
+3. Each call is matched to a lead by phone number if possible
+4. Data is inserted/updated in the `calls` table, skipping existing records
+5. UI refreshes to show all historical data
 
