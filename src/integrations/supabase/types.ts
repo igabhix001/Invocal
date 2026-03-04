@@ -68,12 +68,46 @@ export type Database = {
         }
         Relationships: []
       }
+      availability_schedules: {
+        Row: {
+          created_at: string
+          day_of_week: number
+          end_time: string
+          id: string
+          is_available: boolean
+          start_time: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          day_of_week: number
+          end_time?: string
+          id?: string
+          is_available?: boolean
+          start_time?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          day_of_week?: number
+          end_time?: string
+          id?: string
+          is_available?: boolean
+          start_time?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       calendar_events: {
         Row: {
+          booked_by_lead_id: string | null
+          booking_source: string | null
+          booking_token: string | null
           created_at: string
           end_time: string | null
           event_type: string | null
           id: string
+          is_booking: boolean | null
           lead_id: string | null
           notes: string | null
           start_time: string
@@ -81,10 +115,14 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          booked_by_lead_id?: string | null
+          booking_source?: string | null
+          booking_token?: string | null
           created_at?: string
           end_time?: string | null
           event_type?: string | null
           id?: string
+          is_booking?: boolean | null
           lead_id?: string | null
           notes?: string | null
           start_time: string
@@ -92,10 +130,14 @@ export type Database = {
           user_id: string
         }
         Update: {
+          booked_by_lead_id?: string | null
+          booking_source?: string | null
+          booking_token?: string | null
           created_at?: string
           end_time?: string | null
           event_type?: string | null
           id?: string
+          is_booking?: boolean | null
           lead_id?: string | null
           notes?: string | null
           start_time?: string
@@ -103,6 +145,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "calendar_events_booked_by_lead_id_fkey"
+            columns: ["booked_by_lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "calendar_events_lead_id_fkey"
             columns: ["lead_id"]
