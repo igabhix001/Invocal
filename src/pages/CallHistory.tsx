@@ -1,4 +1,5 @@
 import AudioWaveformPlayer from "@/components/AudioWaveformPlayer";
+import ManageFieldsDialog from "@/components/ManageFieldsDialog";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +22,7 @@ import {
   Play, FileText, Download, Clock, ChevronLeft, ChevronRight,
   Search, CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown,
   PhoneIncoming, PhoneOutgoing, FileDown, Trash2, Tag, X,
-  Columns3, RefreshCw, Timer,
+  RefreshCw, Timer,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -52,7 +53,7 @@ const sortableColumns: Record<string, SortKey> = {
   aiScore: "aiScore",
 };
 
-const columns = [
+const CALL_HISTORY_COLUMNS = [
   { key: "firstName", label: "First Name", width: "w-28" },
   { key: "lastName", label: "Last Name", width: "w-28" },
   { key: "phone", label: "Phone", width: "w-32" },
@@ -62,18 +63,20 @@ const columns = [
   { key: "date", label: "Date", width: "w-32" },
   { key: "duration", label: "Duration", width: "w-20" },
   { key: "intent", label: "Intent", width: "w-28" },
-  { key: "sentiment", label: "Sentiment", width: "w-24" },
-  { key: "quality", label: "Quality", width: "w-20" },
-  { key: "aiScore", label: "AI Score", width: "w-20" },
-  { key: "summary", label: "AI Summary", width: "w-48" },
-  { key: "note", label: "Note", width: "w-48" },
-  { key: "reached", label: "Reached?", width: "w-24" },
-  { key: "interested", label: "Interested?", width: "w-24" },
-  { key: "disposition", label: "Disposition", width: "w-28" },
+  { key: "sentiment", label: "Sentiment", width: "w-24", defaultVisible: false },
+  { key: "quality", label: "Quality", width: "w-20", defaultVisible: false },
+  { key: "aiScore", label: "AI Score", width: "w-20", defaultVisible: false },
+  { key: "summary", label: "AI Summary", width: "w-48", defaultVisible: false },
+  { key: "note", label: "Note", width: "w-48", defaultVisible: false },
+  { key: "reached", label: "Reached?", width: "w-24", defaultVisible: false },
+  { key: "interested", label: "Interested?", width: "w-24", defaultVisible: false },
+  { key: "disposition", label: "Disposition", width: "w-28", defaultVisible: false },
   { key: "recording", label: "Recording", width: "w-20" },
 ];
 
-const allColumnKeys = new Set(columns.map(c => c.key));
+const columns = CALL_HISTORY_COLUMNS;
+
+const allColumnKeys = new Set(columns.filter(c => (c as any).defaultVisible !== false).map(c => c.key));
 
 function getSortValue(c: any, key: SortKey): number {
   switch (key) {
@@ -792,36 +795,7 @@ const CallHistory = () => {
           </Popover>
 
           {/* Column visibility toggle */}
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className={cn("h-8 gap-1.5 text-xs", visibleColumns.size < columns.length && "text-primary border-primary/30")}>
-                <Columns3 className="h-3.5 w-3.5" />
-                Columns {visibleColumns.size < columns.length ? `(${visibleColumns.size}/${columns.length})` : ""}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-48 p-2" align="start">
-              <div className="space-y-1 max-h-72 overflow-y-auto">
-                {columns.map(col => (
-                  <label key={col.key} className="flex items-center gap-2 px-2 py-1 rounded hover:bg-accent cursor-pointer text-xs">
-                    <Checkbox
-                      checked={visibleColumns.has(col.key)}
-                      onCheckedChange={() => toggleColumn(col.key)}
-                      className="h-3.5 w-3.5"
-                    />
-                    {col.label}
-                  </label>
-                ))}
-              </div>
-              <div className="border-t border-border mt-2 pt-2 flex gap-1">
-                <Button variant="ghost" size="sm" className="flex-1 text-xs h-7" onClick={() => setVisibleColumns(new Set(allColumnKeys))}>
-                  All
-                </Button>
-                <Button variant="ghost" size="sm" className="flex-1 text-xs h-7" onClick={() => setVisibleColumns(new Set(["firstName", "phone", "date", "duration", "status"]))}>
-                  Minimal
-                </Button>
-              </div>
-            </PopoverContent>
-          </Popover>
+          <ManageFieldsDialog columns={CALL_HISTORY_COLUMNS} visible={visibleColumns} onChange={setVisibleColumns} />
 
           {hasAnyFilter && (
             <Button variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground" onClick={() => {
