@@ -1,4 +1,5 @@
 import AudioWaveformPlayer from "@/components/AudioWaveformPlayer";
+import ManageFieldsDialog from "@/components/ManageFieldsDialog";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
