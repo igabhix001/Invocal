@@ -190,7 +190,7 @@ const LeadsFilter = ({
       {onAiScoreRangeChange && (
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" size="sm" className={cn("h-9 gap-1.5 text-sm", hasScoreFilter && "border-primary text-primary")}>
+            <Button variant="outline" size="sm" className={cn("h-8 gap-1.5 text-xs", hasScoreFilter && "border-primary text-primary")}>
               <Brain className="h-3.5 w-3.5" />
               {hasScoreFilter ? `Score: ${aiScoreRange![0] ?? "0"}–${aiScoreRange![1] ?? "100"}` : "AI Score"}
             </Button>
