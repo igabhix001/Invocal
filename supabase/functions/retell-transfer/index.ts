@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -19,7 +20,7 @@ serve(async (req) => {
       );
     }
 
-    const { call_id, transfer_number } = await req.json();
+    const { call_id, transfer_number, user_id, lead_id, transfer_label } = await req.json();
 
     if (!call_id || !transfer_number) {
       return new Response(
@@ -47,6 +48,20 @@ serve(async (req) => {
         JSON.stringify({ error: 'Transfer failed', details: data }),
         { status: response.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    // Log the warm transfer as an audit note
+    if (user_id) {
+      const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+      const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+      const supabase = createClient(supabaseUrl, supabaseKey);
+
+      await supabase.from('audit_logs').insert({
+        user_id,
+        action: `Warm transfer initiated to ${transfer_label || transfer_number} (call: ${call_id})`,
+        target: lead_id || null,
+        level: 'info',
+      });
     }
 
     return new Response(
