@@ -40,6 +40,7 @@ const CampaignDetail = () => {
   const qc = useQueryClient();
   const { leads, updateLead, updateLeadLocal } = useLeads();
   const { addCall } = useCalls();
+  const { visible: visibleCols, setVisible: setVisibleCols, isVisible } = useColumnVisibility(CAMPAIGN_COLUMNS);
 
   const [isCalling, setIsCalling] = useState(false);
   const [callStatus, setCallStatus] = useState("");
