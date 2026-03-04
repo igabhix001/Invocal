@@ -1,5 +1,7 @@
-import { Search, Filter, Tag, List } from "lucide-react";
+import { useState } from "react";
+import { Search, Filter, Tag, List, Brain, CalendarDays } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -7,6 +9,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
+import { cn } from "@/lib/utils";
 
 export interface TagOption {
   id: string;
@@ -32,6 +38,10 @@ interface LeadsFilterProps {
   listFilter?: string;
   onListFilterChange?: (value: string) => void;
   availableLists?: ListOption[];
+  aiScoreRange?: [number | null, number | null];
+  onAiScoreRangeChange?: (range: [number | null, number | null]) => void;
+  dateRange?: [Date | null, Date | null];
+  onDateRangeChange?: (range: [Date | null, Date | null]) => void;
 }
 
 const LeadsFilter = ({
@@ -47,7 +57,29 @@ const LeadsFilter = ({
   listFilter,
   onListFilterChange,
   availableLists,
+  aiScoreRange,
+  onAiScoreRangeChange,
+  dateRange,
+  onDateRangeChange,
 }: LeadsFilterProps) => {
+  const [scoreMin, setScoreMin] = useState<string>(aiScoreRange?.[0]?.toString() || "");
+  const [scoreMax, setScoreMax] = useState<string>(aiScoreRange?.[1]?.toString() || "");
+
+  const hasScoreFilter = aiScoreRange && (aiScoreRange[0] != null || aiScoreRange[1] != null);
+  const hasDateFilter = dateRange && (dateRange[0] != null || dateRange[1] != null);
+
+  const applyScoreFilter = () => {
+    const min = scoreMin ? parseInt(scoreMin, 10) : null;
+    const max = scoreMax ? parseInt(scoreMax, 10) : null;
+    onAiScoreRangeChange?.([min, max]);
+  };
+
+  const clearScoreFilter = () => {
+    setScoreMin("");
+    setScoreMax("");
+    onAiScoreRangeChange?.([null, null]);
+  };
+
   return (
     <div className="flex items-center gap-3 flex-1 flex-wrap">
       <div className="relative flex-1 max-w-xs">
@@ -113,6 +145,90 @@ const LeadsFilter = ({
             ))}
           </SelectContent>
         </Select>
+      )}
+
+      {/* AI Score Range Filter */}
+      {onAiScoreRangeChange && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="sm" className={cn("h-9 gap-1.5 text-sm", hasScoreFilter && "border-primary text-primary")}>
+              <Brain className="h-3.5 w-3.5" />
+              {hasScoreFilter ? `Score: ${aiScoreRange![0] ?? "0"}–${aiScoreRange![1] ?? "100"}` : "AI Score"}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-56 p-3" align="start">
+            <div className="space-y-3">
+              <p className="text-xs font-medium">AI Score Range</p>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={0}
+                  max={100}
+                  placeholder="Min"
+                  className="h-8 text-xs"
+                  value={scoreMin}
+                  onChange={(e) => setScoreMin(e.target.value)}
+                />
+                <span className="text-xs text-muted-foreground">—</span>
+                <Input
+                  type="number"
+                  min={0}
+                  max={100}
+                  placeholder="Max"
+                  className="h-8 text-xs"
+                  value={scoreMax}
+                  onChange={(e) => setScoreMax(e.target.value)}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" className="h-7 text-xs flex-1" onClick={applyScoreFilter}>Apply</Button>
+                <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={clearScoreFilter}>Clear</Button>
+              </div>
+            </div>
+          </PopoverContent>
+        </Popover>
+      )}
+
+      {/* Date Range Filter */}
+      {onDateRangeChange && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="sm" className={cn("h-9 gap-1.5 text-sm", hasDateFilter && "border-primary text-primary")}>
+              <CalendarDays className="h-3.5 w-3.5" />
+              {hasDateFilter
+                ? `${dateRange![0] ? format(dateRange![0], "MMM d") : "…"} – ${dateRange![1] ? format(dateRange![1], "MMM d") : "…"}`
+                : "Created Date"}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-3" align="start">
+            <div className="space-y-3">
+              <p className="text-xs font-medium">Filter by created date</p>
+              <div className="flex gap-3">
+                <div>
+                  <p className="text-[10px] text-muted-foreground mb-1">From</p>
+                  <Calendar
+                    mode="single"
+                    selected={dateRange?.[0] || undefined}
+                    onSelect={(d) => onDateRangeChange([d || null, dateRange?.[1] || null])}
+                    className={cn("p-2 pointer-events-auto")}
+                  />
+                </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground mb-1">To</p>
+                  <Calendar
+                    mode="single"
+                    selected={dateRange?.[1] || undefined}
+                    onSelect={(d) => onDateRangeChange([dateRange?.[0] || null, d || null])}
+                    className={cn("p-2 pointer-events-auto")}
+                  />
+                </div>
+              </div>
+              <Button variant="ghost" size="sm" className="h-7 text-xs w-full" onClick={() => onDateRangeChange([null, null])}>
+                Clear dates
+              </Button>
+            </div>
+          </PopoverContent>
+        </Popover>
       )}
     </div>
   );
