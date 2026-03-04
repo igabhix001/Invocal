@@ -104,14 +104,14 @@ const LeadsFilter = ({
   };
 
   return (
-    <div className="flex items-center gap-3 flex-1 flex-wrap">
+    <div className="flex items-center gap-2 flex-1 flex-wrap">
       <div className="relative flex-1 max-w-xs">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           placeholder="Search contacts..."
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-9 h-9 text-sm"
+          className="pl-9 h-8 text-xs"
         />
       </div>
 
