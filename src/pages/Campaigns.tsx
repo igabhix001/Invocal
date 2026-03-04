@@ -36,6 +36,7 @@ const Campaigns = () => {
   const [status, setStatus] = useState("Draft");
   const [listId, setListId] = useState<string>("");
   const [scriptId, setScriptId] = useState<string>("");
+  const [agentId, setAgentId] = useState<string>("");
   const [scheduleDays, setScheduleDays] = useState<string[]>(["Mon", "Tue", "Wed", "Thu", "Fri"]);
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("17:00");
@@ -74,6 +75,22 @@ const Campaigns = () => {
       const { data, error } = await supabase.from("call_scripts").select("*").eq("is_active", true).order("name");
       if (error) throw error;
       return data;
+    },
+  });
+
+  const { data: retellAgents } = useQuery({
+    queryKey: ["retell-live-agents"],
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("retell-list-agents", { body: {} });
+      if (error || data?.error) return [];
+      const agents = (data?.agents || []) as Array<{ agent_id: string; agent_name: string; version?: number }>;
+      // Deduplicate by agent_id, keep latest version
+      const map = new Map<string, typeof agents[0]>();
+      agents.forEach(a => {
+        const existing = map.get(a.agent_id);
+        if (!existing || (a.version || 0) > (existing.version || 0)) map.set(a.agent_id, a);
+      });
+      return Array.from(map.values());
     },
   });
 
@@ -149,6 +166,7 @@ const Campaigns = () => {
     setStatus("Draft");
     setListId("");
     setScriptId("");
+    setAgentId("");
     setScheduleDays(["Mon", "Tue", "Wed", "Thu", "Fri"]);
     setStartTime("09:00");
     setEndTime("17:00");
@@ -161,6 +179,7 @@ const Campaigns = () => {
     setStatus(c.status);
     setListId(c.list_id || "");
     setScriptId(c.script_id || "");
+    setAgentId("");
     setScheduleDays(c.schedule_days || ["Mon", "Tue", "Wed", "Thu", "Fri"]);
     setStartTime(c.schedule_start_time || "09:00");
     setEndTime(c.schedule_end_time || "17:00");
@@ -238,8 +257,14 @@ const Campaigns = () => {
                 {contactLists?.map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
               </SelectContent></Select>
             </div>
-            <div className="space-y-2"><Label>AI Agent / Script</Label>
-              <Select value={scriptId} onValueChange={setScriptId}><SelectTrigger><SelectValue placeholder="Select an agent" /></SelectTrigger><SelectContent>
+            <div className="space-y-2"><Label>Retell AI Agent</Label>
+              <Select value={agentId} onValueChange={setAgentId}><SelectTrigger><SelectValue placeholder="Select a Retell agent" /></SelectTrigger><SelectContent>
+                {(retellAgents || []).map(a => <SelectItem key={a.agent_id} value={a.agent_id}>{a.agent_name || a.agent_id}</SelectItem>)}
+                {(!retellAgents || retellAgents.length === 0) && <SelectItem value="_none" disabled>No agents found</SelectItem>}
+              </SelectContent></Select>
+            </div>
+            <div className="space-y-2"><Label>Call Script (optional)</Label>
+              <Select value={scriptId} onValueChange={setScriptId}><SelectTrigger><SelectValue placeholder="Select a script" /></SelectTrigger><SelectContent>
                 {scripts?.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
               </SelectContent></Select>
             </div>
