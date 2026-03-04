@@ -3,17 +3,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Settings2, Plus, Trash2, ChevronUp, ChevronDown, GripVertical } from "lucide-react";
+import { Settings2, Plus, Trash2 } from "lucide-react";
 import type { ColumnDef } from "@/components/ColumnVisibilityToggle";
 
 interface ManageFieldsDialogProps {
   columns: ColumnDef[];
   visible: Set<string>;
   onChange: (visible: Set<string>) => void;
-  /** Column display order (array of keys). If provided, reordering is enabled. */
   columnOrder?: string[];
   onColumnOrderChange?: (order: string[]) => void;
-  /** If provided, enables creating/deleting custom fields */
   customFields?: { id: string; name: string }[];
   onAddCustomField?: (name: string) => void;
   onDeleteCustomField?: (id: string) => void;
@@ -39,12 +37,11 @@ const ManageFieldsDialog = ({ columns, visible, onChange, columnOrder, onColumnO
     }
   };
 
-  // Build ordered list of columns for display
+  // Build ordered list
   const orderedColumns = columnOrder
     ? columnOrder.map(key => columns.find(c => c.key === key)).filter(Boolean) as ColumnDef[]
     : columns;
 
-  // Also include any columns not in the order (safety)
   if (columnOrder) {
     const orderSet = new Set(columnOrder);
     columns.forEach(c => {
@@ -54,15 +51,12 @@ const ManageFieldsDialog = ({ columns, visible, onChange, columnOrder, onColumnO
 
   const canReorder = !!columnOrder && !!onColumnOrderChange;
 
-  const moveField = (key: string, direction: "up" | "down") => {
+  const moveToPosition = (key: string, newPos: number) => {
     if (!columnOrder || !onColumnOrderChange) return;
-    const idx = columnOrder.indexOf(key);
-    if (idx === -1) return;
-    const swapIdx = direction === "up" ? idx - 1 : idx + 1;
-    if (swapIdx < 0 || swapIdx >= columnOrder.length) return;
-    const newOrder = [...columnOrder];
-    [newOrder[idx], newOrder[swapIdx]] = [newOrder[swapIdx], newOrder[idx]];
-    onColumnOrderChange(newOrder);
+    const clamped = Math.max(1, Math.min(newPos, columnOrder.length));
+    const filtered = columnOrder.filter(k => k !== key);
+    filtered.splice(clamped - 1, 0, key);
+    onColumnOrderChange(filtered);
   };
 
   return (
@@ -79,35 +73,37 @@ const ManageFieldsDialog = ({ columns, visible, onChange, columnOrder, onColumnO
             Manage Fields
           </DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-muted-foreground">Toggle fields on or off and reorder them using the arrows.</p>
-        
-        <div className="space-y-0.5 max-h-[350px] overflow-y-auto pr-1">
+        <p className="text-sm text-muted-foreground">Toggle fields and set their position number to reorder.</p>
+
+        <div className="space-y-0.5 max-h-[400px] overflow-y-auto pr-1">
+          {/* Header row */}
+          {canReorder && (
+            <div className="flex items-center gap-2 px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+              <span className="w-10 text-center">#</span>
+              <span className="flex-1">Field</span>
+              <span className="w-10 text-center">Show</span>
+            </div>
+          )}
+
           {orderedColumns.map((col, idx) => (
             <div
               key={col.key}
-              className="flex items-center gap-1.5 px-2 py-2 rounded-md hover:bg-accent/50 transition-colors group"
+              className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent/50 transition-colors"
             >
               {canReorder && (
-                <div className="flex flex-col gap-0">
-                  <button
-                    className="text-muted-foreground/50 hover:text-foreground disabled:opacity-20 transition-colors p-0 h-3.5"
-                    disabled={idx === 0}
-                    onClick={() => moveField(col.key, "up")}
-                    title="Move up"
-                  >
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    className="text-muted-foreground/50 hover:text-foreground disabled:opacity-20 transition-colors p-0 h-3.5"
-                    disabled={idx === orderedColumns.length - 1}
-                    onClick={() => moveField(col.key, "down")}
-                    title="Move down"
-                  >
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                <Input
+                  type="number"
+                  min={1}
+                  max={orderedColumns.length}
+                  value={idx + 1}
+                  className="w-10 h-7 text-xs text-center px-1 tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value, 10);
+                    if (!isNaN(val)) moveToPosition(col.key, val);
+                  }}
+                />
               )}
-              <span className="text-sm font-medium flex-1">{col.label}</span>
+              <span className="text-sm font-medium flex-1 truncate">{col.label}</span>
               <Switch
                 checked={visible.has(col.key)}
                 onCheckedChange={() => toggleField(col.key)}
@@ -119,9 +115,10 @@ const ManageFieldsDialog = ({ columns, visible, onChange, columnOrder, onColumnO
           {customFields && customFields.map((cf) => (
             <div
               key={cf.id}
-              className="flex items-center justify-between px-3 py-2.5 rounded-md hover:bg-accent/50 transition-colors"
+              className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent/50 transition-colors"
             >
-              <span className="text-sm font-medium text-primary">{cf.name}</span>
+              {canReorder && <span className="w-10" />}
+              <span className="text-sm font-medium text-primary flex-1 truncate">{cf.name}</span>
               <div className="flex items-center gap-2">
                 <Switch
                   checked={visible.has(`custom_${cf.id}`)}
@@ -176,15 +173,8 @@ const ManageFieldsDialog = ({ columns, visible, onChange, columnOrder, onColumnO
             size="sm"
             className="flex-1"
             onClick={() => {
-              onChange(
-                new Set(
-                  columns.filter((c) => c.defaultVisible !== false).map((c) => c.key)
-                )
-              );
-              // Also reset order
-              if (onColumnOrderChange) {
-                onColumnOrderChange(columns.map(c => c.key));
-              }
+              onChange(new Set(columns.filter((c) => c.defaultVisible !== false).map((c) => c.key)));
+              if (onColumnOrderChange) onColumnOrderChange(columns.map(c => c.key));
             }}
           >
             Reset Defaults
