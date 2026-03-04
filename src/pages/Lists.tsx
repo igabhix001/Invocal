@@ -238,8 +238,20 @@ const Lists = () => {
                     {isVisible("companyState") && <TableHead>State</TableHead>}
                     {isVisible("linkedinUrl") && <TableHead>LinkedIn</TableHead>}
                     {isVisible("directPhone2") && <TableHead>Phone 2</TableHead>}
+                    {isVisible("address") && <TableHead>Address</TableHead>}
+                    {isVisible("city") && <TableHead>City</TableHead>}
+                    {isVisible("state") && <TableHead>State</TableHead>}
+                    {isVisible("zip") && <TableHead>Zip</TableHead>}
+                    {isVisible("source") && <TableHead>Source</TableHead>}
                     {isVisible("reason") && <TableHead>Reason</TableHead>}
                     {isVisible("note") && <TableHead>Note</TableHead>}
+                    {isVisible("aiScore") && <TableHead>AI Score</TableHead>}
+                    {isVisible("aiSummary") && <TableHead>AI Summary</TableHead>}
+                    {isVisible("reached") && <TableHead>Reached</TableHead>}
+                    {isVisible("interested") && <TableHead>Interested</TableHead>}
+                    {isVisible("followUp") && <TableHead>Follow Up</TableHead>}
+                    {isVisible("timePref") && <TableHead>Time Pref</TableHead>}
+                    {isVisible("consent") && <TableHead>Consent</TableHead>}
                     {viewFields.map(f => <TableHead key={f.id} className="text-primary">{f.field_name}</TableHead>)}
                   </TableRow>
                 </TableHeader>
@@ -257,8 +269,20 @@ const Lists = () => {
                       {isVisible("companyState") && <TableCell className="text-xs">{m.leads?.company_state || "—"}</TableCell>}
                       {isVisible("linkedinUrl") && <TableCell className="text-xs max-w-[120px] truncate">{m.leads?.linkedin_url || "—"}</TableCell>}
                       {isVisible("directPhone2") && <TableCell className="text-xs">{m.leads?.direct_phone_2 || "—"}</TableCell>}
+                      {isVisible("address") && <TableCell className="text-xs">{m.leads?.address || "—"}</TableCell>}
+                      {isVisible("city") && <TableCell className="text-xs">{m.leads?.city || "—"}</TableCell>}
+                      {isVisible("state") && <TableCell className="text-xs">{m.leads?.state || "—"}</TableCell>}
+                      {isVisible("zip") && <TableCell className="text-xs">{m.leads?.zip || "—"}</TableCell>}
+                      {isVisible("source") && <TableCell className="text-xs">{m.leads?.source || "—"}</TableCell>}
                       {isVisible("reason") && <TableCell className="text-xs">{m.leads?.reason || "—"}</TableCell>}
                       {isVisible("note") && <TableCell className="text-xs">{m.leads?.note || "—"}</TableCell>}
+                      {isVisible("aiScore") && <TableCell className="text-xs">{m.leads?.ai_score ?? "—"}</TableCell>}
+                      {isVisible("aiSummary") && <TableCell className="text-xs max-w-[150px] truncate">{m.leads?.ai_summary || "—"}</TableCell>}
+                      {isVisible("reached") && <TableCell className="text-xs">{m.leads?.reached || "—"}</TableCell>}
+                      {isVisible("interested") && <TableCell className="text-xs">{m.leads?.interested || "—"}</TableCell>}
+                      {isVisible("followUp") && <TableCell className="text-xs">{m.leads?.follow_up || "—"}</TableCell>}
+                      {isVisible("timePref") && <TableCell className="text-xs">{m.leads?.time_preference || "—"}</TableCell>}
+                      {isVisible("consent") && <TableCell className="text-xs">{m.leads?.consent ? "✅" : "❌"}</TableCell>}
                       {viewFields.map(f => <TableCell key={f.id}>{getCustomValue(m.id, f.id) || "—"}</TableCell>)}
                     </TableRow>
                   ))}

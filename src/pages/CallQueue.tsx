@@ -549,6 +549,12 @@ const CallQueue = () => {
                     {isVisible("interested") && <TableHead>Interested</TableHead>}
                     {isVisible("consent") && <TableHead>Consent</TableHead>}
                     {isVisible("followUp") && <TableHead>Follow Up</TableHead>}
+                    {isVisible("address") && <TableHead>Address</TableHead>}
+                    {isVisible("city") && <TableHead>City</TableHead>}
+                    {isVisible("state") && <TableHead>State</TableHead>}
+                    {isVisible("zip") && <TableHead>Zip</TableHead>}
+                    {isVisible("source") && <TableHead>Source</TableHead>}
+                    {isVisible("aiSummary") && <TableHead>AI Summary</TableHead>}
                     <TableHead className="w-20"></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -584,6 +590,12 @@ const CallQueue = () => {
                       {isVisible("interested") && <TableCell className="text-xs">{q.interested || "—"}</TableCell>}
                       {isVisible("consent") && <TableCell className="text-xs">{q.consent ? "✅" : "❌"}</TableCell>}
                       {isVisible("followUp") && <TableCell className="text-xs">{q.follow_up || "—"}</TableCell>}
+                      {isVisible("address") && <TableCell className="text-xs">{(q as any).address || "—"}</TableCell>}
+                      {isVisible("city") && <TableCell className="text-xs">{(q as any).city || "—"}</TableCell>}
+                      {isVisible("state") && <TableCell className="text-xs">{(q as any).state || "—"}</TableCell>}
+                      {isVisible("zip") && <TableCell className="text-xs">{(q as any).zip || "—"}</TableCell>}
+                      {isVisible("source") && <TableCell className="text-xs">{q.source || "—"}</TableCell>}
+                      {isVisible("aiSummary") && <TableCell className="text-xs max-w-[150px] truncate">{q.ai_summary || "—"}</TableCell>}
                       <TableCell>
                         <div className="flex gap-1">
                           {q.status === "Skipped" || q.status === "Failed" ? (
