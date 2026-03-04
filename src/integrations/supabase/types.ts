@@ -214,6 +214,7 @@ export type Database = {
           call_quality_score: number | null
           created_at: string
           detected_intent: string | null
+          direction: string
           duration_seconds: number | null
           id: string
           intent_confidence: number | null
@@ -227,6 +228,7 @@ export type Database = {
           call_quality_score?: number | null
           created_at?: string
           detected_intent?: string | null
+          direction?: string
           duration_seconds?: number | null
           id?: string
           intent_confidence?: number | null
@@ -240,6 +242,7 @@ export type Database = {
           call_quality_score?: number | null
           created_at?: string
           detected_intent?: string | null
+          direction?: string
           duration_seconds?: number | null
           id?: string
           intent_confidence?: number | null

@@ -3,11 +3,23 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Play, FileText, Download, Mic, Clock, ChevronLeft, ChevronRight } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { Input } from "@/components/ui/input";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Play, FileText, Download, Clock, ChevronLeft, ChevronRight,
+  Search, CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown,
+  PhoneIncoming, PhoneOutgoing, FileDown,
+} from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { format, isToday } from "date-fns";
-import { useState, useMemo } from "react";
+import { format, isToday, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import { useState, useMemo, useEffect, useCallback } from "react";
+import { cn } from "@/lib/utils";
+import { DateRange } from "react-day-picker";
 
 const outcomeColor: Record<string, string> = {
   sales_inquiry: "bg-green-500/10 text-green-600",
@@ -19,10 +31,22 @@ const outcomeColor: Record<string, string> = {
 
 const PAGE_SIZE = 100;
 
+type SortKey = "date" | "duration" | "sentiment" | "quality" | "aiScore";
+type SortDir = "asc" | "desc";
+
+const sortableColumns: Record<string, SortKey> = {
+  date: "date",
+  duration: "duration",
+  sentiment: "sentiment",
+  quality: "quality",
+  aiScore: "aiScore",
+};
+
 const columns = [
   { key: "firstName", label: "First Name", width: "w-28" },
   { key: "lastName", label: "Last Name", width: "w-28" },
   { key: "phone", label: "Phone", width: "w-32" },
+  { key: "direction", label: "Direction", width: "w-24" },
   { key: "status", label: "Status", width: "w-36" },
   { key: "tags", label: "Tags", width: "w-36" },
   { key: "date", label: "Date", width: "w-32" },
@@ -38,14 +62,57 @@ const columns = [
   { key: "recording", label: "Recording", width: "w-20" },
 ];
 
+function getSortValue(c: any, key: SortKey): number {
+  switch (key) {
+    case "date": return new Date(c.created_at).getTime();
+    case "duration": return c.duration_seconds || 0;
+    case "sentiment": return c.sentiment_score ?? -1;
+    case "quality": return c.call_quality_score ?? -1;
+    case "aiScore": return c.leads?.ai_score ?? -1;
+  }
+}
+
+function exportToCsv(rows: any[], leadTagMap: Record<string, { name: string }[]>) {
+  const headers = ["First Name", "Last Name", "Phone", "Direction", "Status", "Tags", "Date", "Duration (s)", "Intent", "Sentiment", "Quality", "AI Score", "Summary", "Note", "Reached", "Interested", "Recording URL"];
+  const csvRows = rows.map(c => {
+    const lead = c.leads;
+    const tags = (leadTagMap[lead?.id] || []).map(t => t.name).join("; ");
+    return [
+      lead?.first_name || "", lead?.last_name || "", lead?.phone || "",
+      c.direction || "outbound", lead?.status || "", tags,
+      format(new Date(c.created_at), "yyyy-MM-dd HH:mm:ss"),
+      String(c.duration_seconds || 0), c.detected_intent || "",
+      c.sentiment_score != null ? String(c.sentiment_score) : "",
+      c.call_quality_score != null ? String(c.call_quality_score) : "",
+      lead?.ai_score != null ? String(lead.ai_score) : "",
+      lead?.ai_summary || "", lead?.note || "", lead?.reached || "", lead?.interested || "",
+      c.recording_url || "",
+    ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(",");
+  });
+  const blob = new Blob([headers.join(",") + "\n" + csvRows.join("\n")], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `call-history-${format(new Date(), "yyyy-MM-dd")}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 const CallHistory = () => {
   const [selected, setSelected] = useState<any>(null);
   const [page, setPage] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [intentFilter, setIntentFilter] = useState("all");
+  const [directionFilter, setDirectionFilter] = useState("all");
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const [sortKey, setSortKey] = useState<SortKey>("date");
+  const [sortDir, setSortDir] = useState<SortDir>("desc");
+
+  const queryClient = useQueryClient();
 
   const { data: calls } = useQuery({
     queryKey: ["call-history"],
     queryFn: async () => {
-      // Fetch all calls paginated
       const PAGE = 1000;
       let all: any[] = [];
       let from = 0;
@@ -63,6 +130,17 @@ const CallHistory = () => {
       return all;
     },
   });
+
+  // Realtime subscription
+  useEffect(() => {
+    const channel = supabase
+      .channel("calls-realtime")
+      .on("postgres_changes", { event: "*", schema: "public", table: "calls" }, () => {
+        queryClient.invalidateQueries({ queryKey: ["call-history"] });
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [queryClient]);
 
   const { data: tags } = useQuery({
     queryKey: ["tags"],
@@ -95,14 +173,80 @@ const CallHistory = () => {
     return map;
   }, [leadTags, tags]);
 
-  const allCalls = calls || [];
-  const totalPages = Math.max(1, Math.ceil(allCalls.length / PAGE_SIZE));
-  const pagedCalls = useMemo(() => allCalls.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), [allCalls, page]);
+  // Filtered + sorted data
+  const filteredCalls = useMemo(() => {
+    let result = calls || [];
 
+    // Text search
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(c => {
+        const lead = c.leads;
+        const name = `${lead?.first_name || ""} ${lead?.last_name || ""}`.toLowerCase();
+        const phone = (lead?.phone || "").toLowerCase();
+        return name.includes(q) || phone.includes(q);
+      });
+    }
+
+    // Intent filter
+    if (intentFilter !== "all") {
+      result = result.filter(c => c.detected_intent === intentFilter);
+    }
+
+    // Direction filter
+    if (directionFilter !== "all") {
+      result = result.filter(c => (c.direction || "outbound") === directionFilter);
+    }
+
+    // Date range
+    if (dateRange?.from) {
+      result = result.filter(c => {
+        const d = new Date(c.created_at);
+        const from = startOfDay(dateRange.from!);
+        const to = dateRange.to ? endOfDay(dateRange.to) : endOfDay(dateRange.from!);
+        return isWithinInterval(d, { start: from, end: to });
+      });
+    }
+
+    // Sort
+    result = [...result].sort((a, b) => {
+      const va = getSortValue(a, sortKey);
+      const vb = getSortValue(b, sortKey);
+      return sortDir === "asc" ? va - vb : vb - va;
+    });
+
+    return result;
+  }, [calls, searchQuery, intentFilter, directionFilter, dateRange, sortKey, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredCalls.length / PAGE_SIZE));
+  const pagedCalls = useMemo(() => filteredCalls.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), [filteredCalls, page]);
+
+  // Reset page when filters change
+  useEffect(() => { setPage(0); }, [searchQuery, intentFilter, directionFilter, dateRange, sortKey, sortDir]);
+
+  const allCalls = calls || [];
   const todayCalls = allCalls.filter((c) => isToday(new Date(c.created_at))).length;
   const avgDur = allCalls.length ? Math.round(allCalls.reduce((s, c) => s + (c.duration_seconds || 0), 0) / allCalls.length) : 0;
   const recordingsCount = allCalls.filter(c => c.recording_url && c.recording_url.trim() !== "").length;
   const totalRecDur = allCalls.filter(c => c.recording_url && c.recording_url.trim() !== "").reduce((s, c) => s + (c.duration_seconds || 0), 0);
+
+  const handleSort = useCallback((key: string) => {
+    const sk = sortableColumns[key];
+    if (!sk) return;
+    if (sortKey === sk) {
+      setSortDir(d => d === "asc" ? "desc" : "asc");
+    } else {
+      setSortKey(sk);
+      setSortDir("desc");
+    }
+  }, [sortKey]);
+
+  const SortIcon = ({ colKey }: { colKey: string }) => {
+    const sk = sortableColumns[colKey];
+    if (!sk) return null;
+    if (sortKey !== sk) return <ArrowUpDown className="h-3 w-3 ml-1 opacity-30" />;
+    return sortDir === "asc" ? <ArrowUp className="h-3 w-3 ml-1 text-primary" /> : <ArrowDown className="h-3 w-3 ml-1 text-primary" />;
+  };
 
   const renderCell = (c: any, col: typeof columns[number]) => {
     const lead = c.leads;
@@ -115,6 +259,17 @@ const CallHistory = () => {
         return <td key={col.key} className={`${cellBase}`}>{lead?.last_name || "—"}</td>;
       case "phone":
         return <td key={col.key} className={`${cellBase} font-mono text-muted-foreground`}>{lead?.phone || "—"}</td>;
+      case "direction": {
+        const dir = c.direction || "outbound";
+        return (
+          <td key={col.key} className={cellBase}>
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${dir === "inbound" ? "bg-blue-500/10 text-blue-600" : "bg-emerald-500/10 text-emerald-600"}`}>
+              {dir === "inbound" ? <PhoneIncoming className="h-3 w-3" /> : <PhoneOutgoing className="h-3 w-3" />}
+              {dir}
+            </span>
+          </td>
+        );
+      }
       case "status": {
         const statusColors: Record<string, string> = {
           "Waiting": "bg-[hsl(var(--status-waiting))]/10 text-[hsl(var(--status-waiting))] border-[hsl(var(--status-waiting))]/20",
@@ -241,6 +396,94 @@ const CallHistory = () => {
               </div>
             </div>
           ))}
+          <div className="ml-auto">
+            <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => exportToCsv(filteredCalls, leadTagMap)}>
+              <FileDown className="h-3.5 w-3.5" />
+              Export CSV
+            </Button>
+          </div>
+        </div>
+
+        {/* Filter bar */}
+        <div className="flex items-center gap-3 px-4 py-2.5 bg-card border-b border-border flex-wrap">
+          <div className="relative flex-1 max-w-xs">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search name or phone..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9 h-8 text-sm"
+            />
+          </div>
+
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className={cn("h-8 gap-1.5 text-xs", dateRange?.from && "text-primary border-primary/30")}>
+                <CalendarIcon className="h-3.5 w-3.5" />
+                {dateRange?.from
+                  ? dateRange.to
+                    ? `${format(dateRange.from, "MMM d")} – ${format(dateRange.to, "MMM d")}`
+                    : format(dateRange.from, "MMM d, yyyy")
+                  : "Date range"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="range"
+                selected={dateRange}
+                onSelect={setDateRange}
+                numberOfMonths={2}
+                className={cn("p-3 pointer-events-auto")}
+              />
+              {dateRange?.from && (
+                <div className="px-3 pb-3">
+                  <Button variant="ghost" size="sm" className="w-full text-xs" onClick={() => setDateRange(undefined)}>Clear</Button>
+                </div>
+              )}
+            </PopoverContent>
+          </Popover>
+
+          <Select value={intentFilter} onValueChange={setIntentFilter}>
+            <SelectTrigger className="w-[150px] h-8 text-xs">
+              <SelectValue placeholder="Intent" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Intents</SelectItem>
+              <SelectItem value="sales_inquiry">Sales Inquiry</SelectItem>
+              <SelectItem value="support">Support</SelectItem>
+              <SelectItem value="billing">Billing</SelectItem>
+              <SelectItem value="existing_customer">Existing Customer</SelectItem>
+              <SelectItem value="wrong_number">Wrong Number</SelectItem>
+              <SelectItem value="general_inquiry">General Inquiry</SelectItem>
+              <SelectItem value="unknown">Unknown</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={directionFilter} onValueChange={setDirectionFilter}>
+            <SelectTrigger className="w-[140px] h-8 text-xs">
+              <SelectValue placeholder="Direction" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Directions</SelectItem>
+              <SelectItem value="inbound">Inbound</SelectItem>
+              <SelectItem value="outbound">Outbound</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {(searchQuery || intentFilter !== "all" || directionFilter !== "all" || dateRange?.from) && (
+            <Button variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground" onClick={() => {
+              setSearchQuery("");
+              setIntentFilter("all");
+              setDirectionFilter("all");
+              setDateRange(undefined);
+            }}>
+              Clear filters
+            </Button>
+          )}
+
+          <span className="text-xs text-muted-foreground ml-auto">
+            {filteredCalls.length} result{filteredCalls.length !== 1 ? "s" : ""}
+          </span>
         </div>
 
         {/* Spreadsheet table */}
@@ -249,11 +492,24 @@ const CallHistory = () => {
             <thead>
               <tr className="bg-accent/50">
                 <th className="w-8 px-2 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border sticky top-0 bg-accent/50 z-20">#</th>
-                {columns.map((col) => (
-                  <th key={col.key} className={`${col.width} px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border last:border-r-0 sticky top-0 bg-accent/50 z-20`}>
-                    {col.label}
-                  </th>
-                ))}
+                {columns.map((col) => {
+                  const isSortable = !!sortableColumns[col.key];
+                  return (
+                    <th
+                      key={col.key}
+                      className={cn(
+                        `${col.width} px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border last:border-r-0 sticky top-0 bg-accent/50 z-20`,
+                        isSortable && "cursor-pointer select-none hover:text-foreground transition-colors"
+                      )}
+                      onClick={() => isSortable && handleSort(col.key)}
+                    >
+                      <span className="inline-flex items-center">
+                        {col.label}
+                        <SortIcon colKey={col.key} />
+                      </span>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
@@ -269,10 +525,10 @@ const CallHistory = () => {
                   {columns.map(col => renderCell(c, col))}
                 </tr>
               ))}
-              {allCalls.length === 0 && (
+              {filteredCalls.length === 0 && (
                 <tr>
                   <td colSpan={columns.length + 1} className="px-4 py-12 text-center text-muted-foreground">
-                    No calls yet.
+                    {allCalls.length === 0 ? "No calls yet." : "No calls match your filters."}
                   </td>
                 </tr>
               )}
@@ -286,7 +542,7 @@ const CallHistory = () => {
             calls
           </Badge>
           <span className="text-xs text-muted-foreground">
-            {allCalls.length.toLocaleString()} total
+            {filteredCalls.length.toLocaleString()} total
           </span>
           {totalPages > 1 && (
             <div className="flex items-center gap-1.5 ml-auto">
@@ -318,6 +574,11 @@ const CallHistory = () => {
                 <span>{format(new Date(selected.created_at), "MMM d, yyyy h:mm a")}</span>
                 <span>•</span>
                 <span>{Math.floor((selected.duration_seconds || 0) / 60)}:{String((selected.duration_seconds || 0) % 60).padStart(2, "0")}</span>
+                <span>•</span>
+                <span className={`inline-flex items-center gap-1 ${(selected.direction || "outbound") === "inbound" ? "text-blue-600" : "text-emerald-600"}`}>
+                  {(selected.direction || "outbound") === "inbound" ? <PhoneIncoming className="h-3 w-3" /> : <PhoneOutgoing className="h-3 w-3" />}
+                  {selected.direction || "outbound"}
+                </span>
                 {selected.detected_intent && <><span>•</span><Badge variant="secondary" className="text-xs">{selected.detected_intent.replace(/_/g, " ")}</Badge></>}
                 {selected.sentiment_score != null && (
                   <>
