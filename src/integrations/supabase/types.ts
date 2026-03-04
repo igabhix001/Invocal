@@ -1220,6 +1220,39 @@ export type Database = {
           },
         ]
       }
+      warm_transfer_numbers: {
+        Row: {
+          agent_id: string
+          created_at: string
+          id: string
+          is_default: boolean | null
+          label: string
+          phone_number: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string
+          id?: string
+          is_default?: boolean | null
+          label: string
+          phone_number: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          id?: string
+          is_default?: boolean | null
+          label?: string
+          phone_number?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       workflows: {
         Row: {
           created_at: string
