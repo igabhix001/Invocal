@@ -483,12 +483,49 @@ const ActiveCalls = () => {
     return `${m}m ${s}s`;
   };
 
+  /* ─── Auto-cleanup stale active_calls (>30 min old) on mount ─── */
+  useEffect(() => {
+    const cleanupStale = async () => {
+      const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+      const { error, count } = await supabase
+        .from("active_calls")
+        .delete()
+        .lt("started_at", thirtyMinAgo);
+      if (!error && count && count > 0) {
+        console.log(`Cleaned up ${count} stale active_calls records`);
+        queryClient.invalidateQueries({ queryKey: ["active-calls"] });
+      }
+    };
+    cleanupStale();
+  }, [queryClient]);
+
+  const clearAllStaleCalls = async () => {
+    const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const { error, count } = await supabase
+      .from("active_calls")
+      .delete()
+      .lt("started_at", thirtyMinAgo);
+    if (error) {
+      toast.error("Failed to clear stale calls");
+    } else {
+      toast.success(`Cleared ${count ?? 0} stale call records`);
+      queryClient.invalidateQueries({ queryKey: ["active-calls"] });
+    }
+  };
+
   return (
     <DashboardLayout title="Active Calls" subtitle="Real-time call monitoring">
       <div className="flex-1 overflow-auto p-4 space-y-4">
         {/* ─── Connection & Notification bar ─── */}
         <div className="flex items-center justify-between">
-          <ConnectionIndicator connected={realtimeConnected} />
+          <div className="flex items-center gap-3">
+            <ConnectionIndicator connected={realtimeConnected} />
+            {calls.length > 0 && (
+              <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={clearAllStaleCalls}>
+                <XCircle className="h-3.5 w-3.5" /> Clear Stale Calls
+              </Button>
+            )}
+          </div>
           <Button
             variant="ghost"
             size="sm"
