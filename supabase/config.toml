@@ -38,3 +38,9 @@ verify_jwt = false
 
 [functions.retell-inbound-webhook]
 verify_jwt = false
+
+[functions.retell-monitor-call]
+verify_jwt = false
+
+[functions.retell-mute-call]
+verify_jwt = false
