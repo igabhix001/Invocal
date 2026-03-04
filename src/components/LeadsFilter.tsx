@@ -173,7 +173,7 @@ const LeadsFilter = ({
 
       {onTagFilterChange && availableTags && availableTags.length > 0 && (
         <Select value={tagFilter || "all"} onValueChange={onTagFilterChange}>
-          <SelectTrigger className="w-[140px] h-9 text-sm">
+          <SelectTrigger className="w-[130px] h-8 text-xs">
             <Tag className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
             <SelectValue placeholder="Tag" />
           </SelectTrigger>
