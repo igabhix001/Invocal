@@ -3,23 +3,30 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Slider } from "@/components/ui/slider";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
   Play, FileText, Download, Clock, ChevronLeft, ChevronRight,
   Search, CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown,
-  PhoneIncoming, PhoneOutgoing, FileDown,
+  PhoneIncoming, PhoneOutgoing, FileDown, Trash2, Tag, X,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { format, isToday, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import { format, isToday, isWithinInterval, startOfDay, endOfDay, subDays, startOfMonth } from "date-fns";
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { DateRange } from "react-day-picker";
+import { toast } from "sonner";
 
 const outcomeColor: Record<string, string> = {
   sales_inquiry: "bg-green-500/10 text-green-600",
@@ -104,9 +111,20 @@ const CallHistory = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [intentFilter, setIntentFilter] = useState("all");
   const [directionFilter, setDirectionFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const [sentimentRange, setSentimentRange] = useState<[number, number]>([0, 100]);
+  const [qualityRange, setQualityRange] = useState<[number, number]>([0, 100]);
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
+
+  // Bulk selection state
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showTagAssign, setShowTagAssign] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [bulkTagging, setBulkTagging] = useState(false);
+  const [bulkTagId, setBulkTagId] = useState("");
 
   const queryClient = useQueryClient();
 
@@ -131,12 +149,13 @@ const CallHistory = () => {
     },
   });
 
-  // Realtime subscription
+  // Realtime subscription — clear selection on live updates
   useEffect(() => {
     const channel = supabase
       .channel("calls-realtime")
       .on("postgres_changes", { event: "*", schema: "public", table: "calls" }, () => {
         queryClient.invalidateQueries({ queryKey: ["call-history"] });
+        setSelectedIds(new Set());
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
@@ -173,6 +192,10 @@ const CallHistory = () => {
     return map;
   }, [leadTags, tags]);
 
+  // Check if advanced score filters are active (not at default range)
+  const sentimentActive = sentimentRange[0] > 0 || sentimentRange[1] < 100;
+  const qualityActive = qualityRange[0] > 0 || qualityRange[1] < 100;
+
   // Filtered + sorted data
   const filteredCalls = useMemo(() => {
     let result = calls || [];
@@ -198,6 +221,27 @@ const CallHistory = () => {
       result = result.filter(c => (c.direction || "outbound") === directionFilter);
     }
 
+    // Status filter
+    if (statusFilter !== "all") {
+      result = result.filter(c => c.leads?.status === statusFilter);
+    }
+
+    // Sentiment range
+    if (sentimentActive) {
+      result = result.filter(c => {
+        if (c.sentiment_score == null) return false;
+        return c.sentiment_score >= sentimentRange[0] && c.sentiment_score <= sentimentRange[1];
+      });
+    }
+
+    // Quality range
+    if (qualityActive) {
+      result = result.filter(c => {
+        if (c.call_quality_score == null) return false;
+        return c.call_quality_score >= qualityRange[0] && c.call_quality_score <= qualityRange[1];
+      });
+    }
+
     // Date range
     if (dateRange?.from) {
       result = result.filter(c => {
@@ -216,13 +260,13 @@ const CallHistory = () => {
     });
 
     return result;
-  }, [calls, searchQuery, intentFilter, directionFilter, dateRange, sortKey, sortDir]);
+  }, [calls, searchQuery, intentFilter, directionFilter, statusFilter, sentimentRange, qualityRange, dateRange, sortKey, sortDir, sentimentActive, qualityActive]);
 
   const totalPages = Math.max(1, Math.ceil(filteredCalls.length / PAGE_SIZE));
   const pagedCalls = useMemo(() => filteredCalls.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), [filteredCalls, page]);
 
   // Reset page when filters change
-  useEffect(() => { setPage(0); }, [searchQuery, intentFilter, directionFilter, dateRange, sortKey, sortDir]);
+  useEffect(() => { setPage(0); }, [searchQuery, intentFilter, directionFilter, statusFilter, sentimentRange, qualityRange, dateRange, sortKey, sortDir]);
 
   const allCalls = calls || [];
   const todayCalls = allCalls.filter((c) => isToday(new Date(c.created_at))).length;
@@ -248,13 +292,110 @@ const CallHistory = () => {
     return sortDir === "asc" ? <ArrowUp className="h-3 w-3 ml-1 text-primary" /> : <ArrowDown className="h-3 w-3 ml-1 text-primary" />;
   };
 
+  // ---- Bulk selection helpers ----
+  const allPageIds = pagedCalls.map(c => c.id);
+  const allPageSelected = allPageIds.length > 0 && allPageIds.every(id => selectedIds.has(id));
+  const someSelected = selectedIds.size > 0;
+
+  const toggleSelectAll = () => {
+    if (allPageSelected) {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        allPageIds.forEach(id => next.delete(id));
+        return next;
+      });
+    } else {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        allPageIds.forEach(id => next.add(id));
+        return next;
+      });
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const clearSelection = () => setSelectedIds(new Set());
+
+  // Bulk delete
+  const handleBulkDelete = async () => {
+    setBulkDeleting(true);
+    const ids = Array.from(selectedIds);
+    const { error } = await supabase.from("calls").delete().in("id", ids);
+    setBulkDeleting(false);
+    setShowDeleteConfirm(false);
+    if (error) {
+      toast.error("Failed to delete selected calls");
+    } else {
+      toast.success(`Deleted ${ids.length} call(s)`);
+      clearSelection();
+      queryClient.invalidateQueries({ queryKey: ["call-history"] });
+    }
+  };
+
+  // Bulk export selected
+  const handleBulkExport = () => {
+    const rows = filteredCalls.filter(c => selectedIds.has(c.id));
+    exportToCsv(rows, leadTagMap);
+    toast.success(`Exported ${rows.length} call(s)`);
+  };
+
+  // Bulk tag assignment
+  const handleBulkTagAssign = async () => {
+    if (!bulkTagId) return;
+    setBulkTagging(true);
+    // Get unique lead IDs for selected calls
+    const leadIds = new Set<string>();
+    for (const c of filteredCalls) {
+      if (selectedIds.has(c.id) && c.leads?.id) {
+        leadIds.add(c.leads.id);
+      }
+    }
+    const inserts = Array.from(leadIds).map(lead_id => ({ lead_id, tag_id: bulkTagId }));
+    // Upsert — ignore duplicates
+    const { error } = await supabase.from("lead_tags").upsert(inserts, { onConflict: "lead_id,tag_id", ignoreDuplicates: true });
+    setBulkTagging(false);
+    setShowTagAssign(false);
+    setBulkTagId("");
+    if (error) {
+      toast.error("Failed to assign tag");
+    } else {
+      toast.success(`Tag assigned to ${leadIds.size} lead(s)`);
+      queryClient.invalidateQueries({ queryKey: ["lead-tags"] });
+    }
+  };
+
+  // Date presets
+  const applyDatePreset = (preset: string) => {
+    const today = new Date();
+    switch (preset) {
+      case "7d":
+        setDateRange({ from: subDays(today, 7), to: today });
+        break;
+      case "30d":
+        setDateRange({ from: subDays(today, 30), to: today });
+        break;
+      case "month":
+        setDateRange({ from: startOfMonth(today), to: today });
+        break;
+    }
+  };
+
+  const hasAnyFilter = searchQuery || intentFilter !== "all" || directionFilter !== "all" || statusFilter !== "all" || sentimentActive || qualityActive || dateRange?.from;
+
   const renderCell = (c: any, col: typeof columns[number]) => {
     const lead = c.leads;
     const cellBase = "px-3 py-1.5 border-r border-border text-xs";
 
     switch (col.key) {
       case "firstName":
-        return <td key={col.key} className={`${cellBase} font-medium cursor-pointer`} onClick={() => setSelected(c)}>{lead?.first_name || "—"}</td>;
+        return <td key={col.key} className={`${cellBase} font-medium cursor-pointer`} onClick={(e) => { e.stopPropagation(); setSelected(c); }}>{lead?.first_name || "—"}</td>;
       case "lastName":
         return <td key={col.key} className={`${cellBase}`}>{lead?.last_name || "—"}</td>;
       case "phone":
@@ -428,6 +569,11 @@ const CallHistory = () => {
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
+              <div className="flex gap-1 px-3 pt-3">
+                <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => applyDatePreset("7d")}>Last 7 days</Button>
+                <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => applyDatePreset("30d")}>Last 30 days</Button>
+                <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => applyDatePreset("month")}>This month</Button>
+              </div>
               <Calendar
                 mode="range"
                 selected={dateRange}
@@ -442,6 +588,19 @@ const CallHistory = () => {
               )}
             </PopoverContent>
           </Popover>
+
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-[140px] h-8 text-xs">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Statuses</SelectItem>
+              <SelectItem value="Waiting">Waiting</SelectItem>
+              <SelectItem value="Calling...">Calling</SelectItem>
+              <SelectItem value="Called">Called</SelectItem>
+              <SelectItem value="Failed">Failed</SelectItem>
+            </SelectContent>
+          </Select>
 
           <Select value={intentFilter} onValueChange={setIntentFilter}>
             <SelectTrigger className="w-[150px] h-8 text-xs">
@@ -470,12 +629,63 @@ const CallHistory = () => {
             </SelectContent>
           </Select>
 
-          {(searchQuery || intentFilter !== "all" || directionFilter !== "all" || dateRange?.from) && (
+          {/* Sentiment range */}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className={cn("h-8 gap-1.5 text-xs", sentimentActive && "text-primary border-primary/30")}>
+                Sentiment {sentimentActive ? `${sentimentRange[0]}–${sentimentRange[1]}%` : ""}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-64 p-4" align="start">
+              <p className="text-xs font-medium mb-3">Sentiment Score Range</p>
+              <Slider
+                min={0}
+                max={100}
+                step={5}
+                value={sentimentRange}
+                onValueChange={(v) => setSentimentRange(v as [number, number])}
+                className="mb-2"
+              />
+              <div className="flex justify-between text-xs text-muted-foreground">
+                <span>{sentimentRange[0]}%</span>
+                <span>{sentimentRange[1]}%</span>
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          {/* Quality range */}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className={cn("h-8 gap-1.5 text-xs", qualityActive && "text-primary border-primary/30")}>
+                Quality {qualityActive ? `${qualityRange[0]}–${qualityRange[1]}` : ""}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-64 p-4" align="start">
+              <p className="text-xs font-medium mb-3">Call Quality Range</p>
+              <Slider
+                min={0}
+                max={100}
+                step={5}
+                value={qualityRange}
+                onValueChange={(v) => setQualityRange(v as [number, number])}
+                className="mb-2"
+              />
+              <div className="flex justify-between text-xs text-muted-foreground">
+                <span>{qualityRange[0]}</span>
+                <span>{qualityRange[1]}</span>
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          {hasAnyFilter && (
             <Button variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground" onClick={() => {
               setSearchQuery("");
               setIntentFilter("all");
               setDirectionFilter("all");
+              setStatusFilter("all");
               setDateRange(undefined);
+              setSentimentRange([0, 100]);
+              setQualityRange([0, 100]);
             }}>
               Clear filters
             </Button>
@@ -486,11 +696,37 @@ const CallHistory = () => {
           </span>
         </div>
 
+        {/* Bulk action toolbar */}
+        {someSelected && (
+          <div className="flex items-center gap-3 px-4 py-2 bg-primary/5 border-b border-primary/20">
+            <span className="text-xs font-medium text-primary">{selectedIds.size} selected</span>
+            <Button variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={handleBulkExport}>
+              <FileDown className="h-3 w-3" /> Export
+            </Button>
+            <Button variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={() => setShowTagAssign(true)}>
+              <Tag className="h-3 w-3" /> Assign Tag
+            </Button>
+            <Button variant="destructive" size="sm" className="h-7 text-xs gap-1" onClick={() => setShowDeleteConfirm(true)}>
+              <Trash2 className="h-3 w-3" /> Delete
+            </Button>
+            <Button variant="ghost" size="sm" className="h-7 text-xs ml-auto" onClick={clearSelection}>
+              <X className="h-3 w-3 mr-1" /> Clear
+            </Button>
+          </div>
+        )}
+
         {/* Spreadsheet table */}
         <div className="flex-1 overflow-auto">
           <table className="w-full text-sm border-collapse">
             <thead>
               <tr className="bg-accent/50">
+                <th className="w-10 px-2 py-2 text-center border-b border-r border-border sticky top-0 bg-accent/50 z-20">
+                  <Checkbox
+                    checked={allPageSelected}
+                    onCheckedChange={toggleSelectAll}
+                    className="h-3.5 w-3.5"
+                  />
+                </th>
                 <th className="w-8 px-2 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border sticky top-0 bg-accent/50 z-20">#</th>
                 {columns.map((col) => {
                   const isSortable = !!sortableColumns[col.key];
@@ -516,9 +752,19 @@ const CallHistory = () => {
               {pagedCalls.map((c: any, idx: number) => (
                 <tr
                   key={c.id}
-                  className="border-b border-border hover:bg-accent/30 transition-colors cursor-pointer"
+                  className={cn(
+                    "border-b border-border hover:bg-accent/30 transition-colors cursor-pointer",
+                    selectedIds.has(c.id) && "bg-primary/5"
+                  )}
                   onClick={() => setSelected(c)}
                 >
+                  <td className="px-2 py-1.5 border-r border-border text-center" onClick={e => e.stopPropagation()}>
+                    <Checkbox
+                      checked={selectedIds.has(c.id)}
+                      onCheckedChange={() => toggleSelectOne(c.id)}
+                      className="h-3.5 w-3.5"
+                    />
+                  </td>
                   <td className="px-2 py-1.5 border-r border-border text-xs text-muted-foreground font-mono">
                     {page * PAGE_SIZE + idx + 1}
                   </td>
@@ -527,7 +773,7 @@ const CallHistory = () => {
               ))}
               {filteredCalls.length === 0 && (
                 <tr>
-                  <td colSpan={columns.length + 1} className="px-4 py-12 text-center text-muted-foreground">
+                  <td colSpan={columns.length + 2} className="px-4 py-12 text-center text-muted-foreground">
                     {allCalls.length === 0 ? "No calls yet." : "No calls match your filters."}
                   </td>
                 </tr>
@@ -640,6 +886,51 @@ const CallHistory = () => {
               )}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk delete confirmation */}
+      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {selectedIds.size} call(s)?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. The selected call records will be permanently removed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBulkDelete} disabled={bulkDeleting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              {bulkDeleting ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk tag assignment dialog */}
+      <Dialog open={showTagAssign} onOpenChange={setShowTagAssign}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Assign Tag to {selectedIds.size} call(s)</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Select value={bulkTagId} onValueChange={setBulkTagId}>
+              <SelectTrigger className="h-9 text-sm">
+                <SelectValue placeholder="Select a tag" />
+              </SelectTrigger>
+              <SelectContent>
+                {(tags || []).map(t => (
+                  <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setShowTagAssign(false)}>Cancel</Button>
+              <Button size="sm" disabled={!bulkTagId || bulkTagging} onClick={handleBulkTagAssign}>
+                {bulkTagging ? "Assigning…" : "Assign"}
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </DashboardLayout>
