@@ -54,6 +54,19 @@ const sortableColumns: Record<string, SortKey> = {
 };
 
 const CALL_HISTORY_COLUMNS = [
+  { key: "agentName", label: "Agent", width: "w-28" },
+  { key: "sessionId", label: "Call ID", width: "w-36" },
+  { key: "batchCallId", label: "Batch Call ID", width: "w-36", defaultVisible: false },
+  { key: "channelType", label: "Type", width: "w-24" },
+  { key: "duration", label: "Duration", width: "w-20" },
+  { key: "fromNumber", label: "From", width: "w-28" },
+  { key: "toNumber", label: "To", width: "w-28" },
+  { key: "userSentiment", label: "User Sentiment", width: "w-28" },
+  { key: "endReason", label: "Disconnection Reason", width: "w-28" },
+  { key: "callStatus", label: "Call Status", width: "w-28" },
+  { key: "callSuccessful", label: "Call Successful", width: "w-24" },
+  { key: "e2eLatency", label: "E2E Latency", width: "w-24" },
+  { key: "cost", label: "Cost", width: "w-20" },
   { key: "firstName", label: "First Name", width: "w-28" },
   { key: "lastName", label: "Last Name", width: "w-28" },
   { key: "phone", label: "Phone", width: "w-32" },
@@ -62,21 +75,10 @@ const CALL_HISTORY_COLUMNS = [
   { key: "status", label: "Status", width: "w-36" },
   { key: "tags", label: "Tags", width: "w-36" },
   { key: "date", label: "Date", width: "w-32" },
-  { key: "duration", label: "Duration", width: "w-20" },
-  { key: "channelType", label: "Channel Type", width: "w-24" },
-  { key: "cost", label: "Cost", width: "w-20" },
-  { key: "sessionId", label: "Session ID", width: "w-36", defaultVisible: false },
-  { key: "endReason", label: "End Reason", width: "w-28" },
-  { key: "callStatus", label: "Session Status", width: "w-28" },
-  { key: "userSentiment", label: "User Sentiment", width: "w-28" },
-  { key: "fromNumber", label: "From", width: "w-28", defaultVisible: false },
-  { key: "toNumber", label: "To", width: "w-28", defaultVisible: false },
   { key: "sessionOutcome", label: "Session Outcome", width: "w-28", defaultVisible: false },
-  { key: "e2eLatency", label: "E2E Latency", width: "w-24", defaultVisible: false },
   { key: "agentId", label: "Agent ID", width: "w-36", defaultVisible: false },
   { key: "agentVersion", label: "Agent Version", width: "w-24", defaultVisible: false },
-  { key: "agentName", label: "Agent Name", width: "w-28" },
-  { key: "intent", label: "Intent", width: "w-28" },
+  { key: "intent", label: "Intent", width: "w-28", defaultVisible: false },
   { key: "sentiment", label: "Sentiment", width: "w-24", defaultVisible: false },
   { key: "quality", label: "Quality", width: "w-20", defaultVisible: false },
   { key: "aiScore", label: "AI Score", width: "w-20", defaultVisible: false },
@@ -558,6 +560,10 @@ const CallHistory = () => {
         return <td key={col.key} className={cellBase}>{c.session_outcome ? <span className="capitalize">{c.session_outcome}</span> : <span className="text-muted-foreground/30">—</span>}</td>;
       case "e2eLatency":
         return <td key={col.key} className={cellBase}>{c.e2e_latency_ms != null ? `${Math.round(Number(c.e2e_latency_ms))}ms` : <span className="text-muted-foreground/30">—</span>}</td>;
+      case "batchCallId":
+        return <td key={col.key} className={`${cellBase} font-mono text-[10px] max-w-[140px] truncate`} title={c.batch_call_id || ""}>{c.batch_call_id || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "callSuccessful":
+        return <td key={col.key} className={cellBase}>{c.call_successful != null ? (c.call_successful ? <span className="text-green-600 font-medium">Yes</span> : <span className="text-red-500 font-medium">No</span>) : <span className="text-muted-foreground/30">—</span>}</td>;
       case "agentId":
         return <td key={col.key} className={`${cellBase} font-mono text-[10px] max-w-[140px] truncate`} title={c.agent_id || ""}>{c.agent_id || <span className="text-muted-foreground/30">—</span>}</td>;
       case "agentVersion":
