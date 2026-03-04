@@ -1,78 +1,33 @@
 
 
-## Sidebar Navigation Audit for Call Center
+## Warm Leads Tab -- What's Not Fully "Turned On"
 
-### Current State
+After reviewing the current implementation and live data, here is what is working vs what is effectively inactive:
 
-Five navigation sections exist: **Core Operations**, **Contact Management**, **Communication & AI**, **Reporting**, and **Administration** (plus Agency for agency owners).
+### Currently Working
+- Lead filtering by **AI Score >= 70** and **Interested = "Yes"** -- these work and are pulling real data (e.g. Nancy Morin with score 85)
+- Stats bar, table columns (name, phone, company, status, signals, calls, notes)
+- Navigation from sidebar and click-through to lead detail
 
-### Issues Found
+### Not Yet Producing Data (Appears "Off")
 
-**1. Reorganization needed — items in wrong sections:**
-- "Call Scripts" is under Administration but is a daily-use tool for agents — move to **Core Operations**
-- "Voicemail Drops" is core ops but is really a tool/config — fine where it is for a call center
-- "Training" under Communication & AI is misplaced — move to **Administration**
-- "Settings" under Reporting doesn't belong — move to **Administration**
+1. **Bookings signal** -- The query checks `calendar_events.is_booking = true` and `booked_by_lead_id`, but the live data shows zero calendar events with bookings. This means the "Has Booking" badge will never appear until a booking is actually created via the booking page or Retell. This is data-dependent, not a code bug.
 
-**2. Redundant / confusing items:**
-- "AI Agents" and "Retell AI" are separate items but Retell IS the AI agent platform. Consolidate into one entry: **"AI Voice Agent"** pointing to `/retell` (which already has an Agents tab). Remove the standalone `/ai-agents` page or merge its content into the Retell dashboard.
-- "Workflows" and "Triggers" overlap conceptually for a call center — keep both but group them together clearly
+2. **Live Transfer signal** -- The query checks `audit_logs` for actions containing "warm transfer", but the live data shows zero matching audit log entries. The `retell-transfer` edge function does log transfers, but no transfers have been performed yet. Again data-dependent.
 
-**3. Missing items for a call center:**
-- No **"Recordings"** link — recordings are buried in Call History detail dialog. Consider adding a dedicated nav item or it's fine if the Call History waveform player is sufficient.
-- "Call Scripts" is admin-only but agents need access — move out of admin section
+3. **Sentiment scores** -- All calls currently have `sentiment_score: null`. The sentiment column shows "—" for every lead. This would need the AI scoring/analysis step to populate `sentiment_score` on the `calls` table after a call completes.
 
-**4. Section label rename:**
-- "Contact Management" → rename to **"Lead Management"** (matches the features: Lists, Tags, DNC, Lead Scoring)
+4. **Recordings** -- All calls have `recording_url: ""` (empty string). The "Has Recording" stat is always 0 and the Play button never appears. Retell would need to provide recording URLs via the webhook for this to populate.
 
-### Proposed New Navigation Structure
+5. **Call disposition** -- All calls have `disposition: null`. The disposition badge under "Last Call" never shows.
 
-```text
-CORE OPERATIONS
-  Dashboard
-  Contacts
-  Campaigns
-  Call History
-  Call Queue
-  Active Calls
-  Call Scripts        ← moved from Admin
-  Voicemail Drops
+6. **Detected intent** -- `detected_intent` is null on all calls. Not displayed in the table currently but is fetched.
 
-LEAD MANAGEMENT      ← renamed from "Contact Management"
-  Lists
-  Tags
-  DNC List
-  Lead Scoring
+### Summary
 
-COMMUNICATION & AI
-  SMS / Texting
-  Email Templates
-  Calendar
-  Follow-Ups
-  AI Voice Agent      ← consolidated (was "AI Agents" + "Retell AI")
-  Workflows
-  Triggers
+The Warm Leads page code is fully built. The features that appear "off" are because the underlying data hasn't been populated yet -- no bookings created, no warm transfers performed, no sentiment scores computed, and no recordings stored. These will activate automatically once the corresponding workflows (Retell calls with recordings, AI sentiment analysis, booking flows, warm transfers) produce real data.
 
-REPORTING
-  Analytics
-  Reports
-  Leaderboard
-  Conversions
+### No Code Changes Needed
 
-ADMINISTRATION       ← admin-only
-  Admin
-  Team Members
-  Roles & Permissions
-  Training            ← moved from Communication & AI
-  Integrations
-  Billing
-  Settings            ← moved from Reporting
-  Audit Log
-```
-
-### Implementation Steps
-
-1. **Update `AppSidebar.tsx`**: Reorganize the nav arrays per the structure above — move items between sections, rename "Contact Management" label, consolidate AI Agents + Retell AI into one "AI Voice Agent" entry pointing to `/retell`.
-2. **Remove `/ai-agents` route from `App.tsx`** or redirect it to `/retell` — the Retell dashboard Agents tab already covers agent management.
-3. **Optionally delete `src/pages/AiAgents.tsx`** if its content is fully covered by the Retell dashboard's Agents tab (need to verify first and merge any unique content).
+There are no code changes required to "turn on" these features. They will light up as data flows through the system.
 
