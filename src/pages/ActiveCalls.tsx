@@ -483,32 +483,33 @@ const ActiveCalls = () => {
     return `${m}m ${s}s`;
   };
 
-  /* ─── Auto-cleanup stale active_calls (>30 min old) on mount ─── */
+  /* ─── Auto-cleanup stale active_calls (>5 min old) on mount + every 60s ─── */
   useEffect(() => {
     const cleanupStale = async () => {
-      const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+      const cutoff = new Date(Date.now() - 5 * 60 * 1000).toISOString();
       const { error, count } = await supabase
         .from("active_calls")
         .delete()
-        .lt("started_at", thirtyMinAgo);
+        .lt("started_at", cutoff);
       if (!error && count && count > 0) {
         console.log(`Cleaned up ${count} stale active_calls records`);
         queryClient.invalidateQueries({ queryKey: ["active-calls"] });
       }
     };
     cleanupStale();
+    const interval = setInterval(cleanupStale, 60_000);
+    return () => clearInterval(interval);
   }, [queryClient]);
 
-  const clearAllStaleCalls = async () => {
-    const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const clearAllActiveCalls = async () => {
     const { error, count } = await supabase
       .from("active_calls")
       .delete()
-      .lt("started_at", thirtyMinAgo);
+      .neq("id", "00000000-0000-0000-0000-000000000000"); // delete all rows
     if (error) {
-      toast.error("Failed to clear stale calls");
+      toast.error("Failed to clear calls");
     } else {
-      toast.success(`Cleared ${count ?? 0} stale call records`);
+      toast.success(`Cleared ${count ?? 0} active call records`);
       queryClient.invalidateQueries({ queryKey: ["active-calls"] });
     }
   };
@@ -521,8 +522,8 @@ const ActiveCalls = () => {
           <div className="flex items-center gap-3">
             <ConnectionIndicator connected={realtimeConnected} />
             {calls.length > 0 && (
-              <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={clearAllStaleCalls}>
-                <XCircle className="h-3.5 w-3.5" /> Clear Stale Calls
+              <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={clearAllActiveCalls}>
+                <XCircle className="h-3.5 w-3.5" /> Clear All Stale
               </Button>
             )}
           </div>
