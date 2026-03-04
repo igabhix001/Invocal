@@ -527,14 +527,9 @@ const CallQueue = () => {
             </span>
           )}
         </div>
-          )}
-        </div>
 
         {/* Table */}
         <Card>
-          <div className="flex justify-end px-3 pt-2">
-            <ManageFieldsDialog columns={QUEUE_COLUMNS} visible={visibleCols} onChange={setVisibleCols} />
-          </div>
           <CardContent className="p-0">
             {queue.length > 0 ? (
               <Table>
