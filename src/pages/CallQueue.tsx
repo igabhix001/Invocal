@@ -388,29 +388,32 @@ const CallQueue = () => {
       }
     >
       <div className="flex-1 overflow-auto p-4 space-y-4">
-        {/* KPI row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+        {/* Stats bar — matches Call History & Contacts pattern */}
+        <div className="flex items-center gap-4 px-4 py-3 bg-card border-b border-border overflow-x-auto -mx-4 -mt-4 mb-4">
           {[
-            { l: "In Queue", v: String(queue.length) },
-            { l: "DNC Filtered", v: String(dncCount), color: "text-destructive" },
-            { l: "Mode", v: dialerMode === "power" ? `Power ${concurrency}x` : "Sequential" },
-            { l: "Spacing", v: `${(callSpacingMs / 1000).toFixed(1)}s` },
+            { l: "In Queue", v: String(queue.length), color: "text-foreground", bg: "bg-secondary" },
+            { l: "DNC Filtered", v: String(dncCount), color: "text-destructive", bg: "bg-destructive/10" },
+            { l: "Mode", v: dialerMode === "power" ? `Power ${concurrency}x` : "Sequential", color: "text-foreground", bg: "bg-secondary" },
+            { l: "Spacing", v: `${(callSpacingMs / 1000).toFixed(1)}s`, color: "text-foreground", bg: "bg-secondary" },
             ...(dialing
               ? [
-                  { l: "Progress", v: `${completed + failed}/${queue.length}` },
-                  { l: "Rate", v: `${callsPerHour}/hr` },
+                  { l: "Progress", v: `${completed + failed}/${queue.length}`, color: "text-primary", bg: "bg-primary/10" },
+                  { l: "Rate", v: `${callsPerHour}/hr`, color: "text-primary", bg: "bg-primary/10" },
                 ]
               : [
-                  { l: "Selected", v: String(selectedIds.size) },
-                  { l: "Campaign", v: campaignFilter === "all" ? "All" : (campaigns?.find(c => c.id === campaignFilter)?.name || "—") },
+                  { l: "Selected", v: String(selectedIds.size), color: "text-foreground", bg: "bg-secondary" },
+                  { l: "Campaign", v: campaignFilter === "all" ? "All" : (campaigns?.find(c => c.id === campaignFilter)?.name || "—"), color: "text-foreground", bg: "bg-secondary" },
                 ]),
           ].map((s) => (
-            <Card key={s.l}>
-              <CardContent className="p-3">
-                <p className="text-xs text-muted-foreground">{s.l}</p>
-                <p className={`text-xl font-bold font-display ${"color" in s ? s.color : ""}`}>{s.v}</p>
-              </CardContent>
-            </Card>
+            <div key={s.l} className="flex items-center gap-2.5 min-w-fit">
+              <div className={`h-8 w-8 rounded-lg ${s.bg} flex items-center justify-center`}>
+                <Clock className={`h-4 w-4 ${s.color}`} />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground leading-none mb-0.5">{s.l}</p>
+                <p className="text-sm font-semibold leading-none">{s.v}</p>
+              </div>
+            </div>
           ))}
         </div>
 
