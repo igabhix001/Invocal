@@ -174,7 +174,7 @@ const LeadDetail = () => {
   if (!lead) return null;
 
   const statusColor: Record<string, string> = {
-    "Waiting to be called": "bg-[hsl(var(--status-waiting))]/10 text-[hsl(var(--status-waiting))]",
+    "Waiting": "bg-[hsl(var(--status-waiting))]/10 text-[hsl(var(--status-waiting))]",
     Called: "bg-[hsl(var(--status-success))]/10 text-[hsl(var(--status-success))]",
     Failed: "bg-[hsl(var(--status-failed))]/10 text-[hsl(var(--status-failed))]",
   };

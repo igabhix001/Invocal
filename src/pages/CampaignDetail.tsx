@@ -113,7 +113,7 @@ const CampaignDetail = () => {
       stopRef.current = true;
       return;
     }
-    const waitingLeads = queueLeads.filter((l) => !calledIds.has(l.id) && l.status === "Waiting to be called" && l.consent);
+    const waitingLeads = queueLeads.filter((l) => !calledIds.has(l.id) && l.status === "Waiting" && l.consent);
     if (waitingLeads.length === 0) {
       toast.info("No consented leads waiting in this campaign.");
       return;

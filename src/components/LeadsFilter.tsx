@@ -67,7 +67,7 @@ const LeadsFilter = ({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="all">All Statuses</SelectItem>
-          <SelectItem value="Waiting to be called">Waiting</SelectItem>
+          <SelectItem value="Waiting">Waiting</SelectItem>
           <SelectItem value="Calling...">Calling</SelectItem>
           <SelectItem value="Called">Called</SelectItem>
           <SelectItem value="Failed">Failed</SelectItem>

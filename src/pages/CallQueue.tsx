@@ -11,7 +11,7 @@ const CallQueue = () => {
   const { data: leads } = useQuery({
     queryKey: ["call-queue"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("leads").select("*").eq("status", "Waiting to be called").order("created_at", { ascending: true });
+      const { data, error } = await supabase.from("leads").select("*").eq("status", "Waiting").order("created_at", { ascending: true });
       if (error) throw error;
       return data;
     },
