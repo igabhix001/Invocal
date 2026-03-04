@@ -1,60 +1,31 @@
 
+Based on the current `src/pages/CallHistory.tsx`, here’s what is still missing in the Call History dashboard:
 
-## Call History Dashboard — Missing Features
+1) Bulk actions
+- No row checkboxes
+- No “select all” behavior
+- No bulk delete / bulk tag assignment / bulk export for selected rows
 
-After reviewing `src/pages/CallHistory.tsx`, here is what the dashboard currently has and what is missing:
+2) Advanced score filtering
+- No sentiment range filter (min/max or slider)
+- No call quality range filter
 
-### What exists today
-- Stats bar (total calls, today, avg duration, transcripts, recordings)
-- Spreadsheet-style table with 16 columns (name, phone, status, tags, date, duration, intent, sentiment, quality, AI score, summary, note, reached, interested, recording)
-- Pagination (100 per page)
-- Call detail dialog with recording playback, transcript, AI summary
+3) Lead status filtering
+- Table shows lead status, but filter bar has no status dropdown (Waiting, Calling..., Called, Failed)
 
-### What is missing
+4) Date filter presets (if desired)
+- Custom date range exists, but no quick presets like “Last 7 days”, “This month”, “Last 30 days”
 
-**1. Search and Filters**
-- No search by contact name or phone number
-- No date range picker (filter calls from last 7 days, this month, custom range)
-- No filter by intent, sentiment range, or call status
-- The LeadsFilter component exists but is not used here
+5) Bulk-safe UX states
+- No selected-row count, no bulk action toolbar, no confirmation modal for destructive bulk actions
 
-**2. Column Sorting**
-- Table headers are static — clicking them does nothing
-- Should support sorting by date, duration, sentiment, quality, AI score
+Implementation plan (remaining scope):
+- Phase 1: Add filter controls (status + sentiment range + quality range + optional date presets)
+- Phase 2: Add row selection model (checkbox column, select all on page, clear selection)
+- Phase 3: Add bulk toolbar actions (bulk export selected, bulk delete selected, bulk tag assignment)
+- Phase 4: Add guardrails (confirm dialogs, disabled/loading states, success/error toasts)
 
-**3. CSV/Data Export**
-- No way to export call history data to CSV
-
-**4. Call Direction**
-- The `calls` table has no `direction` column (inbound vs outbound) — all calls look the same
-
-**5. Real-time Updates**
-- Table does not auto-refresh when new calls come in (no Supabase realtime subscription)
-
-**6. Bulk Actions**
-- No row selection checkboxes
-- No bulk delete, bulk export, or bulk tag assignment
-
-### Recommended Implementation Plan
-
-**Phase 1 — Search, Filters, Sorting (highest impact)**
-- Add a filter bar above the table with: text search (name/phone), date range picker, intent dropdown, sentiment range slider
-- Make column headers clickable for ascending/descending sort
-- All filtering and sorting done client-side on the already-fetched data
-
-**Phase 2 — CSV Export**
-- Add an "Export CSV" button in the stats bar
-- Generate CSV from the current filtered/sorted view and trigger browser download
-
-**Phase 3 — Real-time Updates** (optional)
-- Subscribe to `calls` table via Supabase realtime to auto-append new rows
-
-**Phase 4 — Call Direction** (requires DB change)
-- Add `direction` column to `calls` table
-- Show inbound/outbound badge in the table
-- Add direction filter
-
-### Files to change
-- `src/pages/CallHistory.tsx` — add filter bar, sortable headers, export button
-- Migration — if adding `direction` column to `calls` table
-
+Technical notes:
+- Current filtering/sorting/export is client-side and can be extended without immediate backend changes.
+- Bulk delete/tag actions will require batched database mutations with existing ownership/RLS rules.
+- Keep realtime subscription as-is, but clear or reconcile selected rows after live updates to avoid stale selection state.
