@@ -1,57 +1,40 @@
 
 
-## Contacts Dashboard — Missing Features
+## Contacts Dashboard — Remaining Enhancements
 
-After auditing `Index.tsx`, `LeadsTable.tsx`, `LeadsFilter.tsx`, and `AnalyticsBar.tsx`, here is what is currently implemented and what is still missing.
+Five gaps identified in the last audit. Here is the plan to address each:
 
-### Already implemented
-- Search by name/phone/reason/note
-- Filters: status, consent, tag, list
-- Spreadsheet-style table with inline editing and keyboard navigation
-- Row selection with checkboxes, select all
-- Bulk actions: delete, add to list, assign tag
-- Pagination (100/page)
-- Inline add row
-- CSV import (via list picker dialog)
-- Auto dialer with live status bar
-- AI assistant side panel
-- Analytics bar (total, called, waiting, failed, reached, interested)
-- Transcript viewer for called leads
+### 1. Sentiment Range Filter
+Add a sentiment range filter popover to `LeadsFilter.tsx` (same pattern as AI Score filter), with min/max inputs 0–100. Wire into `Index.tsx` with `sentimentRange` state and apply in `filteredLeads` memo against `lead.lastCallSentiment`.
 
-### Still missing
+### 2. Inline Note Editing UX
+In `LeadsTable.tsx`, replace the raw single-line input for the "note" column edit with a popover containing a `<textarea>` for multi-line editing. Triggered on double-click or Enter, with Save/Cancel buttons.
 
-1. **Column sorting** — Headers are not clickable. No way to sort by name, status, AI score, sentiment, last called date, etc.
+### 3. Row Detail Preview (Hover Card)
+Add a `HoverCard` on the first name column in `LeadsTable.tsx` that shows a quick preview: full name, phone, status, AI score, sentiment, last call date, AI summary, and tags — without navigating away.
 
-2. **Column visibility toggle** — All 18 columns always show. No dropdown to hide/show columns (same feature added to Call History).
+### 4. Saved Filter Presets
+- Create a new database table `filter_presets` with columns: `id`, `user_id`, `name`, `filters` (jsonb), `created_at`.
+- In `Index.tsx`, add a "Save Preset" button that serializes the current filter state to JSON and stores it.
+- Add a "Presets" dropdown that lists saved presets and applies them on click.
 
-3. **Bulk status update** — Can bulk delete/tag/assign list, but cannot change status for multiple selected contacts at once.
+### 5. Column Reordering (Skip)
+Drag-and-drop column reordering requires a DnD library and significant complexity for marginal value. Recommend skipping this for now.
 
-4. **CSV export** — No way to export the current filtered view as CSV.
+---
 
-5. **Confirmation dialog for bulk delete** — Bulk delete fires immediately with no confirmation. Should show an AlertDialog.
+### Files to change
 
-6. **AI score range filter** — No filter to narrow contacts by AI score range.
+| File | Changes |
+|---|---|
+| `src/components/LeadsFilter.tsx` | Add sentiment range filter popover (Brain icon pattern) |
+| `src/pages/Index.tsx` | Add `sentimentRange` state, wire to filter + `filteredLeads` memo; add filter preset save/load UI + logic |
+| `src/components/LeadsTable.tsx` | Note column: popover textarea edit; First name column: HoverCard preview |
+| **DB migration** | Create `filter_presets` table with RLS policies for user-owned rows |
 
-7. **Date filters** — No filter for created date or last called date.
-
-8. **Loading skeleton** — Currently shows a full-page spinner. Should show skeleton rows in the table for a smoother loading experience.
-
-### Implementation plan
-
-**File: `src/components/LeadsTable.tsx`**
-- Add `sortKey` / `sortDir` state and make column headers clickable to toggle sort. Sort the `pagedLeads` memo accordingly.
-- Add `visibleColumns` state (Set) and a "Columns" dropdown in the bottom bar or as a prop, with checkboxes per column.
-- Add a "Change Status" button in the bulk action bar that opens a dialog with a status select.
-- Add confirmation AlertDialog for bulk delete.
-- Accept `isLoading` prop and render Skeleton rows when true.
-
-**File: `src/pages/Index.tsx`**
-- Add a CSV export button to the header actions that exports `filteredLeads`.
-- Pass `loading` as `isLoading` to LeadsTable instead of showing the full-page spinner.
-
-**File: `src/components/LeadsFilter.tsx`**
-- Add an AI score range filter (min/max number inputs in a popover).
-- Add a date range filter (created date or last called) using the existing date picker pattern.
-
-No database changes needed.
+### Technical notes
+- Sentiment filter follows the exact same Popover + min/max Input pattern as the AI Score filter
+- HoverCard uses `@radix-ui/react-hover-card` (already installed)
+- Filter presets store `{ search, statusFilter, consentFilter, tagFilter, listFilter, aiScoreRange, sentimentRange, dateRange }` as JSONB
+- RLS: users can only CRUD their own presets (`auth.uid() = user_id`)
 
