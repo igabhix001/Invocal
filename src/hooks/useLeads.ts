@@ -163,6 +163,11 @@ export const useLeads = () => {
         lastName: "last_name",
         timePreference: "time_preference",
         followUp: "follow_up",
+        companyName: "company_name",
+        companyType: "company_type",
+        companyState: "company_state",
+        linkedinUrl: "linkedin_url",
+        directPhone2: "direct_phone_2",
       };
       const dbField = fieldMap[field] || field;
 
