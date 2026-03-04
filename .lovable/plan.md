@@ -1,31 +1,32 @@
 
-Based on the current `src/pages/CallHistory.tsx`, here’s what is still missing in the Call History dashboard:
 
-1) Bulk actions
-- No row checkboxes
-- No “select all” behavior
-- No bulk delete / bulk tag assignment / bulk export for selected rows
+## Remaining Call History Features
 
-2) Advanced score filtering
-- No sentiment range filter (min/max or slider)
-- No call quality range filter
+After auditing the current implementation, these four features are still missing:
 
-3) Lead status filtering
-- Table shows lead status, but filter bar has no status dropdown (Waiting, Calling..., Called, Failed)
+### 1. Bulk Status Update
+Add a "Change Status" button to the bulk action toolbar that opens a dialog to set a new lead status for all selected calls' leads.
 
-4) Date filter presets (if desired)
-- Custom date range exists, but no quick presets like “Last 7 days”, “This month”, “Last 30 days”
+### 2. Column Visibility Toggle
+Add a dropdown button (e.g. "Columns") in the filter bar that shows checkboxes for each of the 17 columns, letting users hide/show columns. Persist selection in component state.
 
-5) Bulk-safe UX states
-- No selected-row count, no bulk action toolbar, no confirmation modal for destructive bulk actions
+### 3. Loading Skeleton
+Show skeleton rows while the `calls` query is loading instead of an empty table.
 
-Implementation plan (remaining scope):
-- Phase 1: Add filter controls (status + sentiment range + quality range + optional date presets)
-- Phase 2: Add row selection model (checkbox column, select all on page, clear selection)
-- Phase 3: Add bulk toolbar actions (bulk export selected, bulk delete selected, bulk tag assignment)
-- Phase 4: Add guardrails (confirm dialogs, disabled/loading states, success/error toasts)
+### 4. Duration Range Filter
+Add a popover with min/max inputs (in minutes) to filter calls by duration range.
 
-Technical notes:
-- Current filtering/sorting/export is client-side and can be extended without immediate backend changes.
-- Bulk delete/tag actions will require batched database mutations with existing ownership/RLS rules.
-- Keep realtime subscription as-is, but clear or reconcile selected rows after live updates to avoid stale selection state.
+### Implementation
+
+**File: `src/pages/CallHistory.tsx`**
+
+- Add `visibleColumns` state (Set of column keys, defaulting to all)
+- Add a `Columns` dropdown button in the filter bar with checkboxes for each column
+- Filter the `columns` array by `visibleColumns` when rendering headers and cells
+- Add `durationRange` state `[min, max]` in seconds, add a Duration filter popover with two number inputs (minutes)
+- Apply duration filter in the `filteredCalls` memo
+- Add a "Change Status" button in the bulk toolbar that opens a dialog with a status select dropdown and calls `supabase.from("leads").update({ status }).in("id", leadIds)`
+- Use the `isLoading` return from `useQuery` to render `<Skeleton />` rows when data is loading
+
+No database changes needed.
+
