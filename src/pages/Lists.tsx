@@ -219,7 +219,21 @@ const Lists = () => {
           <DialogHeader>
             <div className="flex items-center justify-between">
               <DialogTitle>{viewingList?.name} — Contacts</DialogTitle>
-              <ManageFieldsDialog columns={LIST_VIEW_COLUMNS} visible={visibleCols} onChange={setVisibleCols} />
+              <ManageFieldsDialog
+                columns={LIST_VIEW_COLUMNS}
+                visible={visibleCols}
+                onChange={setVisibleCols}
+                customFields={viewFields.map(f => ({ id: f.id, name: f.field_name }))}
+                onAddCustomField={(fieldName) => {
+                  if (!viewingList) return;
+                  supabase.from("list_custom_fields").insert({ list_id: viewingList.id, field_name: fieldName }).then(({ error }) => {
+                    if (error) { toast.error(error.message); return; }
+                    qc.invalidateQueries({ queryKey: ["list-custom-fields"] });
+                    toast.success("Field added");
+                  });
+                }}
+                onDeleteCustomField={(id) => deleteField.mutate(id)}
+              />
             </div>
           </DialogHeader>
           {viewMembers.length > 0 ? (
