@@ -37,6 +37,10 @@ export interface Lead {
   followUp: string;
   note: string;
   source?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  zip?: string;
   aiScore?: number | null;
   aiSummary?: string | null;
   lastCallIntent?: string | null;
