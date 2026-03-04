@@ -292,61 +292,100 @@ export type Database = {
       }
       calls: {
         Row: {
+          agent_id: string | null
+          agent_name: string | null
+          agent_version: number | null
           answered_by_machine: boolean | null
           call_quality_score: number | null
           call_status: string | null
+          channel_type: string | null
+          cost: number | null
           created_at: string
           detected_intent: string | null
           direction: string
           disposition: string | null
           duration_seconds: number | null
+          e2e_latency_ms: number | null
+          end_reason: string | null
+          from_number: string | null
           id: string
           intent_confidence: number | null
           lead_id: string
+          public_log_url: string | null
           recording_url: string | null
           retell_call_id: string | null
           script_id: string | null
+          scrubbed_recording_url: string | null
           sentiment_score: number | null
+          session_outcome: string | null
           sub_account_id: string | null
+          to_number: string | null
           transcript: string | null
+          user_sentiment: string | null
         }
         Insert: {
+          agent_id?: string | null
+          agent_name?: string | null
+          agent_version?: number | null
           answered_by_machine?: boolean | null
           call_quality_score?: number | null
           call_status?: string | null
+          channel_type?: string | null
+          cost?: number | null
           created_at?: string
           detected_intent?: string | null
           direction?: string
           disposition?: string | null
           duration_seconds?: number | null
+          e2e_latency_ms?: number | null
+          end_reason?: string | null
+          from_number?: string | null
           id?: string
           intent_confidence?: number | null
           lead_id: string
+          public_log_url?: string | null
           recording_url?: string | null
           retell_call_id?: string | null
           script_id?: string | null
+          scrubbed_recording_url?: string | null
           sentiment_score?: number | null
+          session_outcome?: string | null
           sub_account_id?: string | null
+          to_number?: string | null
           transcript?: string | null
+          user_sentiment?: string | null
         }
         Update: {
+          agent_id?: string | null
+          agent_name?: string | null
+          agent_version?: number | null
           answered_by_machine?: boolean | null
           call_quality_score?: number | null
           call_status?: string | null
+          channel_type?: string | null
+          cost?: number | null
           created_at?: string
           detected_intent?: string | null
           direction?: string
           disposition?: string | null
           duration_seconds?: number | null
+          e2e_latency_ms?: number | null
+          end_reason?: string | null
+          from_number?: string | null
           id?: string
           intent_confidence?: number | null
           lead_id?: string
+          public_log_url?: string | null
           recording_url?: string | null
           retell_call_id?: string | null
           script_id?: string | null
+          scrubbed_recording_url?: string | null
           sentiment_score?: number | null
+          session_outcome?: string | null
           sub_account_id?: string | null
+          to_number?: string | null
           transcript?: string | null
+          user_sentiment?: string | null
         }
         Relationships: [
           {
