@@ -512,6 +512,9 @@ const CallQueue = () => {
 
         {/* Table */}
         <Card>
+          <div className="flex justify-end px-3 pt-2">
+            <ColumnVisibilityToggle columns={QUEUE_COLUMNS} visible={visibleCols} onChange={setVisibleCols} minimalSet={["name", "phone", "status", "aiScore"]} />
+          </div>
           <CardContent className="p-0">
             {queue.length > 0 ? (
               <Table>
@@ -520,18 +523,25 @@ const CallQueue = () => {
                     <TableHead className="w-10">
                       <Checkbox checked={allSelected} onCheckedChange={toggleAll} disabled={dialing} />
                     </TableHead>
-                    <TableHead className="cursor-pointer" onClick={() => toggleSort("first_name")}>
-                      Name <ArrowUpDown className="h-3 w-3 inline ml-1" />
-                    </TableHead>
-                    <TableHead>Phone</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="cursor-pointer" onClick={() => toggleSort("ai_score")}>
-                      AI Score <ArrowUpDown className="h-3 w-3 inline ml-1" />
-                    </TableHead>
-                    <TableHead className="cursor-pointer" onClick={() => toggleSort("time_preference")}>
-                      Time Pref <ArrowUpDown className="h-3 w-3 inline ml-1" />
-                    </TableHead>
-                    <TableHead>Note</TableHead>
+                    {isVisible("name") && <TableHead className="cursor-pointer" onClick={() => toggleSort("first_name")}>Name <ArrowUpDown className="h-3 w-3 inline ml-1" /></TableHead>}
+                    {isVisible("phone") && <TableHead>Phone</TableHead>}
+                    {isVisible("email") && <TableHead>Email</TableHead>}
+                    {isVisible("companyName") && <TableHead>Company</TableHead>}
+                    {isVisible("title") && <TableHead>Title</TableHead>}
+                    {isVisible("status") && <TableHead>Status</TableHead>}
+                    {isVisible("aiScore") && <TableHead className="cursor-pointer" onClick={() => toggleSort("ai_score")}>AI Score <ArrowUpDown className="h-3 w-3 inline ml-1" /></TableHead>}
+                    {isVisible("timePref") && <TableHead className="cursor-pointer" onClick={() => toggleSort("time_preference")}>Time Pref <ArrowUpDown className="h-3 w-3 inline ml-1" /></TableHead>}
+                    {isVisible("note") && <TableHead>Note</TableHead>}
+                    {isVisible("website") && <TableHead>Website</TableHead>}
+                    {isVisible("companyType") && <TableHead>Type</TableHead>}
+                    {isVisible("companyState") && <TableHead>State</TableHead>}
+                    {isVisible("linkedinUrl") && <TableHead>LinkedIn</TableHead>}
+                    {isVisible("directPhone2") && <TableHead>Phone 2</TableHead>}
+                    {isVisible("reason") && <TableHead>Reason</TableHead>}
+                    {isVisible("reached") && <TableHead>Reached</TableHead>}
+                    {isVisible("interested") && <TableHead>Interested</TableHead>}
+                    {isVisible("consent") && <TableHead>Consent</TableHead>}
+                    {isVisible("followUp") && <TableHead>Follow Up</TableHead>}
                     <TableHead className="w-20"></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -548,24 +558,25 @@ const CallQueue = () => {
                           disabled={dialing}
                         />
                       </TableCell>
-                      <TableCell className="font-medium">
-                        {q.first_name} {q.last_name}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground font-mono text-xs">{q.phone}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="text-xs">
-                          {q.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {q.ai_score != null ? (
-                          <Badge variant="secondary" className="text-xs">{q.ai_score}</Badge>
-                        ) : "—"}
-                      </TableCell>
-                      <TableCell className="text-xs">{q.time_preference || "—"}</TableCell>
-                      <TableCell className="text-muted-foreground text-xs max-w-[120px] truncate">
-                        {q.note || "—"}
-                      </TableCell>
+                      {isVisible("name") && <TableCell className="font-medium">{q.first_name} {q.last_name}</TableCell>}
+                      {isVisible("phone") && <TableCell className="text-muted-foreground font-mono text-xs">{q.phone}</TableCell>}
+                      {isVisible("email") && <TableCell className="text-xs">{q.email || "—"}</TableCell>}
+                      {isVisible("companyName") && <TableCell className="text-xs">{q.company_name || "—"}</TableCell>}
+                      {isVisible("title") && <TableCell className="text-xs">{q.title || "—"}</TableCell>}
+                      {isVisible("status") && <TableCell><Badge variant="outline" className="text-xs">{q.status}</Badge></TableCell>}
+                      {isVisible("aiScore") && <TableCell>{q.ai_score != null ? <Badge variant="secondary" className="text-xs">{q.ai_score}</Badge> : "—"}</TableCell>}
+                      {isVisible("timePref") && <TableCell className="text-xs">{q.time_preference || "—"}</TableCell>}
+                      {isVisible("note") && <TableCell className="text-muted-foreground text-xs max-w-[120px] truncate">{q.note || "—"}</TableCell>}
+                      {isVisible("website") && <TableCell className="text-xs">{q.website || "—"}</TableCell>}
+                      {isVisible("companyType") && <TableCell className="text-xs">{q.company_type || "—"}</TableCell>}
+                      {isVisible("companyState") && <TableCell className="text-xs">{q.company_state || "—"}</TableCell>}
+                      {isVisible("linkedinUrl") && <TableCell className="text-xs max-w-[120px] truncate">{q.linkedin_url || "—"}</TableCell>}
+                      {isVisible("directPhone2") && <TableCell className="text-xs">{q.direct_phone_2 || "—"}</TableCell>}
+                      {isVisible("reason") && <TableCell className="text-xs">{q.reason || "—"}</TableCell>}
+                      {isVisible("reached") && <TableCell className="text-xs">{q.reached || "—"}</TableCell>}
+                      {isVisible("interested") && <TableCell className="text-xs">{q.interested || "—"}</TableCell>}
+                      {isVisible("consent") && <TableCell className="text-xs">{q.consent ? "✅" : "❌"}</TableCell>}
+                      {isVisible("followUp") && <TableCell className="text-xs">{q.follow_up || "—"}</TableCell>}
                       <TableCell>
                         <div className="flex gap-1">
                           {q.status === "Skipped" || q.status === "Failed" ? (
