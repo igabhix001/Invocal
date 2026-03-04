@@ -1,52 +1,78 @@
 
 
-## Remaining Call Center Features
+## Sidebar Navigation Audit for Call Center
 
-### Already Built (may need webhook configuration)
-The webhook, call queue, dispositions, active calls monitor, and recording playback all exist in code. The webhook shows zero logs because **Retell AI hasn't been configured** to send events to your endpoint. You need to set this URL in your Retell dashboard:
-`https://dzwznmwkavffqfsijjue.supabase.co/functions/v1/retell-webhook`
+### Current State
 
-Once configured, transcripts, recordings, and durations will auto-populate.
+Five navigation sections exist: **Core Operations**, **Contact Management**, **Communication & AI**, **Reporting**, and **Administration** (plus Agency for agency owners).
 
-### Features to Build
+### Issues Found
 
-#### 1. Voicemail Detection (AMD)
-- Update `retell-webhook` to detect AMD from Retell's payload (`callData.answering_machine_detected` or `disconnection_reason === 'voicemail_reached'`)
-- Auto-set disposition to `voicemail` and optionally log a voicemail drop
-- Update `retell-call` edge function to pass `enable_voicemail_detection: true` in the Retell API call
+**1. Reorganization needed — items in wrong sections:**
+- "Call Scripts" is under Administration but is a daily-use tool for agents — move to **Core Operations**
+- "Voicemail Drops" is core ops but is really a tool/config — fine where it is for a call center
+- "Training" under Communication & AI is misplaced — move to **Administration**
+- "Settings" under Reporting doesn't belong — move to **Administration**
 
-#### 2. Call Transfer / Warm Handoff
-- Create `supabase/functions/retell-transfer/index.ts` that calls Retell's transfer API (`POST /v2/transfer-call`) to forward the AI call to a human agent's phone number
-- Add a "Transfer" button on the Active Calls page that triggers this function with a target phone number
-- Add a `transfer_numbers` table or use `app_settings` to store configured transfer destinations
+**2. Redundant / confusing items:**
+- "AI Agents" and "Retell AI" are separate items but Retell IS the AI agent platform. Consolidate into one entry: **"AI Voice Agent"** pointing to `/retell` (which already has an Agents tab). Remove the standalone `/ai-agents` page or merge its content into the Retell dashboard.
+- "Workflows" and "Triggers" overlap conceptually for a call center — keep both but group them together clearly
 
-#### 3. Inbound Call Handling
-- Create `supabase/functions/retell-inbound-webhook/index.ts` to handle inbound call events from Retell
-- When Retell receives an inbound call on your number, it POSTs to this webhook — the function creates an `active_calls` record and a `calls` record with `direction: 'inbound'`
-- Add inbound call display to the Active Calls page (already supports it via the `direction` column)
-- Retell handles IVR natively through agent configuration — no custom code needed
+**3. Missing items for a call center:**
+- No **"Recordings"** link — recordings are buried in Call History detail dialog. Consider adding a dedicated nav item or it's fine if the Call History waveform player is sufficient.
+- "Call Scripts" is admin-only but agents need access — move out of admin section
 
-#### 4. Power Dialer Mode
-- Update `useAutoDialer.ts` to support a `mode` parameter: `sequential` (current) or `power`
-- Power mode: dial N leads simultaneously (configurable, e.g., 3), connect the first answered call, cancel the rest via Retell's cancel API
-- Add a mode selector dropdown to the Call Queue page
-- Create `supabase/functions/retell-cancel-call/index.ts` to cancel unanswered calls
+**4. Section label rename:**
+- "Contact Management" → rename to **"Lead Management"** (matches the features: Lists, Tags, DNC, Lead Scoring)
 
-### Files to create/modify
+### Proposed New Navigation Structure
 
-| File | Change |
-|---|---|
-| `supabase/functions/retell-webhook/index.ts` | Add AMD detection logic |
-| `supabase/functions/retell-call/index.ts` | Add `enable_voicemail_detection` param |
-| `supabase/functions/retell-transfer/index.ts` | New — transfer live call to human |
-| `supabase/functions/retell-cancel-call/index.ts` | New — cancel in-progress call |
-| `supabase/functions/retell-inbound-webhook/index.ts` | New — handle inbound calls |
-| `src/pages/ActiveCalls.tsx` | Add Transfer button, inbound call display |
-| `src/hooks/useAutoDialer.ts` | Add power dialer mode with parallel dialing |
-| `src/pages/CallQueue.tsx` | Add dialer mode selector (Sequential / Power) |
-| `supabase/config.toml` | Register new edge functions |
+```text
+CORE OPERATIONS
+  Dashboard
+  Contacts
+  Campaigns
+  Call History
+  Call Queue
+  Active Calls
+  Call Scripts        ← moved from Admin
+  Voicemail Drops
 
-### Database
-- Add `answered_by_machine` boolean column to `calls` table
-- No other schema changes needed
+LEAD MANAGEMENT      ← renamed from "Contact Management"
+  Lists
+  Tags
+  DNC List
+  Lead Scoring
+
+COMMUNICATION & AI
+  SMS / Texting
+  Email Templates
+  Calendar
+  Follow-Ups
+  AI Voice Agent      ← consolidated (was "AI Agents" + "Retell AI")
+  Workflows
+  Triggers
+
+REPORTING
+  Analytics
+  Reports
+  Leaderboard
+  Conversions
+
+ADMINISTRATION       ← admin-only
+  Admin
+  Team Members
+  Roles & Permissions
+  Training            ← moved from Communication & AI
+  Integrations
+  Billing
+  Settings            ← moved from Reporting
+  Audit Log
+```
+
+### Implementation Steps
+
+1. **Update `AppSidebar.tsx`**: Reorganize the nav arrays per the structure above — move items between sections, rename "Contact Management" label, consolidate AI Agents + Retell AI into one "AI Voice Agent" entry pointing to `/retell`.
+2. **Remove `/ai-agents` route from `App.tsx`** or redirect it to `/retell` — the Retell dashboard Agents tab already covers agent management.
+3. **Optionally delete `src/pages/AiAgents.tsx`** if its content is fully covered by the Retell dashboard's Agents tab (need to verify first and merge any unique content).
 
