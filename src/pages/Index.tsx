@@ -333,7 +333,7 @@ const Index = () => {
           </span>
         </div>
       )}
-      <div className="flex items-center gap-3 px-4 py-2.5 bg-card border-b border-border flex-wrap">
+      <div className="flex items-center gap-2 px-4 py-2.5 bg-card border-b border-border flex-wrap">
         <LeadsFilter
           search={search} onSearchChange={setSearch}
           statusFilter={statusFilter} onStatusFilterChange={setStatusFilter}
@@ -348,12 +348,20 @@ const Index = () => {
           dateRange={dateRange} onDateRangeChange={setDateRange}
         />
 
+        {(search || statusFilter !== "all" || consentFilter !== "all" || tagFilter !== "all" || listFilter !== "all" || sourceFilter !== "all" || aiScoreRange[0] != null || aiScoreRange[1] != null || sentimentRange[0] != null || sentimentRange[1] != null || dateRange[0] != null || dateRange[1] != null) && (
+          <Button variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground" onClick={() => {
+            setSearch(""); setStatusFilter("all"); setConsentFilter("all"); setTagFilter("all"); setListFilter("all"); setSourceFilter("all"); setAiScoreRange([null, null]); setSentimentRange([null, null]); setDateRange([null, null]);
+          }}>
+            Clear filters
+          </Button>
+        )}
+
         {/* Presets */}
         <div className="flex items-center gap-1.5">
           {presets.length > 0 && (
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="h-9 gap-1.5 text-sm">
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
                   <BookmarkCheck className="h-3.5 w-3.5" />
                   Presets ({presets.length})
                 </Button>
@@ -380,11 +388,15 @@ const Index = () => {
               </PopoverContent>
             </Popover>
           )}
-          <Button variant="ghost" size="sm" className="h-9 gap-1.5 text-sm text-muted-foreground" onClick={() => setSavePresetOpen(true)}>
+          <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-xs text-muted-foreground" onClick={() => setSavePresetOpen(true)}>
             <Save className="h-3.5 w-3.5" />
             Save
           </Button>
         </div>
+
+        <span className="text-xs text-muted-foreground ml-auto">
+          {filteredLeads.length} result{filteredLeads.length !== 1 ? "s" : ""}
+        </span>
       </div>
 
       <div className="flex flex-1 overflow-hidden">
