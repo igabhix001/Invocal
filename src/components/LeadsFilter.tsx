@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Filter, Tag, List, Brain, CalendarDays } from "lucide-react";
+import { Search, Filter, Tag, List, Brain, CalendarDays, Activity } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +40,8 @@ interface LeadsFilterProps {
   availableLists?: ListOption[];
   aiScoreRange?: [number | null, number | null];
   onAiScoreRangeChange?: (range: [number | null, number | null]) => void;
+  sentimentRange?: [number | null, number | null];
+  onSentimentRangeChange?: (range: [number | null, number | null]) => void;
   dateRange?: [Date | null, Date | null];
   onDateRangeChange?: (range: [Date | null, Date | null]) => void;
 }
@@ -59,13 +61,18 @@ const LeadsFilter = ({
   availableLists,
   aiScoreRange,
   onAiScoreRangeChange,
+  sentimentRange,
+  onSentimentRangeChange,
   dateRange,
   onDateRangeChange,
 }: LeadsFilterProps) => {
   const [scoreMin, setScoreMin] = useState<string>(aiScoreRange?.[0]?.toString() || "");
   const [scoreMax, setScoreMax] = useState<string>(aiScoreRange?.[1]?.toString() || "");
+  const [sentMin, setSentMin] = useState<string>(sentimentRange?.[0]?.toString() || "");
+  const [sentMax, setSentMax] = useState<string>(sentimentRange?.[1]?.toString() || "");
 
   const hasScoreFilter = aiScoreRange && (aiScoreRange[0] != null || aiScoreRange[1] != null);
+  const hasSentimentFilter = sentimentRange && (sentimentRange[0] != null || sentimentRange[1] != null);
   const hasDateFilter = dateRange && (dateRange[0] != null || dateRange[1] != null);
 
   const applyScoreFilter = () => {
@@ -78,6 +85,18 @@ const LeadsFilter = ({
     setScoreMin("");
     setScoreMax("");
     onAiScoreRangeChange?.([null, null]);
+  };
+
+  const applySentimentFilter = () => {
+    const min = sentMin ? parseInt(sentMin, 10) : null;
+    const max = sentMax ? parseInt(sentMax, 10) : null;
+    onSentimentRangeChange?.([min, max]);
+  };
+
+  const clearSentimentFilter = () => {
+    setSentMin("");
+    setSentMax("");
+    onSentimentRangeChange?.([null, null]);
   };
 
   return (
@@ -183,6 +202,48 @@ const LeadsFilter = ({
               <div className="flex gap-2">
                 <Button size="sm" className="h-7 text-xs flex-1" onClick={applyScoreFilter}>Apply</Button>
                 <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={clearScoreFilter}>Clear</Button>
+              </div>
+            </div>
+          </PopoverContent>
+        </Popover>
+      )}
+
+      {/* Sentiment Range Filter */}
+      {onSentimentRangeChange && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="sm" className={cn("h-9 gap-1.5 text-sm", hasSentimentFilter && "border-primary text-primary")}>
+              <Activity className="h-3.5 w-3.5" />
+              {hasSentimentFilter ? `Sentiment: ${sentimentRange![0] ?? "0"}–${sentimentRange![1] ?? "100"}` : "Sentiment"}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-56 p-3" align="start">
+            <div className="space-y-3">
+              <p className="text-xs font-medium">Sentiment Range</p>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={0}
+                  max={100}
+                  placeholder="Min"
+                  className="h-8 text-xs"
+                  value={sentMin}
+                  onChange={(e) => setSentMin(e.target.value)}
+                />
+                <span className="text-xs text-muted-foreground">—</span>
+                <Input
+                  type="number"
+                  min={0}
+                  max={100}
+                  placeholder="Max"
+                  className="h-8 text-xs"
+                  value={sentMax}
+                  onChange={(e) => setSentMax(e.target.value)}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" className="h-7 text-xs flex-1" onClick={applySentimentFilter}>Apply</Button>
+                <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={clearSentimentFilter}>Clear</Button>
               </div>
             </div>
           </PopoverContent>
