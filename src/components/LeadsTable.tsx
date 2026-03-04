@@ -769,34 +769,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
         </span>
 
         {/* Column visibility toggle */}
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground">
-              <Columns className="h-3.5 w-3.5" /> Columns ({visibleColumns.size}/{ALL_COLUMNS.length})
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-56 p-2" align="start">
-            <div className="flex items-center justify-between mb-2 px-1">
-              <span className="text-xs font-medium">Toggle columns</span>
-              <div className="flex gap-1">
-                <Button variant="ghost" size="sm" className="h-5 text-[10px] px-1.5" onClick={() => setVisibleColumns(new Set(ALL_COLUMNS.map(c => c.key)))}>All</Button>
-                <Button variant="ghost" size="sm" className="h-5 text-[10px] px-1.5" onClick={() => setVisibleColumns(new Set(["firstName", "lastName", "phone", "status", "aiScore"]))}>Minimal</Button>
-              </div>
-            </div>
-            <div className="space-y-0.5 max-h-64 overflow-y-auto">
-              {ALL_COLUMNS.map(col => (
-                <label key={col.key} className="flex items-center gap-2 px-1 py-1 rounded hover:bg-accent/50 cursor-pointer text-xs">
-                  <Checkbox
-                    checked={visibleColumns.has(col.key)}
-                    onCheckedChange={() => toggleColumnVisibility(col.key)}
-                    className="h-3.5 w-3.5"
-                  />
-                  {col.label}
-                </label>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
+        <ManageFieldsDialog columns={ALL_COLUMNS} visible={visibleColumns} onChange={setVisibleColumns} />
 
         {totalPages > 1 && (
           <div className="flex items-center gap-1.5 ml-auto">
