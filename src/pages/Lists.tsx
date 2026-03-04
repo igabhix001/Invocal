@@ -14,6 +14,23 @@ import { format } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
 import CsvImport from "@/components/CsvImport";
+import ColumnVisibilityToggle, { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
+
+const LIST_VIEW_COLUMNS: ColumnDef[] = [
+  { key: "name", label: "Name" },
+  { key: "phone", label: "Phone" },
+  { key: "email", label: "Email", defaultVisible: false },
+  { key: "companyName", label: "Company", defaultVisible: false },
+  { key: "title", label: "Title", defaultVisible: false },
+  { key: "status", label: "Status" },
+  { key: "website", label: "Website", defaultVisible: false },
+  { key: "companyType", label: "Company Type", defaultVisible: false },
+  { key: "companyState", label: "State", defaultVisible: false },
+  { key: "linkedinUrl", label: "LinkedIn", defaultVisible: false },
+  { key: "directPhone2", label: "Phone 2", defaultVisible: false },
+  { key: "reason", label: "Reason", defaultVisible: false },
+  { key: "note", label: "Note", defaultVisible: false },
+];
 
 const Lists = () => {
   const { user } = useAuth();
