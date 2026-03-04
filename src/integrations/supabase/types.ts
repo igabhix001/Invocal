@@ -719,8 +719,10 @@ export type Database = {
       }
       leads: {
         Row: {
+          address: string | null
           ai_score: number | null
           ai_summary: string | null
+          city: string | null
           company_name: string | null
           company_state: string | null
           company_type: string | null
@@ -739,6 +741,7 @@ export type Database = {
           reached: string | null
           reason: string | null
           source: string
+          state: string | null
           status: string
           sub_account_id: string | null
           time_preference: string | null
@@ -746,10 +749,13 @@ export type Database = {
           updated_at: string
           user_id: string
           website: string | null
+          zip: string | null
         }
         Insert: {
+          address?: string | null
           ai_score?: number | null
           ai_summary?: string | null
+          city?: string | null
           company_name?: string | null
           company_state?: string | null
           company_type?: string | null
@@ -768,6 +774,7 @@ export type Database = {
           reached?: string | null
           reason?: string | null
           source?: string
+          state?: string | null
           status?: string
           sub_account_id?: string | null
           time_preference?: string | null
@@ -775,10 +782,13 @@ export type Database = {
           updated_at?: string
           user_id: string
           website?: string | null
+          zip?: string | null
         }
         Update: {
+          address?: string | null
           ai_score?: number | null
           ai_summary?: string | null
+          city?: string | null
           company_name?: string | null
           company_state?: string | null
           company_type?: string | null
@@ -797,6 +807,7 @@ export type Database = {
           reached?: string | null
           reason?: string | null
           source?: string
+          state?: string | null
           status?: string
           sub_account_id?: string | null
           time_preference?: string | null
@@ -804,6 +815,7 @@ export type Database = {
           updated_at?: string
           user_id?: string
           website?: string | null
+          zip?: string | null
         }
         Relationships: [
           {

@@ -26,11 +26,22 @@ const CAMPAIGN_COLUMNS: ColumnDef[] = [
   { key: "called", label: "Called" },
   { key: "website", label: "Website", defaultVisible: false },
   { key: "companyType", label: "Company Type", defaultVisible: false },
-  { key: "companyState", label: "State", defaultVisible: false },
+  { key: "companyState", label: "Company State", defaultVisible: false },
   { key: "linkedinUrl", label: "LinkedIn", defaultVisible: false },
   { key: "directPhone2", label: "Phone 2", defaultVisible: false },
+  { key: "address", label: "Address", defaultVisible: false },
+  { key: "city", label: "City", defaultVisible: false },
+  { key: "state", label: "State", defaultVisible: false },
+  { key: "zip", label: "Zip", defaultVisible: false },
+  { key: "source", label: "Source", defaultVisible: false },
   { key: "reason", label: "Reason", defaultVisible: false },
   { key: "note", label: "Note", defaultVisible: false },
+  { key: "aiScore", label: "AI Score", defaultVisible: false },
+  { key: "aiSummary", label: "AI Summary", defaultVisible: false },
+  { key: "reached", label: "Reached", defaultVisible: false },
+  { key: "interested", label: "Interested", defaultVisible: false },
+  { key: "followUp", label: "Follow Up", defaultVisible: false },
+  { key: "timePref", label: "Time Pref", defaultVisible: false },
 ];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -287,8 +298,19 @@ const CampaignDetail = () => {
                     {isVisible("companyState") && <TableHead>State</TableHead>}
                     {isVisible("linkedinUrl") && <TableHead>LinkedIn</TableHead>}
                     {isVisible("directPhone2") && <TableHead>Phone 2</TableHead>}
+                    {isVisible("address") && <TableHead>Address</TableHead>}
+                    {isVisible("city") && <TableHead>City</TableHead>}
+                    {isVisible("state") && <TableHead>State</TableHead>}
+                    {isVisible("zip") && <TableHead>Zip</TableHead>}
+                    {isVisible("source") && <TableHead>Source</TableHead>}
                     {isVisible("reason") && <TableHead>Reason</TableHead>}
                     {isVisible("note") && <TableHead>Note</TableHead>}
+                    {isVisible("aiScore") && <TableHead>AI Score</TableHead>}
+                    {isVisible("aiSummary") && <TableHead>AI Summary</TableHead>}
+                    {isVisible("reached") && <TableHead>Reached</TableHead>}
+                    {isVisible("interested") && <TableHead>Interested</TableHead>}
+                    {isVisible("followUp") && <TableHead>Follow Up</TableHead>}
+                    {isVisible("timePref") && <TableHead>Time Pref</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -307,8 +329,19 @@ const CampaignDetail = () => {
                       {isVisible("companyState") && <TableCell className="text-xs">{lead.companyState || "—"}</TableCell>}
                       {isVisible("linkedinUrl") && <TableCell className="text-xs max-w-[120px] truncate">{lead.linkedinUrl || "—"}</TableCell>}
                       {isVisible("directPhone2") && <TableCell className="text-xs">{lead.directPhone2 || "—"}</TableCell>}
+                      {isVisible("address") && <TableCell className="text-xs">{(lead as any).address || "—"}</TableCell>}
+                      {isVisible("city") && <TableCell className="text-xs">{(lead as any).city || "—"}</TableCell>}
+                      {isVisible("state") && <TableCell className="text-xs">{(lead as any).state || "—"}</TableCell>}
+                      {isVisible("zip") && <TableCell className="text-xs">{(lead as any).zip || "—"}</TableCell>}
+                      {isVisible("source") && <TableCell className="text-xs">{(lead as any).source || "—"}</TableCell>}
                       {isVisible("reason") && <TableCell className="text-xs">{lead.reason || "—"}</TableCell>}
                       {isVisible("note") && <TableCell className="text-xs">{lead.note || "—"}</TableCell>}
+                      {isVisible("aiScore") && <TableCell className="text-xs">{(lead as any).aiScore ?? "—"}</TableCell>}
+                      {isVisible("aiSummary") && <TableCell className="text-xs max-w-[150px] truncate">{(lead as any).aiSummary || "—"}</TableCell>}
+                      {isVisible("reached") && <TableCell className="text-xs">{(lead as any).reached || "—"}</TableCell>}
+                      {isVisible("interested") && <TableCell className="text-xs">{(lead as any).interested || "—"}</TableCell>}
+                      {isVisible("followUp") && <TableCell className="text-xs">{(lead as any).followUp || "—"}</TableCell>}
+                      {isVisible("timePref") && <TableCell className="text-xs">{(lead as any).timePref || "—"}</TableCell>}
                     </TableRow>
                   ))}
                 </TableBody>

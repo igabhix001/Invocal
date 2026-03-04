@@ -57,6 +57,7 @@ const CALL_HISTORY_COLUMNS = [
   { key: "firstName", label: "First Name", width: "w-28" },
   { key: "lastName", label: "Last Name", width: "w-28" },
   { key: "phone", label: "Phone", width: "w-32" },
+  { key: "email", label: "Email", width: "w-36", defaultVisible: false },
   { key: "direction", label: "Direction", width: "w-24" },
   { key: "status", label: "Status", width: "w-36" },
   { key: "tags", label: "Tags", width: "w-36" },
@@ -67,9 +68,25 @@ const CALL_HISTORY_COLUMNS = [
   { key: "quality", label: "Quality", width: "w-20", defaultVisible: false },
   { key: "aiScore", label: "AI Score", width: "w-20", defaultVisible: false },
   { key: "summary", label: "AI Summary", width: "w-48", defaultVisible: false },
+  { key: "companyName", label: "Company", width: "w-32", defaultVisible: false },
+  { key: "title", label: "Title", width: "w-28", defaultVisible: false },
+  { key: "website", label: "Website", width: "w-32", defaultVisible: false },
+  { key: "companyType", label: "Company Type", width: "w-28", defaultVisible: false },
+  { key: "companyState", label: "Company State", width: "w-24", defaultVisible: false },
+  { key: "linkedinUrl", label: "LinkedIn", width: "w-32", defaultVisible: false },
+  { key: "directPhone2", label: "Phone 2", width: "w-28", defaultVisible: false },
+  { key: "address", label: "Address", width: "w-36", defaultVisible: false },
+  { key: "city", label: "City", width: "w-24", defaultVisible: false },
+  { key: "state", label: "State", width: "w-20", defaultVisible: false },
+  { key: "zip", label: "Zip", width: "w-20", defaultVisible: false },
+  { key: "source", label: "Source", width: "w-24", defaultVisible: false },
   { key: "note", label: "Note", width: "w-48", defaultVisible: false },
+  { key: "reason", label: "Reason", width: "w-28", defaultVisible: false },
   { key: "reached", label: "Reached?", width: "w-24", defaultVisible: false },
   { key: "interested", label: "Interested?", width: "w-24", defaultVisible: false },
+  { key: "followUp", label: "Follow Up", width: "w-28", defaultVisible: false },
+  { key: "timePref", label: "Time Pref", width: "w-24", defaultVisible: false },
+  { key: "consent", label: "Consent", width: "w-20", defaultVisible: false },
   { key: "disposition", label: "Disposition", width: "w-28", defaultVisible: false },
   { key: "recording", label: "Recording", width: "w-20" },
 ];
@@ -554,6 +571,40 @@ const CallHistory = () => {
         return <td key={col.key} className={`${cellBase} text-muted-foreground`}>{lead?.reached || <span className="text-muted-foreground/30">—</span>}</td>;
       case "interested":
         return <td key={col.key} className={`${cellBase} text-muted-foreground`}>{lead?.interested || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "email":
+        return <td key={col.key} className={`${cellBase} text-muted-foreground`}>{lead?.email || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "companyName":
+        return <td key={col.key} className={cellBase}>{lead?.company_name || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "title":
+        return <td key={col.key} className={cellBase}>{lead?.title || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "website":
+        return <td key={col.key} className={`${cellBase} text-muted-foreground`}>{lead?.website || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "companyType":
+        return <td key={col.key} className={cellBase}>{lead?.company_type || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "companyState":
+        return <td key={col.key} className={cellBase}>{lead?.company_state || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "linkedinUrl":
+        return <td key={col.key} className={`${cellBase} max-w-[120px] truncate`}>{lead?.linkedin_url || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "directPhone2":
+        return <td key={col.key} className={`${cellBase} font-mono text-muted-foreground`}>{lead?.direct_phone_2 || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "address":
+        return <td key={col.key} className={cellBase}>{lead?.address || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "city":
+        return <td key={col.key} className={cellBase}>{lead?.city || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "state":
+        return <td key={col.key} className={cellBase}>{lead?.state || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "zip":
+        return <td key={col.key} className={cellBase}>{lead?.zip || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "source":
+        return <td key={col.key} className={cellBase}>{lead?.source || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "reason":
+        return <td key={col.key} className={cellBase}>{lead?.reason || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "followUp":
+        return <td key={col.key} className={cellBase}>{lead?.follow_up || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "timePref":
+        return <td key={col.key} className={cellBase}>{lead?.time_preference || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "consent":
+        return <td key={col.key} className={cellBase}>{lead?.consent ? "✅" : "❌"}</td>;
       case "disposition": {
         const dispColors: Record<string, string> = {
           interested: "bg-green-500/10 text-green-600",
