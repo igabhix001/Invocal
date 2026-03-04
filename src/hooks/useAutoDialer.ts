@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Lead } from "@/components/LeadsTable";
 import { toast } from "sonner";
@@ -32,6 +32,11 @@ export const useAutoDialer = (
   });
 
   const abortRef = useRef(false);
+
+  // Abort dialer on unmount (e.g. navigating away)
+  useEffect(() => {
+    return () => { abortRef.current = true; };
+  }, []);
 
   /* ─── Check how many calls are currently active ─── */
   const getActiveConcurrency = async (): Promise<number> => {

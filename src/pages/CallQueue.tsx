@@ -53,6 +53,8 @@ const QUEUE_COLUMNS: ColumnDef[] = [
   { key: "aiSummary", label: "AI Summary", defaultVisible: false },
 ];
 
+const MAX_CONCURRENT_CALLS = 20;
+
 const CallQueue = () => {
   const queryClient = useQueryClient();
   const { visible: visibleCols, setVisible: setVisibleCols, isVisible } = useColumnVisibility(QUEUE_COLUMNS);
@@ -65,6 +67,11 @@ const CallQueue = () => {
   const [dialStartTime, setDialStartTime] = useState<number | null>(null);
   const abortRef = useRef(false);
   const pauseRef = useRef(false);
+
+  // Abort dialer on unmount (navigation away)
+  useEffect(() => {
+    return () => { abortRef.current = true; };
+  }, []);
 
   // UI state
   const [skipping, setSkipping] = useState<string | null>(null);
@@ -240,6 +247,23 @@ const CallQueue = () => {
     } catch {}
   };
 
+  /* ─── Concurrency guard: wait until active calls < cap ─── */
+  const waitForSlot = async (needed = 1): Promise<boolean> => {
+    const maxWait = 60_000;
+    const poll = 3_000;
+    const start = Date.now();
+    while (Date.now() - start < maxWait) {
+      if (abortRef.current) return false;
+      const { count } = await supabase
+        .from("active_calls")
+        .select("id", { count: "exact", head: true });
+      if ((count ?? 0) + needed <= MAX_CONCURRENT_CALLS) return true;
+      await new Promise((r) => setTimeout(r, poll));
+    }
+    toast.error("Timed out waiting for concurrency slot");
+    return false;
+  };
+
   const startDialing = async () => {
     if (queue.length === 0) { toast.info("No leads in queue"); return; }
     abortRef.current = false;
@@ -262,6 +286,9 @@ const CallQueue = () => {
           await new Promise((r) => setTimeout(r, 300));
         }
         if (abortRef.current) break;
+        // Concurrency guard
+        const hasSlot = await waitForSlot(1);
+        if (!hasSlot || abortRef.current) break;
         setCurrentIndex(i);
         const result = await dialLead(queue[i]);
         if (result.success) comp++; else fail++;
@@ -279,6 +306,9 @@ const CallQueue = () => {
           await new Promise((r) => setTimeout(r, 300));
         }
         if (abortRef.current) break;
+        // Concurrency guard
+        const hasSlot = await waitForSlot(Math.min(concurrency, queue.length - i));
+        if (!hasSlot || abortRef.current) break;
         setCurrentIndex(i);
         const batch = queue.slice(i, i + concurrency);
         const results = await Promise.all(batch.map((l) => dialLead(l)));
