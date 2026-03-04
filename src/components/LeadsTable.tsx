@@ -164,8 +164,9 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>("asc");
 
-  // Column visibility
+  // Column visibility & order
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(ALL_COLUMNS.filter(c => (c as any).defaultVisible !== false).map(c => c.key)));
+  const [columnOrder, setColumnOrder] = useState<string[]>(() => ALL_COLUMNS.map(c => c.key));
 
   // Bulk status
   const [bulkStatusOpen, setBulkStatusOpen] = useState(false);
@@ -174,7 +175,12 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
   // Bulk delete confirmation
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
-  const columns = useMemo(() => ALL_COLUMNS.filter(c => visibleColumns.has(c.key)), [visibleColumns]);
+  const columns = useMemo(() => {
+    const orderMap = new Map(columnOrder.map((key, idx) => [key, idx]));
+    return ALL_COLUMNS
+      .filter(c => visibleColumns.has(c.key))
+      .sort((a, b) => (orderMap.get(a.key) ?? 999) - (orderMap.get(b.key) ?? 999));
+  }, [visibleColumns, columnOrder]);
 
   const toggleSort = (key: string) => {
     if (!SORTABLE_KEYS.has(key)) return;
@@ -617,7 +623,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Top toolbar with manage fields + pagination */}
       <div className="flex items-center gap-3 px-4 py-1.5 bg-card border-b border-border shrink-0">
-        <ManageFieldsDialog columns={ALL_COLUMNS} visible={visibleColumns} onChange={setVisibleColumns} />
+        <ManageFieldsDialog columns={ALL_COLUMNS} visible={visibleColumns} onChange={setVisibleColumns} columnOrder={columnOrder} onColumnOrderChange={setColumnOrder} />
         <Badge variant="outline" className="text-xs font-medium bg-primary/5 text-primary border-primary/20">
           contacts
         </Badge>
