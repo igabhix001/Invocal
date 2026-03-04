@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sparkles, Upload, Phone } from "lucide-react";
+import { Sparkles, Upload, Phone, Download } from "lucide-react";
 
 const Index = () => {
   const { leads, loading, addLead, importLeads, updateLead, updateLeadLocal, deleteLeads } = useLeads();
@@ -31,6 +31,8 @@ const Index = () => {
   const [consentFilter, setConsentFilter] = useState("all");
   const [tagFilter, setTagFilter] = useState("all");
   const [listFilter, setListFilter] = useState("all");
+  const [aiScoreRange, setAiScoreRange] = useState<[number | null, number | null]>([null, null]);
+  const [dateRange, setDateRange] = useState<[Date | null, Date | null]>([null, null]);
 
   const [transcriptLead, setTranscriptLead] = useState<Lead | null>(null);
   const [transcriptCalls, setTranscriptCalls] = useState<CallRecord[]>([]);
@@ -114,7 +116,6 @@ const Index = () => {
     refreshListMembers();
   }, [listMembers, refreshListMembers]);
 
-  // Toggle a single tag on a lead
   const toggleTag = useCallback(async (leadId: string, tagId: string, assigned: boolean) => {
     if (assigned) {
       const { error } = await supabase.from("lead_tags").insert({ lead_id: leadId, tag_id: tagId });
@@ -126,7 +127,6 @@ const Index = () => {
     refreshLeadTags();
   }, [refreshLeadTags]);
 
-  // Bulk assign tag
   const bulkAssignTag = useCallback(async (leadIds: string[], tagId: string) => {
     const existingSet = new Set(leadTags.filter(lt => lt.tag_id === tagId).map(lt => lt.lead_id));
     const newRows = leadIds.filter(id => !existingSet.has(id)).map(id => ({ lead_id: id, tag_id: tagId }));
@@ -137,13 +137,11 @@ const Index = () => {
     toast.success(`Tagged ${newRows.length} leads`);
   }, [leadTags, refreshLeadTags]);
 
-  // Build set of lead IDs that have the selected tag
   const tagFilteredIds = useMemo(() => {
     if (tagFilter === "all") return null;
     return new Set(leadTags.filter(lt => lt.tag_id === tagFilter).map(lt => lt.lead_id));
   }, [tagFilter, leadTags]);
 
-  // Build set of lead IDs in the selected list
   const listFilteredIds = useMemo(() => {
     if (listFilter === "all") return null;
     return new Set(listMembers.filter(m => m.list_id === listFilter).map(m => m.lead_id));
@@ -162,9 +160,16 @@ const Index = () => {
         (consentFilter === "true" ? lead.consent : !lead.consent);
       const matchesTag = !tagFilteredIds || tagFilteredIds.has(lead.id);
       const matchesList = !listFilteredIds || listFilteredIds.has(lead.id);
-      return matchesSearch && matchesStatus && matchesConsent && matchesTag && matchesList;
+      const matchesAiScore =
+        (aiScoreRange[0] == null || (lead.aiScore != null && lead.aiScore >= aiScoreRange[0])) &&
+        (aiScoreRange[1] == null || (lead.aiScore != null && lead.aiScore <= aiScoreRange[1]));
+      const leadCreated = new Date((lead as any).createdAt || 0);
+      const matchesDate =
+        (dateRange[0] == null || leadCreated >= dateRange[0]) &&
+        (dateRange[1] == null || leadCreated <= new Date(dateRange[1].getTime() + 86400000));
+      return matchesSearch && matchesStatus && matchesConsent && matchesTag && matchesList && matchesAiScore && matchesDate;
     });
-  }, [leads, search, statusFilter, consentFilter, tagFilteredIds, listFilteredIds]);
+  }, [leads, search, statusFilter, consentFilter, tagFilteredIds, listFilteredIds, aiScoreRange, dateRange]);
 
   const handleViewTranscript = useCallback(async (lead: Lead) => {
     const calls = await fetchCallsForLead(lead.id);
@@ -175,18 +180,24 @@ const Index = () => {
 
   const inListsCount = useMemo(() => new Set(listMembers.map(m => m.lead_id)).size, [listMembers]);
 
-  if (loading) {
-    return (
-      <DashboardLayout title="Contacts">
-        <div className="flex flex-1 items-center justify-center">
-          <div className="text-center">
-            <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-            <p className="text-muted-foreground">Loading contacts...</p>
-          </div>
-        </div>
-      </DashboardLayout>
-    );
-  }
+  // CSV Export
+  const exportCsv = useCallback(() => {
+    const headers = ["First Name", "Last Name", "Phone", "Status", "Reason", "Consent", "Reached", "Interested", "Time Preference", "Follow Up", "Note", "AI Score"];
+    const rows = filteredLeads.map(l => [
+      l.firstName, l.lastName, l.phone, l.status, l.reason,
+      l.consent ? "true" : "false", l.reached, l.interested,
+      l.timePreference, l.followUp, l.note, l.aiScore ?? ""
+    ]);
+    const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `contacts-export-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${filteredLeads.length} contacts`);
+  }, [filteredLeads]);
 
   const headerActions = (
     <div className="flex items-center gap-2">
@@ -222,6 +233,10 @@ const Index = () => {
           Import CSV
         </Button>
       )}
+      <Button variant="outline" size="sm" className="gap-1.5" onClick={exportCsv}>
+        <Download className="h-4 w-4" />
+        Export CSV
+      </Button>
       <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setShowAI(!showAI)}>
         <Sparkles className="h-4 w-4" />
         {showAI ? "Hide AI" : "AI Assistant"}
@@ -253,12 +268,15 @@ const Index = () => {
           availableTags={allTags}
           listFilter={listFilter} onListFilterChange={setListFilter}
           availableLists={availableLists}
+          aiScoreRange={aiScoreRange} onAiScoreRangeChange={setAiScoreRange}
+          dateRange={dateRange} onDateRangeChange={setDateRange}
         />
       </div>
 
       <div className="flex flex-1 overflow-hidden">
         <LeadsTable
           leads={filteredLeads}
+          isLoading={loading}
           leadListMap={leadListMap}
           availableLists={availableLists}
           onAssignToList={assignToList}
