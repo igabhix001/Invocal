@@ -207,7 +207,7 @@ const Lists = () => {
           <DialogHeader>
             <div className="flex items-center justify-between">
               <DialogTitle>{viewingList?.name} — Contacts</DialogTitle>
-              <ColumnVisibilityToggle columns={LIST_VIEW_COLUMNS} visible={visibleCols} onChange={setVisibleCols} minimalSet={["name", "phone", "status"]} />
+              <ManageFieldsDialog columns={LIST_VIEW_COLUMNS} visible={visibleCols} onChange={setVisibleCols} />
             </div>
           </DialogHeader>
           {viewMembers.length > 0 ? (

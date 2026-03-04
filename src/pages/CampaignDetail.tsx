@@ -267,7 +267,7 @@ const CampaignDetail = () => {
         <Card>
           <CardHeader className="pb-2 flex flex-row items-center justify-between">
             <CardTitle className="text-sm">Call Queue</CardTitle>
-            <ColumnVisibilityToggle columns={CAMPAIGN_COLUMNS} visible={visibleCols} onChange={setVisibleCols} minimalSet={["name", "phone", "status", "called"]} />
+            <ManageFieldsDialog columns={CAMPAIGN_COLUMNS} visible={visibleCols} onChange={setVisibleCols} />
           </CardHeader>
           <CardContent>
             {queueLeads.length > 0 ? (
