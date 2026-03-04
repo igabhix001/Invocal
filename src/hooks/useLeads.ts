@@ -235,11 +235,19 @@ export const useLeads = () => {
 
   const deleteLeads = useCallback(async (ids: string[]) => {
     if (ids.length === 0) return;
-    const { error } = await supabase.from("leads").delete().in("id", ids);
-    if (error) {
-      toast.error("Failed to delete contacts");
-      return;
+
+    const CHUNK_SIZE = 50;
+    for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
+      const chunk = ids.slice(i, i + CHUNK_SIZE);
+      const { error } = await supabase.from("leads").delete().in("id", chunk);
+
+      if (error) {
+        toast.error("Failed to delete contacts");
+        console.error("Bulk delete failed:", error);
+        return;
+      }
     }
+
     setLeads((prev) => prev.filter((l) => !ids.includes(l.id)));
     toast.success(`Deleted ${ids.length} contacts`);
   }, []);
