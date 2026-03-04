@@ -35,6 +35,7 @@ const Index = () => {
   const [listFilter, setListFilter] = useState("all");
   const [aiScoreRange, setAiScoreRange] = useState<[number | null, number | null]>([null, null]);
   const [sentimentRange, setSentimentRange] = useState<[number | null, number | null]>([null, null]);
+  const [sourceFilter, setSourceFilter] = useState("all");
   const [dateRange, setDateRange] = useState<[Date | null, Date | null]>([null, null]);
 
   const [transcriptLead, setTranscriptLead] = useState<Lead | null>(null);
@@ -91,7 +92,7 @@ const Index = () => {
 
   const savePreset = useCallback(async () => {
     if (!presetName.trim() || !user) return;
-    const filters = { search, statusFilter, consentFilter, tagFilter, listFilter, aiScoreRange, sentimentRange, dateRange };
+    const filters = { search, statusFilter, consentFilter, tagFilter, listFilter, sourceFilter, aiScoreRange, sentimentRange, dateRange };
     const { error } = await supabase.from("filter_presets" as any).insert({ user_id: user.id, name: presetName.trim(), filters } as any);
     if (error) { toast.error(error.message); return; }
     toast.success(`Preset "${presetName}" saved`);
@@ -107,6 +108,7 @@ const Index = () => {
     setConsentFilter(f.consentFilter || "all");
     setTagFilter(f.tagFilter || "all");
     setListFilter(f.listFilter || "all");
+    setSourceFilter(f.sourceFilter || "all");
     setAiScoreRange(f.aiScoreRange || [null, null]);
     setSentimentRange(f.sentimentRange || [null, null]);
     setDateRange(f.dateRange ? [f.dateRange[0] ? new Date(f.dateRange[0]) : null, f.dateRange[1] ? new Date(f.dateRange[1]) : null] : [null, null]);
@@ -211,9 +213,14 @@ const Index = () => {
       const matchesDate =
         (dateRange[0] == null || leadCreated >= dateRange[0]) &&
         (dateRange[1] == null || leadCreated <= new Date(dateRange[1].getTime() + 86400000));
-      return matchesSearch && matchesStatus && matchesConsent && matchesTag && matchesList && matchesAiScore && matchesSentiment && matchesDate;
+      const matchesSource =
+        sourceFilter === "all" ||
+        (sourceFilter === "ai_agent" && (lead.reason || "").toLowerCase().includes("ai agent")) ||
+        (sourceFilter === "csv" && (lead.reason || "").toLowerCase().includes("csv")) ||
+        (sourceFilter === "manual" && !(lead.reason || "").toLowerCase().includes("ai agent") && !(lead.reason || "").toLowerCase().includes("csv"));
+      return matchesSearch && matchesStatus && matchesConsent && matchesTag && matchesList && matchesAiScore && matchesSentiment && matchesDate && matchesSource;
     });
-  }, [leads, search, statusFilter, consentFilter, tagFilteredIds, listFilteredIds, aiScoreRange, sentimentRange, dateRange]);
+  }, [leads, search, statusFilter, consentFilter, tagFilteredIds, listFilteredIds, aiScoreRange, sentimentRange, dateRange, sourceFilter]);
 
   const handleViewTranscript = useCallback(async (lead: Lead) => {
     const calls = await fetchCallsForLead(lead.id);
@@ -314,6 +321,7 @@ const Index = () => {
           availableLists={availableLists}
           aiScoreRange={aiScoreRange} onAiScoreRangeChange={setAiScoreRange}
           sentimentRange={sentimentRange} onSentimentRangeChange={setSentimentRange}
+          sourceFilter={sourceFilter} onSourceFilterChange={setSourceFilter}
           dateRange={dateRange} onDateRangeChange={setDateRange}
         />
 

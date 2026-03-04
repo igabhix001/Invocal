@@ -38,6 +38,8 @@ interface LeadsFilterProps {
   listFilter?: string;
   onListFilterChange?: (value: string) => void;
   availableLists?: ListOption[];
+  sourceFilter?: string;
+  onSourceFilterChange?: (value: string) => void;
   aiScoreRange?: [number | null, number | null];
   onAiScoreRangeChange?: (range: [number | null, number | null]) => void;
   sentimentRange?: [number | null, number | null];
@@ -59,6 +61,8 @@ const LeadsFilter = ({
   listFilter,
   onListFilterChange,
   availableLists,
+  sourceFilter,
+  onSourceFilterChange,
   aiScoreRange,
   onAiScoreRangeChange,
   sentimentRange,
@@ -135,6 +139,21 @@ const LeadsFilter = ({
           <SelectItem value="false">No Consent</SelectItem>
         </SelectContent>
       </Select>
+
+      {onSourceFilterChange && (
+        <Select value={sourceFilter || "all"} onValueChange={onSourceFilterChange}>
+          <SelectTrigger className="w-[150px] h-9 text-sm">
+            <Filter className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
+            <SelectValue placeholder="Source" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Sources</SelectItem>
+            <SelectItem value="ai_agent">AI Agent</SelectItem>
+            <SelectItem value="manual">Manual</SelectItem>
+            <SelectItem value="csv">CSV Import</SelectItem>
+          </SelectContent>
+        </Select>
+      )}
 
       {onListFilterChange && availableLists && availableLists.length > 0 && (
         <Select value={listFilter || "all"} onValueChange={onListFilterChange}>
