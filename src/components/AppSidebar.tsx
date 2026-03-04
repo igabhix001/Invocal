@@ -25,7 +25,7 @@ import {
   Mail,
   Calendar,
   Clock,
-  Cpu,
+  
   GitBranch,
   Zap,
   GraduationCap,
@@ -65,6 +65,7 @@ const coreOps = [
   { title: "Call History", url: "/call-history", icon: History },
   { title: "Call Queue", url: "/call-queue", icon: PhoneCall },
   { title: "Active Calls", url: "/active-calls", icon: Radio },
+  { title: "Call Scripts", url: "/admin/scripts", icon: FileText },
   { title: "Voicemail Drops", url: "/voicemail-drops", icon: Voicemail },
 ];
 
@@ -80,28 +81,26 @@ const commAi = [
   { title: "Email Templates", url: "/email-templates", icon: Mail },
   { title: "Calendar", url: "/calendar", icon: Calendar },
   { title: "Follow-Ups", url: "/follow-ups", icon: Clock },
-  { title: "AI Agents", url: "/ai-agents", icon: Cpu },
-  { title: "Retell AI", url: "/retell", icon: Bot },
+  { title: "AI Voice Agent", url: "/retell", icon: Bot },
   { title: "Workflows", url: "/workflows", icon: GitBranch },
   { title: "Triggers", url: "/triggers", icon: Zap },
-  { title: "Training", url: "/training", icon: GraduationCap },
 ];
 
-const reportingAdmin = [
+const reportingNav = [
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
   { title: "Reports", url: "/reports", icon: PieChart },
   { title: "Leaderboard", url: "/leaderboard", icon: Trophy },
   { title: "Conversions", url: "/conversions", icon: Target },
-  { title: "Settings", url: "/settings", icon: Settings },
 ];
 
 const adminNav = [
   { title: "Admin", url: "/admin", icon: Shield },
-  { title: "Call Scripts", url: "/admin/scripts", icon: FileText },
   { title: "Team Members", url: "/admin/team", icon: UserPlus },
   { title: "Roles & Permissions", url: "/admin/roles", icon: Lock },
+  { title: "Training", url: "/training", icon: GraduationCap },
   { title: "Integrations", url: "/admin/integrations", icon: Puzzle },
   { title: "Billing", url: "/admin/billing", icon: CreditCard },
+  { title: "Settings", url: "/settings", icon: Settings },
   { title: "Audit Log", url: "/admin/audit-log", icon: ScrollText },
 ];
 
@@ -127,9 +126,9 @@ export function AppSidebar() {
 
   sections.push(
     { label: "Core Operations", items: coreOps },
-    { label: "Contact Management", items: leadMgmt },
+    { label: "Lead Management", items: leadMgmt },
     { label: "Communication & AI", items: commAi },
-    { label: "Reporting", items: reportingAdmin },
+    { label: "Reporting", items: reportingNav },
   );
 
   if (isAdmin) {
