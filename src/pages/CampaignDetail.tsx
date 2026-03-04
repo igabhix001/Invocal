@@ -26,11 +26,22 @@ const CAMPAIGN_COLUMNS: ColumnDef[] = [
   { key: "called", label: "Called" },
   { key: "website", label: "Website", defaultVisible: false },
   { key: "companyType", label: "Company Type", defaultVisible: false },
-  { key: "companyState", label: "State", defaultVisible: false },
+  { key: "companyState", label: "Company State", defaultVisible: false },
   { key: "linkedinUrl", label: "LinkedIn", defaultVisible: false },
   { key: "directPhone2", label: "Phone 2", defaultVisible: false },
+  { key: "address", label: "Address", defaultVisible: false },
+  { key: "city", label: "City", defaultVisible: false },
+  { key: "state", label: "State", defaultVisible: false },
+  { key: "zip", label: "Zip", defaultVisible: false },
+  { key: "source", label: "Source", defaultVisible: false },
   { key: "reason", label: "Reason", defaultVisible: false },
   { key: "note", label: "Note", defaultVisible: false },
+  { key: "aiScore", label: "AI Score", defaultVisible: false },
+  { key: "aiSummary", label: "AI Summary", defaultVisible: false },
+  { key: "reached", label: "Reached", defaultVisible: false },
+  { key: "interested", label: "Interested", defaultVisible: false },
+  { key: "followUp", label: "Follow Up", defaultVisible: false },
+  { key: "timePref", label: "Time Pref", defaultVisible: false },
 ];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
