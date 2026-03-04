@@ -19,6 +19,14 @@ export interface Lead {
   firstName: string;
   lastName: string;
   phone: string;
+  email: string;
+  companyName: string;
+  title: string;
+  website: string;
+  companyType: string;
+  companyState: string;
+  linkedinUrl: string;
+  directPhone2: string;
   reason: string;
   consent: boolean;
   status: string;
@@ -88,6 +96,9 @@ const ALL_COLUMNS = [
   { key: "firstName", label: "First Name", width: "w-28", editable: true },
   { key: "lastName", label: "Last Name", width: "w-28", editable: true },
   { key: "phone", label: "Phone", width: "w-32", editable: true },
+  { key: "email", label: "Email", width: "w-40", editable: true },
+  { key: "companyName", label: "Company", width: "w-36", editable: true },
+  { key: "title", label: "Title", width: "w-28", editable: true },
   { key: "status", label: "Status", width: "w-40", editable: true },
   { key: "lists", label: "Lists", width: "w-36", editable: false },
   { key: "tags", label: "Tags", width: "w-36", editable: false },
@@ -103,11 +114,17 @@ const ALL_COLUMNS = [
   { key: "timePreference", label: "Time Preference", width: "w-32", editable: true },
   { key: "followUp", label: "Follow Up", width: "w-28", editable: true },
   { key: "note", label: "Note", width: "w-48", editable: true },
+  { key: "website", label: "Website", width: "w-36", editable: true },
+  { key: "companyType", label: "Company Type", width: "w-28", editable: true },
+  { key: "companyState", label: "State", width: "w-24", editable: true },
+  { key: "linkedinUrl", label: "LinkedIn", width: "w-36", editable: true },
+  { key: "directPhone2", label: "Phone 2", width: "w-32", editable: true },
 ];
 
 const EMPTY_NEW_LEAD = {
-  firstName: "", lastName: "", phone: "", reason: "",
-  consent: true, status: "Waiting",
+  firstName: "", lastName: "", phone: "", email: "", companyName: "", title: "",
+  website: "", companyType: "", companyState: "", linkedinUrl: "", directPhone2: "",
+  reason: "", consent: true, status: "Waiting",
   reached: "", interested: "", timePreference: "", followUp: "", note: "",
 };
 
