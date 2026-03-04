@@ -48,8 +48,8 @@ const QUEUE_COLUMNS: ColumnDef[] = [
 
 const CallQueue = () => {
   const queryClient = useQueryClient();
+  const { visible: visibleCols, setVisible: setVisibleCols, isVisible } = useColumnVisibility(QUEUE_COLUMNS);
 
-  // Dialer state
   const [dialing, setDialing] = useState(false);
   const [paused, setPaused] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
