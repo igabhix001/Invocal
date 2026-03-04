@@ -154,12 +154,13 @@ const ActiveCalls = () => {
   const [mutedCalls, setMutedCalls] = useState<Record<string, boolean>>({});
   const [mutingCallId, setMutingCallId] = useState<string | null>(null);
 
-  /* Monitor state */
+  /* Monitor / Live View state */
   const [monitorDialogOpen, setMonitorDialogOpen] = useState(false);
   const [monitorCallId, setMonitorCallId] = useState<string | null>(null);
-  const [monitorMode, setMonitorMode] = useState<"listen" | "whisper" | "barge">("listen");
   const [monitorLoading, setMonitorLoading] = useState(false);
-  const [monitorActive, setMonitorActive] = useState(false);
+  const [monitorTranscript, setMonitorTranscript] = useState<Array<{ role: string; content: string }>>([]);
+  const [monitorStatus, setMonitorStatus] = useState<string>("");
+  const monitorIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   /* Sentiment per call */
   const [callSentiments, setCallSentiments] = useState<Record<string, SentimentLevel>>({});
@@ -387,30 +388,67 @@ const ActiveCalls = () => {
     }
   };
 
-  /* ─── Monitor handler (Listen/Whisper/Barge) ─── */
-  const handleStartMonitor = async () => {
+  /* ─── Monitor handler (Live View — polls get-call for transcript) ─── */
+  const handleStartMonitor = useCallback(() => {
     if (!monitorCallId) return;
     setMonitorLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("retell-monitor-call", {
-        body: { call_id: monitorCallId, mode: monitorMode },
-      });
-      if (error || data?.error) throw new Error(data?.error || error?.message);
-      setMonitorActive(true);
-      toast.success(`${monitorMode === "listen" ? "Listening" : monitorMode === "whisper" ? "Whisper" : "Barge"} mode active`);
-    } catch (err: any) {
-      toast.error(`Monitor failed: ${err.message}`);
-    } finally {
-      setMonitorLoading(false);
-    }
-  };
+    setMonitorTranscript([]);
+    setMonitorStatus("");
 
-  const handleStopMonitor = () => {
-    setMonitorActive(false);
+    const poll = async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke("retell-monitor-call", {
+          body: { call_id: monitorCallId },
+        });
+        if (error || data?.error) {
+          console.error("Monitor poll error:", data?.error || error?.message);
+          return;
+        }
+        const callData = data?.data;
+        if (callData) {
+          setMonitorStatus(callData.call_status || callData.status || "");
+          if (Array.isArray(callData.transcript_object)) {
+            const parsed = callData.transcript_object.map((t: any) => ({
+              role: t.role === "agent" ? "Agent" : "User",
+              content: t.content,
+            }));
+            setMonitorTranscript(parsed);
+            if (monitorCallId) {
+              setCallSentiments(prev => ({ ...prev, [monitorCallId]: analyzeSentiment(parsed) }));
+            }
+          } else if (typeof callData.transcript === "string" && callData.transcript) {
+            setMonitorTranscript([{ role: "System", content: callData.transcript }]);
+          }
+        }
+      } catch (err) {
+        console.error("Monitor poll exception:", err);
+      } finally {
+        setMonitorLoading(false);
+      }
+    };
+
+    poll();
+    monitorIntervalRef.current = setInterval(poll, 4000);
+  }, [monitorCallId]);
+
+  const handleStopMonitor = useCallback(() => {
+    if (monitorIntervalRef.current) {
+      clearInterval(monitorIntervalRef.current);
+      monitorIntervalRef.current = null;
+    }
     setMonitorDialogOpen(false);
     setMonitorCallId(null);
-    toast.info("Monitoring stopped");
-  };
+    setMonitorTranscript([]);
+    setMonitorStatus("");
+    toast.info("Live view closed");
+  }, []);
+
+  // Cleanup polling on unmount
+  useEffect(() => {
+    return () => {
+      if (monitorIntervalRef.current) clearInterval(monitorIntervalRef.current);
+    };
+  }, []);
 
   /* ─── Load existing lead note when opening notes dialog ─── */
   const openNotesDialog = async (call: any) => {
@@ -681,7 +719,7 @@ const ActiveCalls = () => {
                         {/* ── Actions ── */}
                         <TableCell>
                           <div className="flex items-center gap-1 justify-end flex-wrap">
-                            {/* Listen-In button */}
+                            {/* Live View button (replaces Listen-In) */}
                             <TooltipProvider>
                               <Tooltip>
                                 <TooltipTrigger asChild>
@@ -691,8 +729,8 @@ const ActiveCalls = () => {
                                     className="h-7 w-7"
                                     onClick={() => {
                                       setMonitorCallId(call.retell_call_id);
-                                      setMonitorMode("listen");
-                                      setMonitorActive(false);
+                                      setMonitorTranscript([]);
+                                      setMonitorStatus("");
                                       setMonitorDialogOpen(true);
                                     }}
                                     disabled={call.status !== "in-progress"}
@@ -700,7 +738,7 @@ const ActiveCalls = () => {
                                     <Headphones className="h-3.5 w-3.5" />
                                   </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p className="text-xs">Listen In</p></TooltipContent>
+                                <TooltipContent><p className="text-xs">Live View</p></TooltipContent>
                               </Tooltip>
                             </TooltipProvider>
 
@@ -728,7 +766,7 @@ const ActiveCalls = () => {
                               </Tooltip>
                             </TooltipProvider>
 
-                            {/* Whisper (admin only) */}
+                            {/* Whisper (disabled — not supported by Retell API) */}
                             {isAdmin && (
                               <TooltipProvider>
                                 <Tooltip>
@@ -736,24 +774,18 @@ const ActiveCalls = () => {
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="h-7 w-7"
-                                      onClick={() => {
-                                        setMonitorCallId(call.retell_call_id);
-                                        setMonitorMode("whisper");
-                                        setMonitorActive(false);
-                                        setMonitorDialogOpen(true);
-                                      }}
-                                      disabled={call.status !== "in-progress"}
+                                      className="h-7 w-7 opacity-50"
+                                      disabled
                                     >
                                       <Radio className="h-3.5 w-3.5" />
                                     </Button>
                                   </TooltipTrigger>
-                                  <TooltipContent><p className="text-xs">Whisper</p></TooltipContent>
+                                  <TooltipContent><p className="text-xs">Whisper — available via Retell dashboard</p></TooltipContent>
                                 </Tooltip>
                               </TooltipProvider>
                             )}
 
-                            {/* Barge (admin only) */}
+                            {/* Barge (disabled — not supported by Retell API) */}
                             {isAdmin && (
                               <TooltipProvider>
                                 <Tooltip>
@@ -761,19 +793,13 @@ const ActiveCalls = () => {
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="h-7 w-7"
-                                      onClick={() => {
-                                        setMonitorCallId(call.retell_call_id);
-                                        setMonitorMode("barge");
-                                        setMonitorActive(false);
-                                        setMonitorDialogOpen(true);
-                                      }}
-                                      disabled={call.status !== "in-progress"}
+                                      className="h-7 w-7 opacity-50"
+                                      disabled
                                     >
                                       <PhoneCall className="h-3.5 w-3.5" />
                                     </Button>
                                   </TooltipTrigger>
-                                  <TooltipContent><p className="text-xs">Barge In</p></TooltipContent>
+                                  <TooltipContent><p className="text-xs">Barge — available via Retell dashboard</p></TooltipContent>
                                 </Tooltip>
                               </TooltipProvider>
                             )}
@@ -883,17 +909,15 @@ const ActiveCalls = () => {
         </Card>
       </div>
 
-      {/* ─── Monitor Dialog (Listen-In / Whisper / Barge) ─── */}
+      {/* ─── Live View Dialog (replaces Monitor Dialog) ─── */}
       <Dialog open={monitorDialogOpen} onOpenChange={(open) => {
         if (!open) handleStopMonitor();
         else setMonitorDialogOpen(open);
       }}>
-        <DialogContent>
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              {monitorMode === "listen" && <><Headphones className="h-4 w-4" /> Listen In</>}
-              {monitorMode === "whisper" && <><Radio className="h-4 w-4" /> Whisper Mode</>}
-              {monitorMode === "barge" && <><PhoneCall className="h-4 w-4" /> Barge In</>}
+              <Headphones className="h-4 w-4" /> Live View
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
@@ -905,40 +929,62 @@ const ActiveCalls = () => {
                   return lead ? `${lead.first_name} ${lead.last_name || ""}` : "Unknown";
                 })()}</p>
                 <p><strong>Agent:</strong> {getAgentName(monitorCallData.agent_id)}</p>
+                {monitorStatus && <p><strong>Status:</strong> {monitorStatus}</p>}
               </div>
             )}
             <Separator />
-            <div className="text-xs text-muted-foreground space-y-1">
-              {monitorMode === "listen" && <p>🎧 You will hear both the agent and the caller. Neither party can hear you.</p>}
-              {monitorMode === "whisper" && <p>🗣️ Only the AI agent can hear you. The caller cannot hear you.</p>}
-              {monitorMode === "barge" && <p>📞 Both the agent and the caller can hear you. You are joining the call.</p>}
-            </div>
+            <p className="text-xs text-muted-foreground">
+              🎧 Live transcript view — polls call data every 4 seconds. Audio monitoring (whisper/barge) is available via the Retell dashboard.
+            </p>
 
-            {monitorActive && (
-              <div className="flex items-center gap-2 p-3 rounded-md bg-green-500/10 border border-green-500/20">
+            {monitorIntervalRef.current ? (
+              <div className="flex items-center gap-2 p-2 rounded-md bg-green-500/10 border border-green-500/20">
                 <span className="relative flex h-2.5 w-2.5">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500" />
                 </span>
-                <span className="text-sm text-green-600 font-medium">
-                  {monitorMode === "listen" ? "Listening…" : monitorMode === "whisper" ? "Whispering…" : "Barged in…"}
-                </span>
+                <span className="text-sm text-green-600 font-medium">Watching…</span>
               </div>
-            )}
+            ) : null}
+
+            <ScrollArea className="h-48 border rounded-md p-3">
+              {monitorTranscript.length > 0 ? (
+                <div className="space-y-1.5">
+                  {monitorTranscript.map((line, i) => (
+                    <div key={i} className="text-xs">
+                      <span className={`font-semibold ${line.role === "Agent" ? "text-primary" : "text-muted-foreground"}`}>
+                        {line.role}:
+                      </span>{" "}
+                      <span>{line.content}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-muted-foreground py-4">
+                  {monitorLoading ? (
+                    <><Loader2 className="h-3.5 w-3.5 animate-spin" /> <span className="text-xs">Loading transcript…</span></>
+                  ) : monitorIntervalRef.current ? (
+                    <><Mic className="h-3.5 w-3.5 animate-pulse text-red-500" /> <span className="text-xs">Waiting for transcript…</span></>
+                  ) : (
+                    <span className="text-xs">Click "Start Live View" to begin</span>
+                  )}
+                </div>
+              )}
+            </ScrollArea>
           </div>
           <DialogFooter>
-            {!monitorActive ? (
+            {!monitorIntervalRef.current ? (
               <>
                 <Button variant="outline" onClick={handleStopMonitor}>Cancel</Button>
                 <Button onClick={handleStartMonitor} disabled={monitorLoading}>
                   {monitorLoading ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Headphones className="h-4 w-4 mr-1" />}
-                  Start {monitorMode === "listen" ? "Listening" : monitorMode === "whisper" ? "Whisper" : "Barge"}
+                  Start Live View
                 </Button>
               </>
             ) : (
               <Button variant="destructive" onClick={handleStopMonitor}>
                 <XCircle className="h-4 w-4 mr-1" />
-                Stop Monitoring
+                Stop Live View
               </Button>
             )}
           </DialogFooter>
