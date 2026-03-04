@@ -43,6 +43,7 @@ import Integrations from "./pages/Integrations";
 import Billing from "./pages/Billing";
 import AuditLog from "./pages/AuditLog";
 import RetellDashboard from "./pages/RetellDashboard";
+import BookingPage from "./pages/BookingPage";
 
 const queryClient = new QueryClient();
 
@@ -121,6 +122,8 @@ const App = () => (
             <Route path="/admin/integrations" element={<P><Integrations /></P>} />
             <Route path="/admin/billing" element={<P><Billing /></P>} />
             <Route path="/admin/audit-log" element={<P><AuditLog /></P>} />
+            {/* Public booking page — no auth required */}
+            <Route path="/book/:userId" element={<BookingPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

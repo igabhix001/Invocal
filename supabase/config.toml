@@ -11,3 +11,12 @@ verify_jwt = false
 
 [functions.intent-router]
 verify_jwt = false
+
+[functions.check-availability]
+verify_jwt = false
+
+[functions.book-appointment]
+verify_jwt = false
+
+[functions.retell-booking]
+verify_jwt = false

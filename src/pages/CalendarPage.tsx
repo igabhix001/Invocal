@@ -1,3 +1,5 @@
+import { useState, useEffect, useMemo, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -6,12 +8,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ChevronLeft, ChevronRight, Plus, Settings, Clock, Link as LinkIcon, Copy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { format, startOfWeek, addDays, isSameDay } from "date-fns";
-import { useState } from "react";
 import { toast } from "sonner";
 
 const typeColor: Record<string, string> = {
@@ -21,52 +23,169 @@ const typeColor: Record<string, string> = {
   meeting: "bg-purple-500/10 text-purple-700 border-l-2 border-purple-500",
 };
 const eventTypes = ["call", "followup", "demo", "meeting"];
+const DAYS_OF_WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const CalendarPage = () => {
   const { user } = useAuth();
-  const qc = useQueryClient();
+  const navigate = useNavigate();
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [eventType, setEventType] = useState("call");
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
+  const [events, setEvents] = useState<any[]>([]);
+  const [showAvailability, setShowAvailability] = useState(false);
+  const [availability, setAvailability] = useState<any[]>([]);
+  const [saving, setSaving] = useState(false);
 
-  const { data: events } = useQuery({
-    queryKey: ["calendar-events", weekStart.toISOString()],
-    queryFn: async () => {
-      const weekEnd = addDays(weekStart, 7);
-      const { data, error } = await supabase.from("calendar_events").select("*, leads(first_name, last_name)").gte("start_time", weekStart.toISOString()).lt("start_time", weekEnd.toISOString()).order("start_time");
-      if (error) throw error;
-      return data;
-    },
-  });
+  const fetchEvents = useCallback(async () => {
+    if (!user) return;
+    const weekEnd = addDays(weekStart, 7);
+    const { data, error } = await supabase
+      .from("calendar_events")
+      .select("*")
+      .gte("start_time", weekStart.toISOString())
+      .lt("start_time", weekEnd.toISOString())
+      .order("start_time");
+    if (!error) setEvents(data || []);
+  }, [user, weekStart]);
 
-  const save = useMutation({
-    mutationFn: async () => {
-      const { error } = await supabase.from("calendar_events").insert({ title, event_type: eventType, start_time: startTime, end_time: endTime || null, user_id: user!.id });
-      if (error) throw error;
-    },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["calendar-events"] }); closeDialog(); toast.success("Event created"); },
-    onError: (e: any) => toast.error(e.message),
-  });
+  const fetchAvailability = useCallback(async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from("availability_schedules")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("day_of_week");
+
+    if (data && data.length > 0) {
+      setAvailability(data);
+    } else {
+      // Initialize defaults Mon-Fri 9-5
+      const defaults = [1, 2, 3, 4, 5].map(d => ({
+        day_of_week: d,
+        start_time: "09:00",
+        end_time: "17:00",
+        is_available: true,
+      }));
+      // Add weekend as unavailable
+      [0, 6].forEach(d => defaults.push({ day_of_week: d, start_time: "09:00", end_time: "17:00", is_available: false }));
+      defaults.sort((a, b) => a.day_of_week - b.day_of_week);
+      setAvailability(defaults);
+    }
+  }, [user]);
+
+  useEffect(() => { fetchEvents(); }, [fetchEvents]);
+  useEffect(() => { fetchAvailability(); }, [fetchAvailability]);
+
+  const saveEvent = async () => {
+    if (!user || !title.trim() || !startTime) return;
+    setSaving(true);
+    const { error } = await supabase.from("calendar_events").insert({
+      title, event_type: eventType, start_time: startTime, end_time: endTime || null, user_id: user.id,
+    });
+    setSaving(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Event created");
+    closeDialog();
+    fetchEvents();
+  };
+
+  const saveAvailability = async () => {
+    if (!user) return;
+    setSaving(true);
+    const rows = availability.map(a => ({
+      user_id: user.id,
+      day_of_week: a.day_of_week,
+      start_time: a.start_time,
+      end_time: a.end_time,
+      is_available: a.is_available,
+    }));
+
+    // Upsert all days
+    const { error } = await supabase
+      .from("availability_schedules")
+      .upsert(rows, { onConflict: "user_id,day_of_week" });
+
+    setSaving(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Availability saved");
+    setShowAvailability(false);
+  };
+
+  const updateAvailDay = (dayOfWeek: number, field: string, value: any) => {
+    setAvailability(prev => prev.map(a =>
+      a.day_of_week === dayOfWeek ? { ...a, [field]: value } : a
+    ));
+  };
 
   const closeDialog = () => { setOpen(false); setTitle(""); setEventType("call"); setStartTime(""); setEndTime(""); };
 
+  const bookingUrl = user ? `${window.location.origin}/book/${user.id}` : "";
+  const copyBookingLink = () => {
+    navigator.clipboard.writeText(bookingUrl);
+    toast.success("Booking link copied!");
+  };
+
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const hours = Array.from({ length: 10 }, (_, i) => i + 8);
-  const allEvents = events || [];
-  const todayEvents = allEvents.filter(e => isSameDay(new Date(e.start_time), new Date())).length;
-  const callEvents = allEvents.filter(e => e.event_type === "call").length;
+  const todayEvents = events.filter(e => isSameDay(new Date(e.start_time), new Date())).length;
+  const callEvents = events.filter(e => e.event_type === "call").length;
+  const bookingEvents = events.filter(e => e.is_booking).length;
+
+  const headerActions = (
+    <div className="flex items-center gap-2">
+      <Button variant="outline" size="sm" className="gap-1.5" onClick={copyBookingLink}>
+        <Copy className="h-4 w-4" />
+        Copy Booking Link
+      </Button>
+      <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setShowAvailability(true)}>
+        <Clock className="h-4 w-4" />
+        Availability
+      </Button>
+      <Button size="sm" onClick={() => setOpen(true)}>
+        <Plus className="h-4 w-4 mr-1" />New Event
+      </Button>
+    </div>
+  );
 
   return (
-    <DashboardLayout title="Calendar" subtitle="Schedule and manage appointments" actions={<Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" />New Event</Button>}>
+    <DashboardLayout title="Calendar" subtitle="Schedule and manage appointments" actions={headerActions}>
       <div className="flex-1 overflow-auto p-4 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          {[{ l: "Today's Events", v: String(todayEvents) }, { l: "Calls Scheduled", v: String(callEvents) }, { l: "This Week", v: String(allEvents.length) }, { l: "Types", v: String(new Set(allEvents.map(e => e.event_type)).size) }].map(s => (
-            <Card key={s.l}><CardContent className="p-4"><p className="text-xs text-muted-foreground">{s.l}</p><p className="text-2xl font-bold font-display">{s.v}</p></CardContent></Card>
+          {[
+            { l: "Today's Events", v: String(todayEvents) },
+            { l: "Calls Scheduled", v: String(callEvents) },
+            { l: "This Week", v: String(events.length) },
+            { l: "Bookings", v: String(bookingEvents) },
+          ].map(s => (
+            <Card key={s.l}>
+              <CardContent className="p-4">
+                <p className="text-xs text-muted-foreground">{s.l}</p>
+                <p className="text-2xl font-bold">{s.v}</p>
+              </CardContent>
+            </Card>
           ))}
         </div>
+
+        {/* Booking link banner */}
+        <Card className="border-primary/20 bg-primary/5">
+          <CardContent className="p-4 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <LinkIcon className="h-5 w-5 text-primary" />
+              <div>
+                <p className="text-sm font-medium">Public Booking Page</p>
+                <p className="text-xs text-muted-foreground">Share this link so leads can self-book 30-min appointments</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <code className="text-xs bg-background px-2 py-1 rounded border max-w-[300px] truncate">{bookingUrl}</code>
+              <Button variant="outline" size="sm" onClick={copyBookingLink}>Copy</Button>
+            </div>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader className="pb-2 flex flex-row items-center justify-between">
             <div className="flex items-center gap-2">
@@ -78,24 +197,34 @@ const CalendarPage = () => {
           <CardContent>
             <div className="grid grid-cols-8 text-xs">
               <div className="p-1" />
-              {days.map(d => <div key={d.toISOString()} className="p-2 text-center font-medium text-muted-foreground border-b">{format(d, "EEE d")}</div>)}
+              {days.map(d => (
+                <div key={d.toISOString()} className="p-2 text-center font-medium text-muted-foreground border-b">{format(d, "EEE d")}</div>
+              ))}
               {hours.map(h => (
                 <div key={h} className="contents">
                   <div className="p-2 text-right text-muted-foreground border-r pr-2">{h}:00</div>
                   {days.map(d => {
-                    const ev = allEvents.find((e: any) => isSameDay(new Date(e.start_time), d) && new Date(e.start_time).getHours() === h);
-                    return <div key={`${d.toISOString()}-${h}`} className="p-1 border-b border-r min-h-[2.5rem]">
-                      {ev && <div className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${typeColor[ev.event_type || "call"] || typeColor.call}`}>{ev.title}</div>}
-                    </div>;
+                    const dayEvents = events.filter((e: any) => isSameDay(new Date(e.start_time), d) && new Date(e.start_time).getHours() === h);
+                    return (
+                      <div key={`${d.toISOString()}-${h}`} className="p-1 border-b border-r min-h-[2.5rem]">
+                        {dayEvents.map((ev: any) => (
+                          <div key={ev.id} className={`rounded px-1.5 py-0.5 text-[10px] font-medium mb-0.5 ${typeColor[ev.event_type || "call"] || typeColor.call}`}>
+                            {ev.title}
+                            {ev.is_booking && <Badge variant="outline" className="ml-1 text-[8px] px-1 py-0">Booked</Badge>}
+                          </div>
+                        ))}
+                      </div>
+                    );
                   })}
                 </div>
               ))}
             </div>
-            {allEvents.length === 0 && <p className="text-sm text-muted-foreground text-center py-4 mt-2">No events this week</p>}
+            {events.length === 0 && <p className="text-sm text-muted-foreground text-center py-4 mt-2">No events this week</p>}
           </CardContent>
         </Card>
       </div>
 
+      {/* New Event Dialog */}
       <Dialog open={open} onOpenChange={(v) => { if (!v) closeDialog(); else setOpen(true); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>New Event</DialogTitle></DialogHeader>
@@ -107,7 +236,52 @@ const CalendarPage = () => {
             <div className="space-y-2"><Label>Start Time</Label><Input type="datetime-local" value={startTime} onChange={e => setStartTime(e.target.value)} /></div>
             <div className="space-y-2"><Label>End Time (optional)</Label><Input type="datetime-local" value={endTime} onChange={e => setEndTime(e.target.value)} /></div>
           </div>
-          <DialogFooter><Button variant="outline" onClick={closeDialog}>Cancel</Button><Button onClick={() => save.mutate()} disabled={!title.trim() || !startTime || save.isPending}>Create</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={closeDialog}>Cancel</Button><Button onClick={saveEvent} disabled={!title.trim() || !startTime || saving}>{saving ? "Creating..." : "Create"}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Availability Settings Dialog */}
+      <Dialog open={showAvailability} onOpenChange={setShowAvailability}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><DialogTitle>Set Your Availability</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Configure when you're available for bookings. The AI agent and booking page will use these hours.</p>
+          <div className="space-y-3 max-h-[400px] overflow-auto">
+            {DAYS_OF_WEEK.map((dayName, idx) => {
+              const day = availability.find(a => a.day_of_week === idx);
+              return (
+                <div key={idx} className="flex items-center gap-3">
+                  <Switch
+                    checked={day?.is_available ?? false}
+                    onCheckedChange={(v) => updateAvailDay(idx, "is_available", v)}
+                  />
+                  <span className="w-24 text-sm font-medium">{dayName}</span>
+                  {day?.is_available ? (
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="time"
+                        className="w-28 h-8"
+                        value={day?.start_time || "09:00"}
+                        onChange={e => updateAvailDay(idx, "start_time", e.target.value)}
+                      />
+                      <span className="text-muted-foreground">–</span>
+                      <Input
+                        type="time"
+                        className="w-28 h-8"
+                        value={day?.end_time || "17:00"}
+                        onChange={e => updateAvailDay(idx, "end_time", e.target.value)}
+                      />
+                    </div>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">Unavailable</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAvailability(false)}>Cancel</Button>
+            <Button onClick={saveAvailability} disabled={saving}>{saving ? "Saving..." : "Save"}</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </DashboardLayout>
