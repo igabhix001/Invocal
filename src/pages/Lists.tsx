@@ -95,7 +95,7 @@ const Lists = () => {
 
   const deleteField = useMutation({
     mutationFn: async (id: string) => { const { error } = await supabase.from("list_custom_fields").delete().eq("id", id); if (error) throw error; },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["list-custom-fields", "list-member-custom-values"] }); toast.success("Field removed"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["list-custom-fields"] }); qc.invalidateQueries({ queryKey: ["list-member-custom-values"] }); toast.success("Field removed"); },
     onError: (e: any) => toast.error(e.message),
   });
 
