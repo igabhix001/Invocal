@@ -75,6 +75,7 @@ serve(async (req) => {
     let totalSynced = 0;
     let totalSkipped = 0;
     let totalNoLead = 0;
+    let totalCreatedLeads = 0;
     let paginationKey: string | undefined = undefined;
 
     while (true) {
@@ -117,11 +118,41 @@ serve(async (req) => {
           continue;
         }
 
-        // Match to a lead
-        const leadId = findLeadByPhone(call.from_number, call.to_number);
+        // Match to a lead or auto-create one
+        let leadId = findLeadByPhone(call.from_number, call.to_number);
         if (!leadId) {
-          totalNoLead++;
-          continue;
+          // Pick the external phone number (the non-agent number)
+          const externalPhone = call.direction === 'inbound' ? call.from_number : call.to_number;
+          if (!externalPhone) {
+            totalNoLead++;
+            continue;
+          }
+
+          const { data: newLead, error: leadError } = await supabase
+            .from('leads')
+            .insert({
+              user_id: userId,
+              first_name: externalPhone,
+              phone: externalPhone,
+              source: 'retell_sync',
+              status: 'Waiting',
+            })
+            .select('id')
+            .single();
+
+          if (leadError || !newLead) {
+            console.error(`Failed to create lead for ${externalPhone}:`, leadError?.message);
+            totalNoLead++;
+            continue;
+          }
+
+          leadId = newLead.id;
+          // Add to lookup for subsequent calls with same number
+          const normalized = externalPhone.replace(/\D/g, '');
+          phoneToLeadId[normalized] = leadId;
+          if (normalized.length === 10) phoneToLeadId['1' + normalized] = leadId;
+          if (normalized.length === 11 && normalized.startsWith('1')) phoneToLeadId[normalized.slice(1)] = leadId;
+          totalCreatedLeads++;
         }
 
         // Parse transcript
@@ -223,13 +254,14 @@ serve(async (req) => {
       }
     }
 
-    console.log(`Sync complete: ${totalSynced} synced, ${totalSkipped} skipped (existing), ${totalNoLead} skipped (no matching lead)`);
+    console.log(`Sync complete: ${totalSynced} synced, ${totalSkipped} skipped (existing), ${totalCreatedLeads} leads created, ${totalNoLead} skipped (no phone)`);
 
     return new Response(
       JSON.stringify({
         success: true,
         synced: totalSynced,
         skipped: totalSkipped,
+        createdLeads: totalCreatedLeads,
         noLead: totalNoLead,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

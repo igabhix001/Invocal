@@ -493,8 +493,8 @@ const CallHistory = () => {
     try {
       const { data, error } = await supabase.functions.invoke('retell-sync-history');
       if (error) throw error;
-      const result = data as { synced: number; skipped: number; noLead: number };
-      toast.success(`Synced ${result.synced} calls (${result.skipped} already existed, ${result.noLead} had no matching lead)`);
+      const result = data as { synced: number; skipped: number; createdLeads: number; noLead: number };
+      toast.success(`Synced ${result.synced} calls, created ${result.createdLeads} new contacts (${result.skipped} already existed, ${result.noLead} had no phone number)`);
       queryClient.invalidateQueries({ queryKey: ["call-history"] });
     } catch (err: any) {
       toast.error(err.message || "Failed to sync Retell history");
