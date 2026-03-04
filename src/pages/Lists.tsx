@@ -39,6 +39,7 @@ const Lists = () => {
   const [editing, setEditing] = useState<any>(null);
   const [name, setName] = useState("");
   const [viewingList, setViewingList] = useState<any>(null);
+  const { visible: visibleCols, setVisible: setVisibleCols, isVisible } = useColumnVisibility(LIST_VIEW_COLUMNS);
 
   // Custom field management
   const [fieldsOpen, setFieldsOpen] = useState(false);
