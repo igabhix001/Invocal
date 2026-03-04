@@ -388,29 +388,32 @@ const CallQueue = () => {
       }
     >
       <div className="flex-1 overflow-auto p-4 space-y-4">
-        {/* KPI row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+        {/* Stats bar — matches Call History & Contacts pattern */}
+        <div className="flex items-center gap-4 px-4 py-3 bg-card border-b border-border overflow-x-auto -mx-4 -mt-4 mb-4">
           {[
-            { l: "In Queue", v: String(queue.length) },
-            { l: "DNC Filtered", v: String(dncCount), color: "text-destructive" },
-            { l: "Mode", v: dialerMode === "power" ? `Power ${concurrency}x` : "Sequential" },
-            { l: "Spacing", v: `${(callSpacingMs / 1000).toFixed(1)}s` },
+            { l: "In Queue", v: String(queue.length), color: "text-foreground", bg: "bg-secondary" },
+            { l: "DNC Filtered", v: String(dncCount), color: "text-destructive", bg: "bg-destructive/10" },
+            { l: "Mode", v: dialerMode === "power" ? `Power ${concurrency}x` : "Sequential", color: "text-foreground", bg: "bg-secondary" },
+            { l: "Spacing", v: `${(callSpacingMs / 1000).toFixed(1)}s`, color: "text-foreground", bg: "bg-secondary" },
             ...(dialing
               ? [
-                  { l: "Progress", v: `${completed + failed}/${queue.length}` },
-                  { l: "Rate", v: `${callsPerHour}/hr` },
+                  { l: "Progress", v: `${completed + failed}/${queue.length}`, color: "text-primary", bg: "bg-primary/10" },
+                  { l: "Rate", v: `${callsPerHour}/hr`, color: "text-primary", bg: "bg-primary/10" },
                 ]
               : [
-                  { l: "Selected", v: String(selectedIds.size) },
-                  { l: "Campaign", v: campaignFilter === "all" ? "All" : (campaigns?.find(c => c.id === campaignFilter)?.name || "—") },
+                  { l: "Selected", v: String(selectedIds.size), color: "text-foreground", bg: "bg-secondary" },
+                  { l: "Campaign", v: campaignFilter === "all" ? "All" : (campaigns?.find(c => c.id === campaignFilter)?.name || "—"), color: "text-foreground", bg: "bg-secondary" },
                 ]),
           ].map((s) => (
-            <Card key={s.l}>
-              <CardContent className="p-3">
-                <p className="text-xs text-muted-foreground">{s.l}</p>
-                <p className={`text-xl font-bold font-display ${"color" in s ? s.color : ""}`}>{s.v}</p>
-              </CardContent>
-            </Card>
+            <div key={s.l} className="flex items-center gap-2.5 min-w-fit">
+              <div className={`h-8 w-8 rounded-lg ${s.bg} flex items-center justify-center`}>
+                <Clock className={`h-4 w-4 ${s.color}`} />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground leading-none mb-0.5">{s.l}</p>
+                <p className="text-sm font-semibold leading-none">{s.v}</p>
+              </div>
+            </div>
           ))}
         </div>
 
@@ -446,20 +449,20 @@ const CallQueue = () => {
           </Card>
         )}
 
-        {/* Toolbar */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        {/* Filter bar */}
+        <div className="flex items-center gap-2 px-4 py-2.5 bg-card border-b border-border flex-wrap -mx-4">
+          <div className="relative flex-1 min-w-[200px] max-w-xs">
+            <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search name or phone…"
-              className="pl-8 h-9"
+              className="pl-8 h-8 text-xs"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
 
           <Select value={campaignFilter} onValueChange={setCampaignFilter}>
-            <SelectTrigger className="w-[160px] h-9 text-xs">
+            <SelectTrigger className="w-[150px] h-8 text-xs">
               <SelectValue placeholder="All campaigns" />
             </SelectTrigger>
             <SelectContent>
@@ -473,7 +476,7 @@ const CallQueue = () => {
           <Button
             variant={showSkipped ? "secondary" : "outline"}
             size="sm"
-            className="h-9 text-xs"
+            className="h-8 text-xs"
             onClick={() => setShowSkipped(!showSkipped)}
           >
             <RotateCcw className="h-3.5 w-3.5 mr-1" />
@@ -482,7 +485,7 @@ const CallQueue = () => {
 
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className="h-9 text-xs">
+              <Button variant="outline" size="sm" className="h-8 text-xs">
                 <Settings2 className="h-3.5 w-3.5 mr-1" /> Spacing
               </Button>
             </PopoverTrigger>
@@ -499,29 +502,34 @@ const CallQueue = () => {
             </PopoverContent>
           </Popover>
 
+          <ManageFieldsDialog columns={QUEUE_COLUMNS} visible={visibleCols} onChange={setVisibleCols} />
+
           {selectedIds.size > 0 && (
             <div className="flex items-center gap-1 ml-auto">
               <Badge variant="secondary" className="text-xs">{selectedIds.size} selected</Badge>
-              <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => bulkAction("skip")}>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkAction("skip")}>
                 <SkipForward className="h-3 w-3 mr-1" /> Skip
               </Button>
-              <Button size="sm" variant="outline" className="h-8 text-xs text-destructive" onClick={() => bulkAction("remove")}>
+              <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" onClick={() => bulkAction("remove")}>
                 <Trash2 className="h-3 w-3 mr-1" /> Remove
               </Button>
               {showSkipped && (
-                <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => bulkAction("requeue")}>
+                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkAction("requeue")}>
                   <RotateCcw className="h-3 w-3 mr-1" /> Re-queue
                 </Button>
               )}
             </div>
           )}
+
+          {!selectedIds.size && (
+            <span className="text-xs text-muted-foreground ml-auto">
+              {queue.length} result{queue.length !== 1 ? "s" : ""}
+            </span>
+          )}
         </div>
 
         {/* Table */}
         <Card>
-          <div className="flex justify-end px-3 pt-2">
-            <ManageFieldsDialog columns={QUEUE_COLUMNS} visible={visibleCols} onChange={setVisibleCols} />
-          </div>
           <CardContent className="p-0">
             {queue.length > 0 ? (
               <Table>

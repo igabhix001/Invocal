@@ -104,19 +104,19 @@ const LeadsFilter = ({
   };
 
   return (
-    <div className="flex items-center gap-3 flex-1 flex-wrap">
+    <div className="flex items-center gap-2 flex-1 flex-wrap">
       <div className="relative flex-1 max-w-xs">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           placeholder="Search contacts..."
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-9 h-9 text-sm"
+          className="pl-9 h-8 text-xs"
         />
       </div>
 
       <Select value={statusFilter} onValueChange={onStatusFilterChange}>
-        <SelectTrigger className="w-[160px] h-9 text-sm">
+        <SelectTrigger className="w-[140px] h-8 text-xs">
           <Filter className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
           <SelectValue placeholder="Status" />
         </SelectTrigger>
@@ -130,7 +130,7 @@ const LeadsFilter = ({
       </Select>
 
       <Select value={consentFilter} onValueChange={onConsentFilterChange}>
-        <SelectTrigger className="w-[140px] h-9 text-sm">
+        <SelectTrigger className="w-[130px] h-8 text-xs">
           <SelectValue placeholder="Consent" />
         </SelectTrigger>
         <SelectContent>
@@ -142,7 +142,7 @@ const LeadsFilter = ({
 
       {onSourceFilterChange && (
         <Select value={sourceFilter || "all"} onValueChange={onSourceFilterChange}>
-          <SelectTrigger className="w-[150px] h-9 text-sm">
+          <SelectTrigger className="w-[140px] h-8 text-xs">
             <Filter className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
             <SelectValue placeholder="Source" />
           </SelectTrigger>
@@ -158,7 +158,7 @@ const LeadsFilter = ({
 
       {onListFilterChange && availableLists && availableLists.length > 0 && (
         <Select value={listFilter || "all"} onValueChange={onListFilterChange}>
-          <SelectTrigger className="w-[160px] h-9 text-sm">
+          <SelectTrigger className="w-[150px] h-8 text-xs">
             <List className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
             <SelectValue placeholder="List" />
           </SelectTrigger>
@@ -173,7 +173,7 @@ const LeadsFilter = ({
 
       {onTagFilterChange && availableTags && availableTags.length > 0 && (
         <Select value={tagFilter || "all"} onValueChange={onTagFilterChange}>
-          <SelectTrigger className="w-[140px] h-9 text-sm">
+          <SelectTrigger className="w-[130px] h-8 text-xs">
             <Tag className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
             <SelectValue placeholder="Tag" />
           </SelectTrigger>
@@ -190,7 +190,7 @@ const LeadsFilter = ({
       {onAiScoreRangeChange && (
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" size="sm" className={cn("h-9 gap-1.5 text-sm", hasScoreFilter && "border-primary text-primary")}>
+            <Button variant="outline" size="sm" className={cn("h-8 gap-1.5 text-xs", hasScoreFilter && "border-primary text-primary")}>
               <Brain className="h-3.5 w-3.5" />
               {hasScoreFilter ? `Score: ${aiScoreRange![0] ?? "0"}–${aiScoreRange![1] ?? "100"}` : "AI Score"}
             </Button>
@@ -232,7 +232,7 @@ const LeadsFilter = ({
       {onSentimentRangeChange && (
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" size="sm" className={cn("h-9 gap-1.5 text-sm", hasSentimentFilter && "border-primary text-primary")}>
+            <Button variant="outline" size="sm" className={cn("h-8 gap-1.5 text-xs", hasSentimentFilter && "border-primary text-primary")}>
               <Activity className="h-3.5 w-3.5" />
               {hasSentimentFilter ? `Sentiment: ${sentimentRange![0] ?? "0"}–${sentimentRange![1] ?? "100"}` : "Sentiment"}
             </Button>
@@ -274,7 +274,7 @@ const LeadsFilter = ({
       {onDateRangeChange && (
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" size="sm" className={cn("h-9 gap-1.5 text-sm", hasDateFilter && "border-primary text-primary")}>
+            <Button variant="outline" size="sm" className={cn("h-8 gap-1.5 text-xs", hasDateFilter && "border-primary text-primary")}>
               <CalendarDays className="h-3.5 w-3.5" />
               {hasDateFilter
                 ? `${dateRange![0] ? format(dateRange![0], "MMM d") : "…"} – ${dateRange![1] ? format(dateRange![1], "MMM d") : "…"}`
