@@ -151,6 +151,7 @@ const LeadsFilter = ({
             <SelectItem value="ai_agent">AI Agent</SelectItem>
             <SelectItem value="manual">Manual</SelectItem>
             <SelectItem value="csv">CSV Import</SelectItem>
+            <SelectItem value="booked">Booked (Calendar)</SelectItem>
           </SelectContent>
         </Select>
       )}

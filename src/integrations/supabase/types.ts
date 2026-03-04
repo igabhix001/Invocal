@@ -578,6 +578,7 @@ export type Database = {
           phone: string
           reached: string | null
           reason: string | null
+          source: string
           status: string
           time_preference: string | null
           updated_at: string
@@ -597,6 +598,7 @@ export type Database = {
           phone: string
           reached?: string | null
           reason?: string | null
+          source?: string
           status?: string
           time_preference?: string | null
           updated_at?: string
@@ -616,6 +618,7 @@ export type Database = {
           phone?: string
           reached?: string | null
           reason?: string | null
+          source?: string
           status?: string
           time_preference?: string | null
           updated_at?: string

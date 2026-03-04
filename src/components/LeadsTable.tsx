@@ -10,8 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FileText, Trash2, Plus, X, Users, Tag, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, Columns, RefreshCw } from "lucide-react";
+import { FileText, Trash2, Plus, X, Users, Tag, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, Columns, RefreshCw, CalendarCheck } from "lucide-react";
 import LeadTagPicker, { type TagInfo } from "@/components/LeadTagPicker";
+import { useNavigate } from "react-router-dom";
 
 export interface Lead {
   id: string;
@@ -26,6 +27,7 @@ export interface Lead {
   timePreference: string;
   followUp: string;
   note: string;
+  source?: string;
   aiScore?: number | null;
   aiSummary?: string | null;
   lastCallIntent?: string | null;
@@ -53,6 +55,7 @@ interface LeadsTableProps {
   allTags?: TagInfo[];
   onToggleTag?: (leadId: string, tagId: string, assigned: boolean) => void;
   onBulkAssignTag?: (leadIds: string[], tagId: string) => void;
+  leadHasBooking?: Record<string, boolean>;
   isLoading?: boolean;
 }
 
@@ -110,7 +113,8 @@ const EMPTY_NEW_LEAD = {
 
 const SORTABLE_KEYS = new Set(["firstName", "lastName", "phone", "status", "aiScore", "lastCallSentiment", "lastCallDate", "reason", "consent", "reached", "interested"]);
 
-const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLeadClick, onAddLead, onDeleteLeads, leadListMap, availableLists, onAssignToList, leadTagMap, allTags, onToggleTag, onBulkAssignTag, isLoading }: LeadsTableProps) => {
+const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLeadClick, onAddLead, onDeleteLeads, leadListMap, availableLists, onAssignToList, leadTagMap, allTags, onToggleTag, onBulkAssignTag, leadHasBooking, isLoading }: LeadsTableProps) => {
+  const nav = useNavigate();
   const [selected, setSelected] = useState<CellAddress | null>(null);
   const [editing, setEditing] = useState<CellAddress | null>(null);
   const [draft, setDraft] = useState("");
@@ -443,37 +447,54 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
     if (col.key === "status") return <td key={col.key} className={baseClass} onClick={handleClick} onDoubleClick={handleDoubleClick}><StatusBadge status={lead.status} /></td>;
     if (col.key === "firstName") {
       const leadTags = leadTagMap?.[lead.id] || [];
+      const hasBooking = leadHasBooking?.[lead.id];
       return (
         <td key={col.key} className={`${baseClass} font-medium`} onClick={handleClick} onDoubleClick={handleDoubleClick}>
-          <HoverCard openDelay={400}>
-            <HoverCardTrigger asChild>
-              <span className="cursor-pointer hover:underline">{lead.firstName}</span>
-            </HoverCardTrigger>
-            <HoverCardContent className="w-72 p-3" side="right" align="start">
-              <div className="space-y-2">
-                <p className="text-sm font-semibold">{lead.firstName} {lead.lastName}</p>
-                <p className="text-xs text-muted-foreground font-mono">{lead.phone}</p>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <StatusBadge status={lead.status} />
-                  {lead.aiScore != null && (
-                    <span className={`text-xs font-bold ${lead.aiScore >= 70 ? "text-green-600" : lead.aiScore >= 40 ? "text-yellow-600" : "text-red-500"}`}>AI: {lead.aiScore}</span>
-                  )}
-                  {lead.lastCallSentiment != null && (
-                    <span className={`text-xs font-medium ${lead.lastCallSentiment >= 70 ? "text-green-600" : lead.lastCallSentiment >= 50 ? "text-yellow-600" : "text-red-500"}`}>Sent: {lead.lastCallSentiment}%</span>
+          <div className="flex items-center gap-1.5">
+            <HoverCard openDelay={400}>
+              <HoverCardTrigger asChild>
+                <span className="cursor-pointer hover:underline">{lead.firstName}</span>
+              </HoverCardTrigger>
+              <HoverCardContent className="w-72 p-3" side="right" align="start">
+                <div className="space-y-2">
+                  <p className="text-sm font-semibold">{lead.firstName} {lead.lastName}</p>
+                  <p className="text-xs text-muted-foreground font-mono">{lead.phone}</p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <StatusBadge status={lead.status} />
+                    {hasBooking && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">
+                        <CalendarCheck className="h-3 w-3" /> Booked
+                      </span>
+                    )}
+                    {lead.aiScore != null && (
+                      <span className={`text-xs font-bold ${lead.aiScore >= 70 ? "text-green-600" : lead.aiScore >= 40 ? "text-yellow-600" : "text-red-500"}`}>AI: {lead.aiScore}</span>
+                    )}
+                    {lead.lastCallSentiment != null && (
+                      <span className={`text-xs font-medium ${lead.lastCallSentiment >= 70 ? "text-green-600" : lead.lastCallSentiment >= 50 ? "text-yellow-600" : "text-red-500"}`}>Sent: {lead.lastCallSentiment}%</span>
+                    )}
+                  </div>
+                  {lead.lastCallDate && <p className="text-[10px] text-muted-foreground">Last called: {new Date(lead.lastCallDate).toLocaleDateString()}</p>}
+                  {lead.aiSummary && <p className="text-[11px] text-muted-foreground line-clamp-3">{lead.aiSummary}</p>}
+                  {leadTags.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {leadTags.map(t => (
+                        <span key={t.id} className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">{t.name}</span>
+                      ))}
+                    </div>
                   )}
                 </div>
-                {lead.lastCallDate && <p className="text-[10px] text-muted-foreground">Last called: {new Date(lead.lastCallDate).toLocaleDateString()}</p>}
-                {lead.aiSummary && <p className="text-[11px] text-muted-foreground line-clamp-3">{lead.aiSummary}</p>}
-                {leadTags.length > 0 && (
-                  <div className="flex flex-wrap gap-1">
-                    {leadTags.map(t => (
-                      <span key={t.id} className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">{t.name}</span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </HoverCardContent>
-          </HoverCard>
+              </HoverCardContent>
+            </HoverCard>
+            {hasBooking && (
+              <button
+                title="View booking on Calendar"
+                className="text-primary hover:text-primary/80 transition-colors"
+                onClick={(e) => { e.stopPropagation(); nav("/calendar"); }}
+              >
+                <CalendarCheck className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </td>
       );
     }
