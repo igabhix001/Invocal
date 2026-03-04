@@ -133,7 +133,7 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
         phone: get(cols, "phone"),
         reason: get(cols, "reason"),
         consent: get(cols, "consent") ? get(cols, "consent").toUpperCase() === "TRUE" : true,
-        status: get(cols, "status") || "Waiting to be called",
+        status: get(cols, "status") || "Waiting",
         reached: get(cols, "reached"),
         interested: get(cols, "interested"),
         time_preference: get(cols, "timePreference"),
