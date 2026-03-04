@@ -63,11 +63,25 @@ const CALL_HISTORY_COLUMNS = [
   { key: "tags", label: "Tags", width: "w-36" },
   { key: "date", label: "Date", width: "w-32" },
   { key: "duration", label: "Duration", width: "w-20" },
+  { key: "channelType", label: "Channel Type", width: "w-24" },
+  { key: "cost", label: "Cost", width: "w-20" },
+  { key: "sessionId", label: "Session ID", width: "w-36", defaultVisible: false },
+  { key: "endReason", label: "End Reason", width: "w-28" },
+  { key: "callStatus", label: "Session Status", width: "w-28" },
+  { key: "userSentiment", label: "User Sentiment", width: "w-28" },
+  { key: "fromNumber", label: "From", width: "w-28", defaultVisible: false },
+  { key: "toNumber", label: "To", width: "w-28", defaultVisible: false },
+  { key: "sessionOutcome", label: "Session Outcome", width: "w-28", defaultVisible: false },
+  { key: "e2eLatency", label: "E2E Latency", width: "w-24", defaultVisible: false },
+  { key: "agentId", label: "Agent ID", width: "w-36", defaultVisible: false },
+  { key: "agentVersion", label: "Agent Version", width: "w-24", defaultVisible: false },
+  { key: "agentName", label: "Agent Name", width: "w-28" },
   { key: "intent", label: "Intent", width: "w-28" },
   { key: "sentiment", label: "Sentiment", width: "w-24", defaultVisible: false },
   { key: "quality", label: "Quality", width: "w-20", defaultVisible: false },
   { key: "aiScore", label: "AI Score", width: "w-20", defaultVisible: false },
   { key: "summary", label: "AI Summary", width: "w-48", defaultVisible: false },
+  { key: "publicLogUrl", label: "Public Log URL", width: "w-32", defaultVisible: false },
   { key: "companyName", label: "Company", width: "w-32", defaultVisible: false },
   { key: "title", label: "Title", width: "w-28", defaultVisible: false },
   { key: "website", label: "Website", width: "w-32", defaultVisible: false },
@@ -89,6 +103,7 @@ const CALL_HISTORY_COLUMNS = [
   { key: "consent", label: "Consent", width: "w-20", defaultVisible: false },
   { key: "disposition", label: "Disposition", width: "w-28", defaultVisible: false },
   { key: "recording", label: "Recording", width: "w-20" },
+  { key: "scrubbedRecording", label: "Scrubbed Rec.", width: "w-20", defaultVisible: false },
 ];
 
 const columns = CALL_HISTORY_COLUMNS;
@@ -517,6 +532,48 @@ const CallHistory = () => {
         return <td key={col.key} className={`${cellBase} text-muted-foreground`}>{format(new Date(c.created_at), "MMM d, h:mm a")}</td>;
       case "duration":
         return <td key={col.key} className={cellBase}>{Math.floor((c.duration_seconds || 0) / 60)}:{String((c.duration_seconds || 0) % 60).padStart(2, "0")}</td>;
+      case "channelType":
+        return <td key={col.key} className={cellBase}>{c.channel_type || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "cost":
+        return <td key={col.key} className={cellBase}>{c.cost != null ? `$${Number(c.cost).toFixed(4)}` : <span className="text-muted-foreground/30">—</span>}</td>;
+      case "sessionId":
+        return <td key={col.key} className={`${cellBase} font-mono text-[10px] max-w-[140px] truncate`} title={c.retell_call_id || ""}>{c.retell_call_id || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "endReason":
+        return <td key={col.key} className={cellBase}>{c.end_reason ? <span className="capitalize">{c.end_reason.replace(/_/g, " ")}</span> : <span className="text-muted-foreground/30">—</span>}</td>;
+      case "callStatus":
+        return <td key={col.key} className={cellBase}><span className="capitalize">{c.call_status || "—"}</span></td>;
+      case "userSentiment": {
+        const sentColors: Record<string, string> = {
+          Positive: "text-green-600", "Very Positive": "text-green-600", "Somewhat Positive": "text-green-600",
+          Neutral: "text-yellow-600", Unknown: "text-muted-foreground",
+          Negative: "text-red-500", "Somewhat Negative": "text-red-500",
+        };
+        return <td key={col.key} className={cellBase}>{c.user_sentiment ? <span className={`font-medium ${sentColors[c.user_sentiment] || ""}`}>{c.user_sentiment}</span> : <span className="text-muted-foreground/30">—</span>}</td>;
+      }
+      case "fromNumber":
+        return <td key={col.key} className={`${cellBase} font-mono text-muted-foreground`}>{c.from_number || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "toNumber":
+        return <td key={col.key} className={`${cellBase} font-mono text-muted-foreground`}>{c.to_number || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "sessionOutcome":
+        return <td key={col.key} className={cellBase}>{c.session_outcome ? <span className="capitalize">{c.session_outcome}</span> : <span className="text-muted-foreground/30">—</span>}</td>;
+      case "e2eLatency":
+        return <td key={col.key} className={cellBase}>{c.e2e_latency_ms != null ? `${Math.round(Number(c.e2e_latency_ms))}ms` : <span className="text-muted-foreground/30">—</span>}</td>;
+      case "agentId":
+        return <td key={col.key} className={`${cellBase} font-mono text-[10px] max-w-[140px] truncate`} title={c.agent_id || ""}>{c.agent_id || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "agentVersion":
+        return <td key={col.key} className={cellBase}>{c.agent_version != null ? `v${c.agent_version}` : <span className="text-muted-foreground/30">—</span>}</td>;
+      case "agentName":
+        return <td key={col.key} className={cellBase}>{c.agent_name || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "publicLogUrl":
+        return <td key={col.key} className={cellBase}>{c.public_log_url ? <a href={c.public_log_url} target="_blank" rel="noopener noreferrer" className="text-primary underline text-[10px]">View Log</a> : <span className="text-muted-foreground/30">—</span>}</td>;
+      case "scrubbedRecording":
+        return (
+          <td key={col.key} className={`${cellBase} text-center`}>
+            {c.scrubbed_recording_url && c.scrubbed_recording_url.trim() !== "" ? (
+              <a href={c.scrubbed_recording_url} target="_blank" rel="noopener noreferrer"><Play className="h-3.5 w-3.5 text-muted-foreground inline" /></a>
+            ) : <span className="text-muted-foreground/30">—</span>}
+          </td>
+        );
       case "intent": {
         const intent = c.detected_intent;
         return (

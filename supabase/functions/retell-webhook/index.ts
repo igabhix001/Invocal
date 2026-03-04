@@ -17,7 +17,7 @@ serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseKey);
 
     const payload = await req.json();
-    console.log("Retell webhook received:", JSON.stringify(payload).slice(0, 500));
+    console.log("Retell webhook received:", JSON.stringify(payload).slice(0, 800));
 
     const event = payload.event;
     const callData = payload.call || payload.data || payload;
@@ -43,45 +43,90 @@ serve(async (req) => {
     }
 
     if (event === 'call_ended' || event === 'call_analyzed') {
-      const transcript = callData.transcript || callData.transcript_text || '';
-      const recordingUrl = callData.recording_url || '';
-      const durationMs = callData.end_timestamp && callData.start_timestamp
-        ? callData.end_timestamp - callData.start_timestamp
-        : 0;
-      const durationSeconds = Math.round(durationMs / 1000) || callData.duration_seconds || (callData.duration_ms ? Math.round(callData.duration_ms / 1000) : 0);
-      const callStatus = callData.call_status || callData.status || 'completed';
-      const disconnectReason = callData.disconnection_reason || '';
-
-      // AMD detection
-      const answeredByMachine =
-        callData.answering_machine_detected === true ||
-        disconnectReason === 'voicemail_reached' ||
-        disconnectReason === 'answering_machine_detected';
-
-      // Auto-set disposition for voicemail
-      const autoDisposition = answeredByMachine ? 'voicemail' : null;
-
-      // Format transcript if it's an array of objects
-      let transcriptText = transcript;
-      if (Array.isArray(transcript)) {
-        transcriptText = transcript
+      // ─── Extract transcript ───
+      let transcriptText = callData.transcript || callData.transcript_text || '';
+      if (Array.isArray(transcriptText)) {
+        transcriptText = transcriptText
           .map((t: any) => `${t.role === 'agent' ? 'Agent' : 'User'}: ${t.content}`)
           .join('\n');
       }
 
+      // ─── Duration ───
+      const durationMs = callData.end_timestamp && callData.start_timestamp
+        ? callData.end_timestamp - callData.start_timestamp
+        : 0;
+      const durationSeconds = Math.round(durationMs / 1000)
+        || callData.duration_seconds
+        || (callData.duration_ms ? Math.round(callData.duration_ms / 1000) : 0);
+
+      // ─── Status & disconnect reason ───
+      const callStatus = callData.call_status || callData.status || 'completed';
+      const disconnectReason = callData.disconnection_reason || '';
+
+      // ─── AMD detection ───
+      const answeredByMachine =
+        callData.answering_machine_detected === true ||
+        disconnectReason === 'voicemail_reached' ||
+        disconnectReason === 'answering_machine_detected';
+      const autoDisposition = answeredByMachine ? 'voicemail' : null;
+
+      // ─── Cost ───
+      const cost = callData.call_cost?.combined_cost ?? null;
+
+      // ─── Latency ───
+      const e2eLatency = callData.latency?.e2e_latency?.avg
+        ?? callData.e2e_latency
+        ?? null;
+
+      // ─── User sentiment ───
+      const userSentiment = callData.user_sentiment ?? null;
+
+      // ─── Build update payload with all Retell fields ───
       const leadId = callData.metadata?.lead_id;
 
       const updatePayload: Record<string, any> = {
         transcript: transcriptText,
-        recording_url: recordingUrl,
+        recording_url: callData.recording_url || '',
         duration_seconds: durationSeconds,
         call_status: callStatus,
         answered_by_machine: answeredByMachine,
+        // New Retell fields
+        channel_type: callData.call_type || null,
+        cost: cost,
+        end_reason: disconnectReason || null,
+        from_number: callData.from_number || null,
+        to_number: callData.to_number || null,
+        session_outcome: callData.call_analysis?.call_summary ? 'analyzed' : (callStatus === 'ended' ? 'completed' : callStatus),
+        e2e_latency_ms: e2eLatency,
+        agent_id: callData.agent_id || null,
+        agent_name: callData.agent_name || null,
+        agent_version: callData.agent_version ?? null,
+        public_log_url: callData.public_log_url || null,
+        scrubbed_recording_url: callData.scrubbed_recording_url || null,
+        user_sentiment: userSentiment,
       };
+
+      // Sentiment score from call_analysis
+      if (callData.call_analysis?.user_sentiment) {
+        const sentimentMap: Record<string, number> = {
+          'Negative': 20, 'Somewhat Negative': 35, 'Neutral': 50,
+          'Somewhat Positive': 65, 'Positive': 80, 'Very Positive': 95,
+          'Unknown': 50,
+        };
+        updatePayload.sentiment_score = sentimentMap[callData.call_analysis.user_sentiment] ?? 50;
+        updatePayload.user_sentiment = callData.call_analysis.user_sentiment;
+      }
+
+      // Detected intent from call_analysis
+      if (callData.call_analysis?.custom_analysis_data?.intent) {
+        updatePayload.detected_intent = callData.call_analysis.custom_analysis_data.intent;
+      }
+
       if (autoDisposition) {
         updatePayload.disposition = autoDisposition;
       }
 
+      // ─── Find and update the call record ───
       const { data: existingCall } = await supabase
         .from('calls')
         .select('id')
@@ -125,7 +170,7 @@ serve(async (req) => {
           .eq('id', leadId);
       }
 
-      console.log(`Call ${retellCallId} ended: status=${callStatus}, duration=${durationSeconds}s, amd=${answeredByMachine}, reason=${disconnectReason}`);
+      console.log(`Call ${retellCallId} ended: status=${callStatus}, duration=${durationSeconds}s, cost=${cost}, amd=${answeredByMachine}, reason=${disconnectReason}, sentiment=${userSentiment}`);
 
       return new Response(
         JSON.stringify({ success: true, event }),
