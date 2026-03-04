@@ -795,36 +795,7 @@ const CallHistory = () => {
           </Popover>
 
           {/* Column visibility toggle */}
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className={cn("h-8 gap-1.5 text-xs", visibleColumns.size < columns.length && "text-primary border-primary/30")}>
-                <Columns3 className="h-3.5 w-3.5" />
-                Columns {visibleColumns.size < columns.length ? `(${visibleColumns.size}/${columns.length})` : ""}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-48 p-2" align="start">
-              <div className="space-y-1 max-h-72 overflow-y-auto">
-                {columns.map(col => (
-                  <label key={col.key} className="flex items-center gap-2 px-2 py-1 rounded hover:bg-accent cursor-pointer text-xs">
-                    <Checkbox
-                      checked={visibleColumns.has(col.key)}
-                      onCheckedChange={() => toggleColumn(col.key)}
-                      className="h-3.5 w-3.5"
-                    />
-                    {col.label}
-                  </label>
-                ))}
-              </div>
-              <div className="border-t border-border mt-2 pt-2 flex gap-1">
-                <Button variant="ghost" size="sm" className="flex-1 text-xs h-7" onClick={() => setVisibleColumns(new Set(allColumnKeys))}>
-                  All
-                </Button>
-                <Button variant="ghost" size="sm" className="flex-1 text-xs h-7" onClick={() => setVisibleColumns(new Set(["firstName", "phone", "date", "duration", "status"]))}>
-                  Minimal
-                </Button>
-              </div>
-            </PopoverContent>
-          </Popover>
+          <ManageFieldsDialog columns={CALL_HISTORY_COLUMNS} visible={visibleColumns} onChange={setVisibleColumns} />
 
           {hasAnyFilter && (
             <Button variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground" onClick={() => {
