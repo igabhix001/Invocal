@@ -400,7 +400,7 @@ const Index = () => {
       </div>
 
       <div className="flex flex-1 overflow-hidden relative">
-        <div className="flex-1 overflow-hidden">
+        <div className="flex-1 flex flex-col overflow-hidden">
           <LeadsTable
             leads={filteredLeads}
             isLoading={loading}
