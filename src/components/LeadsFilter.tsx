@@ -274,7 +274,7 @@ const LeadsFilter = ({
       {onDateRangeChange && (
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" size="sm" className={cn("h-9 gap-1.5 text-sm", hasDateFilter && "border-primary text-primary")}>
+            <Button variant="outline" size="sm" className={cn("h-8 gap-1.5 text-xs", hasDateFilter && "border-primary text-primary")}>
               <CalendarDays className="h-3.5 w-3.5" />
               {hasDateFilter
                 ? `${dateRange![0] ? format(dateRange![0], "MMM d") : "…"} – ${dateRange![1] ? format(dateRange![1], "MMM d") : "…"}`
