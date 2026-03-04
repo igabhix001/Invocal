@@ -22,6 +22,7 @@ import {
   
   Ban,
   Star,
+  Flame,
   MessageSquare,
   Mail,
   Calendar,
@@ -72,6 +73,7 @@ const coreOps = [
 ];
 
 const leadMgmt = [
+  { title: "Warm Leads", url: "/warm-leads", icon: Flame },
   { title: "Lists", url: "/lists", icon: List },
   { title: "Tags", url: "/tags", icon: Tag },
   { title: "DNC List", url: "/dnc-list", icon: Ban },

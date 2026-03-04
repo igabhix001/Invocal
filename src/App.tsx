@@ -51,6 +51,7 @@ import SubAccountDetail from "./pages/SubAccountDetail";
 import CallQueue from "./pages/CallQueue";
 import ActiveCalls from "./pages/ActiveCalls";
 import WarmTransfer from "./pages/WarmTransfer";
+import WarmLeads from "./pages/WarmLeads";
 
 const queryClient = new QueryClient();
 
@@ -100,6 +101,7 @@ const App = () => (
             <Route path="/active-calls" element={<P><ActiveCalls /></P>} />
             <Route path="/voicemail-drops" element={<P><VoicemailDrops /></P>} />
             <Route path="/warm-transfer" element={<P><WarmTransfer /></P>} />
+            <Route path="/warm-leads" element={<P><WarmLeads /></P>} />
             {/* Lead Management */}
             <Route path="/leads/:id" element={<P><LeadDetail /></P>} />
             
