@@ -10,16 +10,42 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Phone, PhoneOff, Activity, Clock, Users, PhoneForwarded, Loader2,
   PhoneIncoming, PhoneOutgoing, Mic, MicOff, StickyNote, Wifi, WifiOff,
-  BarChart3, XCircle, Volume2, Bell, BellOff, MessageSquare
+  BarChart3, XCircle, Volume2, Bell, BellOff, MessageSquare,
+  Headphones, Radio, PhoneCall
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDistanceToNow, format, startOfDay } from "date-fns";
 import { toast } from "sonner";
 import CallDispositionDialog from "@/components/CallDispositionDialog";
+import { useAdmin } from "@/hooks/useAdmin";
+
+/* ─── Sentiment Analysis ─── */
+const POSITIVE_WORDS = ["great", "love", "perfect", "excellent", "amazing", "wonderful", "fantastic", "happy", "yes", "absolutely", "thank", "sure", "good", "interested", "agree"];
+const NEGATIVE_WORDS = ["no", "bad", "terrible", "awful", "hate", "cancel", "complaint", "angry", "frustrated", "problem", "issue", "wrong", "never", "worst", "refund", "disappointed"];
+
+type SentimentLevel = "positive" | "neutral" | "negative";
+
+const analyzeSentiment = (transcript: Array<{ role: string; content: string }>): SentimentLevel => {
+  const text = transcript.map(t => t.content).join(" ").toLowerCase();
+  let posCount = 0;
+  let negCount = 0;
+  POSITIVE_WORDS.forEach(w => { if (text.includes(w)) posCount++; });
+  NEGATIVE_WORDS.forEach(w => { if (text.includes(w)) negCount++; });
+  if (negCount > posCount + 1) return "negative";
+  if (posCount > negCount + 1) return "positive";
+  return "neutral";
+};
+
+const sentimentConfig: Record<SentimentLevel, { color: string; label: string }> = {
+  positive: { color: "bg-green-500", label: "Positive" },
+  neutral: { color: "bg-yellow-500", label: "Neutral" },
+  negative: { color: "bg-red-500", label: "Negative" },
+};
 
 /* ─── Live Timer ─── */
 const LiveTimer = ({ startedAt }: { startedAt: string }) => {
@@ -66,9 +92,27 @@ const ConnectionIndicator = ({ connected }: { connected: boolean }) => (
   </div>
 );
 
+/* ─── Sentiment Dot ─── */
+const SentimentDot = ({ sentiment }: { sentiment: SentimentLevel }) => {
+  const cfg = sentimentConfig[sentiment];
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className={`inline-block h-2.5 w-2.5 rounded-full ${cfg.color} shrink-0`} />
+        </TooltipTrigger>
+        <TooltipContent side="top">
+          <p className="text-xs">{cfg.label} sentiment</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+};
+
 /* ─── Main Component ─── */
 const ActiveCalls = () => {
   const queryClient = useQueryClient();
+  const { isAdmin } = useAdmin();
 
   /* Transfer state */
   const [transferDialogOpen, setTransferDialogOpen] = useState(false);
@@ -106,7 +150,21 @@ const ActiveCalls = () => {
   /* Realtime connection status */
   const [realtimeConnected, setRealtimeConnected] = useState(true);
 
-  /* ─── Fetch active calls (now includes direction + note from lead) ─── */
+  /* Mute state per call */
+  const [mutedCalls, setMutedCalls] = useState<Record<string, boolean>>({});
+  const [mutingCallId, setMutingCallId] = useState<string | null>(null);
+
+  /* Monitor state */
+  const [monitorDialogOpen, setMonitorDialogOpen] = useState(false);
+  const [monitorCallId, setMonitorCallId] = useState<string | null>(null);
+  const [monitorMode, setMonitorMode] = useState<"listen" | "whisper" | "barge">("listen");
+  const [monitorLoading, setMonitorLoading] = useState(false);
+  const [monitorActive, setMonitorActive] = useState(false);
+
+  /* Sentiment per call */
+  const [callSentiments, setCallSentiments] = useState<Record<string, SentimentLevel>>({});
+
+  /* ─── Fetch active calls ─── */
   const { data: activeCalls, isLoading } = useQuery({
     queryKey: ["active-calls"],
     queryFn: async () => {
@@ -215,7 +273,6 @@ const ActiveCalls = () => {
 
     setLiveTranscript([]);
     
-    // Connect to Retell's WebSocket for live transcript
     try {
       const ws = new WebSocket(`wss://api.retellai.com/audio-websocket/${transcriptCallId}`);
       wsRef.current = ws;
@@ -224,27 +281,27 @@ const ActiveCalls = () => {
         try {
           const msg = JSON.parse(event.data);
           if (msg.transcript) {
-            // Retell sends transcript updates
             if (Array.isArray(msg.transcript)) {
-              setLiveTranscript(msg.transcript.map((t: any) => ({
+              const parsed = msg.transcript.map((t: any) => ({
                 role: t.role === "agent" ? "Agent" : "User",
                 content: t.content,
-              })));
+              }));
+              setLiveTranscript(parsed);
+              // Update sentiment for this call
+              if (transcriptCallId) {
+                setCallSentiments(prev => ({
+                  ...prev,
+                  [transcriptCallId]: analyzeSentiment(parsed),
+                }));
+              }
             }
           }
         } catch {}
       };
 
-      ws.onerror = () => {
-        // WebSocket may not be available for all call types
-      };
-
-      ws.onclose = () => {
-        wsRef.current = null;
-      };
-    } catch {
-      // Fallback: no live transcript available
-    }
+      ws.onerror = () => {};
+      ws.onclose = () => { wsRef.current = null; };
+    } catch {}
 
     return () => {
       wsRef.current?.close();
@@ -256,7 +313,7 @@ const ActiveCalls = () => {
   const inProgress = calls.filter((c) => c.status === "in-progress").length;
   const stats = todayStats || { totalCalls: 0, completed: 0, avgDuration: 0, totalDuration: 0, inbound: 0, outbound: 0 };
 
-  /* ─── End Call handler (now triggers disposition dialog) ─── */
+  /* ─── End Call handler ─── */
   const handleEndCall = async (retellCallId: string, leadId: string | null) => {
     setEndingCallId(retellCallId);
     try {
@@ -267,7 +324,6 @@ const ActiveCalls = () => {
       toast.success("Call ended successfully");
       queryClient.invalidateQueries({ queryKey: ["active-calls"] });
 
-      // Find the calls table record for this retell call
       const { data: callRecord } = await supabase
         .from("calls")
         .select("id")
@@ -313,6 +369,49 @@ const ActiveCalls = () => {
     }
   };
 
+  /* ─── Mute/Unmute handler ─── */
+  const handleToggleMute = async (retellCallId: string) => {
+    const currentlyMuted = mutedCalls[retellCallId] || false;
+    setMutingCallId(retellCallId);
+    try {
+      const { data, error } = await supabase.functions.invoke("retell-mute-call", {
+        body: { call_id: retellCallId, mute: !currentlyMuted },
+      });
+      if (error || data?.error) throw new Error(data?.error || error?.message);
+      setMutedCalls(prev => ({ ...prev, [retellCallId]: !currentlyMuted }));
+      toast.success(!currentlyMuted ? "Call muted" : "Call unmuted");
+    } catch (err: any) {
+      toast.error(`Mute failed: ${err.message}`);
+    } finally {
+      setMutingCallId(null);
+    }
+  };
+
+  /* ─── Monitor handler (Listen/Whisper/Barge) ─── */
+  const handleStartMonitor = async () => {
+    if (!monitorCallId) return;
+    setMonitorLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("retell-monitor-call", {
+        body: { call_id: monitorCallId, mode: monitorMode },
+      });
+      if (error || data?.error) throw new Error(data?.error || error?.message);
+      setMonitorActive(true);
+      toast.success(`${monitorMode === "listen" ? "Listening" : monitorMode === "whisper" ? "Whisper" : "Barge"} mode active`);
+    } catch (err: any) {
+      toast.error(`Monitor failed: ${err.message}`);
+    } finally {
+      setMonitorLoading(false);
+    }
+  };
+
+  const handleStopMonitor = () => {
+    setMonitorActive(false);
+    setMonitorDialogOpen(false);
+    setMonitorCallId(null);
+    toast.info("Monitoring stopped");
+  };
+
   /* ─── Load existing lead note when opening notes dialog ─── */
   const openNotesDialog = async (call: any) => {
     setNotesCallId(call.retell_call_id);
@@ -323,7 +422,6 @@ const ActiveCalls = () => {
     if (lead?.note) {
       setNoteText(lead.note);
     } else if (call.lead_id) {
-      // Fetch fresh note from DB
       const { data } = await supabase
         .from("leads")
         .select("note")
@@ -376,8 +474,8 @@ const ActiveCalls = () => {
     }
   };
 
-  /* ─── Get transcript for a call ─── */
   const transcriptCall = calls.find(c => c.retell_call_id === transcriptCallId);
+  const monitorCallData = calls.find(c => c.retell_call_id === monitorCallId);
 
   const formatDuration = (seconds: number) => {
     const m = Math.floor(seconds / 60);
@@ -480,6 +578,7 @@ const ActiveCalls = () => {
                     <TableHead>Contact</TableHead>
                     <TableHead>Phone</TableHead>
                     <TableHead>Agent</TableHead>
+                    <TableHead>Sentiment</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Duration</TableHead>
                     <TableHead>Started</TableHead>
@@ -491,9 +590,12 @@ const ActiveCalls = () => {
                     const lead = call.leads as any;
                     const isEnding = endingCallId === call.retell_call_id;
                     const direction = (call as any).direction || "outbound";
+                    const isMuted = mutedCalls[call.retell_call_id] || false;
+                    const isMuting = mutingCallId === call.retell_call_id;
+                    const sentiment = callSentiments[call.retell_call_id] || "neutral";
                     return (
                       <TableRow key={call.id}>
-                        {/* ── Direction badge (from DB column) ── */}
+                        {/* ── Direction badge ── */}
                         <TableCell>
                           <Badge variant="outline" className="gap-1 text-[10px]">
                             {direction === "inbound" ? (
@@ -518,6 +620,12 @@ const ActiveCalls = () => {
                             {getAgentName(call.agent_id)}
                           </div>
                         </TableCell>
+                        {/* ── Sentiment ── */}
+                        <TableCell>
+                          <div className="flex items-center justify-center">
+                            <SentimentDot sentiment={sentiment} />
+                          </div>
+                        </TableCell>
                         {/* ── Status ── */}
                         <TableCell>
                           <Badge variant="outline" className={statusColor[call.status] || ""}>
@@ -534,7 +642,104 @@ const ActiveCalls = () => {
                         </TableCell>
                         {/* ── Actions ── */}
                         <TableCell>
-                          <div className="flex items-center gap-1 justify-end">
+                          <div className="flex items-center gap-1 justify-end flex-wrap">
+                            {/* Listen-In button */}
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7"
+                                    onClick={() => {
+                                      setMonitorCallId(call.retell_call_id);
+                                      setMonitorMode("listen");
+                                      setMonitorActive(false);
+                                      setMonitorDialogOpen(true);
+                                    }}
+                                    disabled={call.status !== "in-progress"}
+                                  >
+                                    <Headphones className="h-3.5 w-3.5" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent><p className="text-xs">Listen In</p></TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+
+                            {/* Mute/Unmute toggle */}
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className={`h-7 w-7 ${isMuted ? "text-red-500" : ""}`}
+                                    onClick={() => handleToggleMute(call.retell_call_id)}
+                                    disabled={call.status !== "in-progress" || isMuting}
+                                  >
+                                    {isMuting ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : isMuted ? (
+                                      <MicOff className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <Mic className="h-3.5 w-3.5" />
+                                    )}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent><p className="text-xs">{isMuted ? "Unmute" : "Mute"}</p></TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+
+                            {/* Whisper (admin only) */}
+                            {isAdmin && (
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7"
+                                      onClick={() => {
+                                        setMonitorCallId(call.retell_call_id);
+                                        setMonitorMode("whisper");
+                                        setMonitorActive(false);
+                                        setMonitorDialogOpen(true);
+                                      }}
+                                      disabled={call.status !== "in-progress"}
+                                    >
+                                      <Radio className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent><p className="text-xs">Whisper</p></TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            )}
+
+                            {/* Barge (admin only) */}
+                            {isAdmin && (
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7"
+                                      onClick={() => {
+                                        setMonitorCallId(call.retell_call_id);
+                                        setMonitorMode("barge");
+                                        setMonitorActive(false);
+                                        setMonitorDialogOpen(true);
+                                      }}
+                                      disabled={call.status !== "in-progress"}
+                                    >
+                                      <PhoneCall className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent><p className="text-xs">Barge In</p></TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            )}
+
                             {/* Live transcript button */}
                             <Button
                               variant="ghost"
@@ -640,7 +845,69 @@ const ActiveCalls = () => {
         </Card>
       </div>
 
-      {/* ─── Transfer Dialog (with saved warm transfer numbers) ─── */}
+      {/* ─── Monitor Dialog (Listen-In / Whisper / Barge) ─── */}
+      <Dialog open={monitorDialogOpen} onOpenChange={(open) => {
+        if (!open) handleStopMonitor();
+        else setMonitorDialogOpen(open);
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {monitorMode === "listen" && <><Headphones className="h-4 w-4" /> Listen In</>}
+              {monitorMode === "whisper" && <><Radio className="h-4 w-4" /> Whisper Mode</>}
+              {monitorMode === "barge" && <><PhoneCall className="h-4 w-4" /> Barge In</>}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            {monitorCallData && (
+              <div className="text-sm space-y-1">
+                <p><strong>Call ID:</strong> <span className="font-mono text-xs">{monitorCallData.retell_call_id}</span></p>
+                <p><strong>Contact:</strong> {(() => {
+                  const lead = monitorCallData.leads as any;
+                  return lead ? `${lead.first_name} ${lead.last_name || ""}` : "Unknown";
+                })()}</p>
+                <p><strong>Agent:</strong> {getAgentName(monitorCallData.agent_id)}</p>
+              </div>
+            )}
+            <Separator />
+            <div className="text-xs text-muted-foreground space-y-1">
+              {monitorMode === "listen" && <p>🎧 You will hear both the agent and the caller. Neither party can hear you.</p>}
+              {monitorMode === "whisper" && <p>🗣️ Only the AI agent can hear you. The caller cannot hear you.</p>}
+              {monitorMode === "barge" && <p>📞 Both the agent and the caller can hear you. You are joining the call.</p>}
+            </div>
+
+            {monitorActive && (
+              <div className="flex items-center gap-2 p-3 rounded-md bg-green-500/10 border border-green-500/20">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500" />
+                </span>
+                <span className="text-sm text-green-600 font-medium">
+                  {monitorMode === "listen" ? "Listening…" : monitorMode === "whisper" ? "Whispering…" : "Barged in…"}
+                </span>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            {!monitorActive ? (
+              <>
+                <Button variant="outline" onClick={handleStopMonitor}>Cancel</Button>
+                <Button onClick={handleStartMonitor} disabled={monitorLoading}>
+                  {monitorLoading ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Headphones className="h-4 w-4 mr-1" />}
+                  Start {monitorMode === "listen" ? "Listening" : monitorMode === "whisper" ? "Whisper" : "Barge"}
+                </Button>
+              </>
+            ) : (
+              <Button variant="destructive" onClick={handleStopMonitor}>
+                <XCircle className="h-4 w-4 mr-1" />
+                Stop Monitoring
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ─── Transfer Dialog ─── */}
       <Dialog open={transferDialogOpen} onOpenChange={setTransferDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -699,7 +966,7 @@ const ActiveCalls = () => {
         </DialogContent>
       </Dialog>
 
-      {/* ─── Notes Dialog (loads existing notes) ─── */}
+      {/* ─── Notes Dialog ─── */}
       <Dialog open={notesDialogOpen} onOpenChange={setNotesDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -730,7 +997,7 @@ const ActiveCalls = () => {
         </DialogContent>
       </Dialog>
 
-      {/* ─── Live Transcript Dialog (WebSocket streaming) ─── */}
+      {/* ─── Live Transcript Dialog ─── */}
       <Dialog open={transcriptDialogOpen} onOpenChange={setTranscriptDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
@@ -774,7 +1041,7 @@ const ActiveCalls = () => {
         </DialogContent>
       </Dialog>
 
-      {/* ─── Call Disposition Dialog (shown after ending a call) ─── */}
+      {/* ─── Call Disposition Dialog ─── */}
       {dispositionCallId && (
         <CallDispositionDialog
           open={dispositionOpen}
