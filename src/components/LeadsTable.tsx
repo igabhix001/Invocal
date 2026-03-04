@@ -10,7 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FileText, Trash2, Plus, X, Users, Tag, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, Columns, RefreshCw, CalendarCheck } from "lucide-react";
+import { FileText, Trash2, Plus, X, Users, Tag, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, RefreshCw, CalendarCheck } from "lucide-react";
+import ManageFieldsDialog from "@/components/ManageFieldsDialog";
 import LeadTagPicker, { type TagInfo } from "@/components/LeadTagPicker";
 import { useNavigate } from "react-router-dom";
 
@@ -36,6 +37,10 @@ export interface Lead {
   followUp: string;
   note: string;
   source?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  zip?: string;
   aiScore?: number | null;
   aiSummary?: string | null;
   lastCallIntent?: string | null;
@@ -95,7 +100,7 @@ type SortDir = "asc" | "desc";
 const ALL_COLUMNS = [
   { key: "firstName", label: "First Name", width: "w-28", editable: true },
   { key: "lastName", label: "Last Name", width: "w-28", editable: true },
-  { key: "phone", label: "Phone", width: "w-32", editable: true },
+  { key: "phone", label: "Phone 1", width: "w-32", editable: true },
   { key: "email", label: "Email", width: "w-40", editable: true },
   { key: "companyName", label: "Company", width: "w-36", editable: true },
   { key: "title", label: "Title", width: "w-28", editable: true },
@@ -116,9 +121,14 @@ const ALL_COLUMNS = [
   { key: "note", label: "Note", width: "w-48", editable: true },
   { key: "website", label: "Website", width: "w-36", editable: true },
   { key: "companyType", label: "Company Type", width: "w-28", editable: true },
-  { key: "companyState", label: "State", width: "w-24", editable: true },
+  { key: "companyState", label: "Company State", width: "w-24", editable: true },
   { key: "linkedinUrl", label: "LinkedIn", width: "w-36", editable: true },
   { key: "directPhone2", label: "Phone 2", width: "w-32", editable: true },
+  { key: "address", label: "Address", width: "w-36", editable: true, defaultVisible: false },
+  { key: "city", label: "City", width: "w-24", editable: true, defaultVisible: false },
+  { key: "state", label: "State", width: "w-20", editable: true, defaultVisible: false },
+  { key: "zip", label: "Zip", width: "w-20", editable: true, defaultVisible: false },
+  { key: "source", label: "Source", width: "w-24", editable: false, defaultVisible: false },
 ];
 
 const EMPTY_NEW_LEAD = {
@@ -126,6 +136,7 @@ const EMPTY_NEW_LEAD = {
   website: "", companyType: "", companyState: "", linkedinUrl: "", directPhone2: "",
   reason: "", consent: true, status: "Waiting",
   reached: "", interested: "", timePreference: "", followUp: "", note: "",
+  address: "", city: "", state: "", zip: "",
 };
 
 const SORTABLE_KEYS = new Set(["firstName", "lastName", "phone", "status", "aiScore", "lastCallSentiment", "lastCallDate", "reason", "consent", "reached", "interested"]);
@@ -154,7 +165,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
   const [sortDir, setSortDir] = useState<SortDir>("asc");
 
   // Column visibility
-  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(ALL_COLUMNS.map(c => c.key)));
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(ALL_COLUMNS.filter(c => (c as any).defaultVisible !== false).map(c => c.key)));
 
   // Bulk status
   const [bulkStatusOpen, setBulkStatusOpen] = useState(false);
@@ -763,34 +774,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
         </span>
 
         {/* Column visibility toggle */}
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground">
-              <Columns className="h-3.5 w-3.5" /> Columns ({visibleColumns.size}/{ALL_COLUMNS.length})
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-56 p-2" align="start">
-            <div className="flex items-center justify-between mb-2 px-1">
-              <span className="text-xs font-medium">Toggle columns</span>
-              <div className="flex gap-1">
-                <Button variant="ghost" size="sm" className="h-5 text-[10px] px-1.5" onClick={() => setVisibleColumns(new Set(ALL_COLUMNS.map(c => c.key)))}>All</Button>
-                <Button variant="ghost" size="sm" className="h-5 text-[10px] px-1.5" onClick={() => setVisibleColumns(new Set(["firstName", "lastName", "phone", "status", "aiScore"]))}>Minimal</Button>
-              </div>
-            </div>
-            <div className="space-y-0.5 max-h-64 overflow-y-auto">
-              {ALL_COLUMNS.map(col => (
-                <label key={col.key} className="flex items-center gap-2 px-1 py-1 rounded hover:bg-accent/50 cursor-pointer text-xs">
-                  <Checkbox
-                    checked={visibleColumns.has(col.key)}
-                    onCheckedChange={() => toggleColumnVisibility(col.key)}
-                    className="h-3.5 w-3.5"
-                  />
-                  {col.label}
-                </label>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
+        <ManageFieldsDialog columns={ALL_COLUMNS} visible={visibleColumns} onChange={setVisibleColumns} />
 
         {totalPages > 1 && (
           <div className="flex items-center gap-1.5 ml-auto">

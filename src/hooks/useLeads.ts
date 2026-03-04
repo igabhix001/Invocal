@@ -28,6 +28,10 @@ const mapRow = (row: any): Lead => ({
   followUp: row.follow_up || "",
   note: row.note || "",
   source: row.source || "manual",
+  address: row.address || "",
+  city: row.city || "",
+  state: row.state || "",
+  zip: row.zip || "",
   aiScore: row.ai_score ?? null,
   aiSummary: row.ai_summary ?? null,
   lastCallIntent: null,
@@ -118,6 +122,10 @@ export const useLeads = () => {
           time_preference: lead.timePreference,
           follow_up: lead.followUp,
           note: lead.note,
+          address: (lead as any).address || "",
+          city: (lead as any).city || "",
+          state: (lead as any).state || "",
+          zip: (lead as any).zip || "",
           ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
         })
         .select()
@@ -158,6 +166,10 @@ export const useLeads = () => {
         time_preference: l.timePreference,
         follow_up: l.followUp,
         note: l.note,
+        address: (l as any).address || "",
+        city: (l as any).city || "",
+        state: (l as any).state || "",
+        zip: (l as any).zip || "",
         ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
       }));
 
