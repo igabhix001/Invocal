@@ -122,6 +122,10 @@ export const useLeads = () => {
           time_preference: lead.timePreference,
           follow_up: lead.followUp,
           note: lead.note,
+          address: (lead as any).address || "",
+          city: (lead as any).city || "",
+          state: (lead as any).state || "",
+          zip: (lead as any).zip || "",
           ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
         })
         .select()
