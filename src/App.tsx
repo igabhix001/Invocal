@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
+import { SubAccountProvider } from "@/hooks/useSubAccount";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -44,6 +45,9 @@ import Billing from "./pages/Billing";
 import AuditLog from "./pages/AuditLog";
 import RetellDashboard from "./pages/RetellDashboard";
 import BookingPage from "./pages/BookingPage";
+import AgencyDashboard from "./pages/AgencyDashboard";
+import SubAccountsList from "./pages/SubAccountsList";
+import SubAccountDetail from "./pages/SubAccountDetail";
 
 const queryClient = new QueryClient();
 
@@ -74,6 +78,7 @@ const P = ({ children }: { children: React.ReactNode }) => (
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
+      <SubAccountProvider>
       <TooltipProvider>
         <Toaster />
         <Sonner />
@@ -122,12 +127,17 @@ const App = () => (
             <Route path="/admin/integrations" element={<P><Integrations /></P>} />
             <Route path="/admin/billing" element={<P><Billing /></P>} />
             <Route path="/admin/audit-log" element={<P><AuditLog /></P>} />
+            {/* Agency */}
+            <Route path="/agency" element={<P><AgencyDashboard /></P>} />
+            <Route path="/agency/accounts" element={<P><SubAccountsList /></P>} />
+            <Route path="/agency/accounts/:id" element={<P><SubAccountDetail /></P>} />
             {/* Public booking page — no auth required */}
             <Route path="/book/:userId" element={<BookingPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
       </TooltipProvider>
+      </SubAccountProvider>
     </AuthProvider>
   </QueryClientProvider>
 );
