@@ -61,17 +61,16 @@ async function fetchAllLeads(subAccountId: string | null) {
 
 export const useLeads = () => {
   const { user } = useAuth();
-  const { activeSubAccountId } = useSubAccount();
+  const { activeSubAccountId, loading: subAccountLoading } = useSubAccount();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchLeads = useCallback(async () => {
-    if (!user) return;
+    if (!user || subAccountLoading) return;
     try {
       setLoading(true);
       const data = await fetchAllLeads(activeSubAccountId);
       const mappedLeads = (data || []).map(mapRow);
-      // Skip expensive call enrichment — call data is fetched on-demand per lead
       setLeads(mappedLeads);
     } catch (error) {
       toast.error("Failed to load contacts");
@@ -79,7 +78,7 @@ export const useLeads = () => {
     } finally {
       setLoading(false);
     }
-  }, [user, activeSubAccountId]);
+  }, [user, activeSubAccountId, subAccountLoading]);
 
   useEffect(() => {
     fetchLeads();

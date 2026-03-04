@@ -307,6 +307,17 @@ const Index = () => {
     </div>
   );
 
+  if (loading && leads.length === 0) {
+    return (
+      <DashboardLayout title="Contacts" subtitle="Loading contacts…" actions={headerActions}>
+        <div className="flex flex-col items-center justify-center py-24 gap-3">
+          <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+          <p className="text-muted-foreground text-sm">Loading contacts…</p>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout title="Contacts" subtitle={`${leads.length} total contacts · ${inListsCount} in lists`} actions={headerActions}>
       <AnalyticsBar leads={leads} />
