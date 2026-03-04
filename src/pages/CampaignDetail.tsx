@@ -12,7 +12,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ArrowLeft, Phone, Square, Clock, Users, Bot, CalendarDays } from "lucide-react";
 import { useState, useCallback, useRef } from "react";
 import { toast } from "sonner";
-import ColumnVisibilityToggle, { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
+import { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
+import ManageFieldsDialog from "@/components/ManageFieldsDialog";
 
 const CAMPAIGN_COLUMNS: ColumnDef[] = [
   { key: "name", label: "Name" },
@@ -266,7 +267,7 @@ const CampaignDetail = () => {
         <Card>
           <CardHeader className="pb-2 flex flex-row items-center justify-between">
             <CardTitle className="text-sm">Call Queue</CardTitle>
-            <ColumnVisibilityToggle columns={CAMPAIGN_COLUMNS} visible={visibleCols} onChange={setVisibleCols} minimalSet={["name", "phone", "status", "called"]} />
+            <ManageFieldsDialog columns={CAMPAIGN_COLUMNS} visible={visibleCols} onChange={setVisibleCols} />
           </CardHeader>
           <CardContent>
             {queueLeads.length > 0 ? (

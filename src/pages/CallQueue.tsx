@@ -19,7 +19,8 @@ import type { DialerMode } from "@/hooks/useAutoDialer";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
-import ColumnVisibilityToggle, { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
+import { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
+import ManageFieldsDialog from "@/components/ManageFieldsDialog";
 
 type SortField = "created_at" | "first_name" | "ai_score" | "time_preference";
 type SortDir = "asc" | "desc";
@@ -513,7 +514,7 @@ const CallQueue = () => {
         {/* Table */}
         <Card>
           <div className="flex justify-end px-3 pt-2">
-            <ColumnVisibilityToggle columns={QUEUE_COLUMNS} visible={visibleCols} onChange={setVisibleCols} minimalSet={["name", "phone", "status", "aiScore"]} />
+            <ManageFieldsDialog columns={QUEUE_COLUMNS} visible={visibleCols} onChange={setVisibleCols} />
           </div>
           <CardContent className="p-0">
             {queue.length > 0 ? (

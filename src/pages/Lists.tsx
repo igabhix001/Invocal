@@ -14,7 +14,8 @@ import { format } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
 import CsvImport from "@/components/CsvImport";
-import ColumnVisibilityToggle, { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
+import { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
+import ManageFieldsDialog from "@/components/ManageFieldsDialog";
 
 const LIST_VIEW_COLUMNS: ColumnDef[] = [
   { key: "name", label: "Name" },
@@ -206,7 +207,7 @@ const Lists = () => {
           <DialogHeader>
             <div className="flex items-center justify-between">
               <DialogTitle>{viewingList?.name} — Contacts</DialogTitle>
-              <ColumnVisibilityToggle columns={LIST_VIEW_COLUMNS} visible={visibleCols} onChange={setVisibleCols} minimalSet={["name", "phone", "status"]} />
+              <ManageFieldsDialog columns={LIST_VIEW_COLUMNS} visible={visibleCols} onChange={setVisibleCols} />
             </div>
           </DialogHeader>
           {viewMembers.length > 0 ? (
