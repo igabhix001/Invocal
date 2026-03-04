@@ -123,20 +123,42 @@ function getSortValue(c: any, key: SortKey): number {
 }
 
 function exportToCsv(rows: any[], leadTagMap: Record<string, { name: string }[]>) {
-  const headers = ["First Name", "Last Name", "Phone", "Direction", "Status", "Tags", "Date", "Duration (s)", "Intent", "Sentiment", "Quality", "AI Score", "Summary", "Note", "Reached", "Interested", "Recording URL"];
+  const headers = [
+    "First Name", "Last Name", "Phone", "Email", "Company", "Title",
+    "Direction", "Status", "Tags", "Date", "Duration (s)",
+    "Agent", "Agent ID", "Agent Version", "Call ID", "Batch Call ID",
+    "Type", "From", "To", "Call Status", "Call Successful",
+    "Disconnection Reason", "User Sentiment", "Sentiment Score",
+    "E2E Latency (ms)", "Cost", "Intent", "Quality", "AI Score",
+    "Session Outcome", "Disposition", "Summary", "Note",
+    "Reached", "Interested", "Recording URL", "Scrubbed Recording URL",
+    "Public Log URL",
+  ];
   const csvRows = rows.map(c => {
     const lead = c.leads;
     const tags = (leadTagMap[lead?.id] || []).map(t => t.name).join("; ");
     return [
       lead?.first_name || "", lead?.last_name || "", lead?.phone || "",
+      lead?.email || "", lead?.company_name || "", lead?.title || "",
       c.direction || "outbound", lead?.status || "", tags,
       format(new Date(c.created_at), "yyyy-MM-dd HH:mm:ss"),
-      String(c.duration_seconds || 0), c.detected_intent || "",
+      String(c.duration_seconds || 0),
+      c.agent_name || "", c.agent_id || "", c.agent_version != null ? String(c.agent_version) : "",
+      c.retell_call_id || "", c.batch_call_id || "",
+      c.channel_type || "", c.from_number || "", c.to_number || "",
+      c.call_status || "", c.call_successful != null ? String(c.call_successful) : "",
+      c.end_reason || "", c.user_sentiment || "",
       c.sentiment_score != null ? String(c.sentiment_score) : "",
+      c.e2e_latency_ms != null ? String(c.e2e_latency_ms) : "",
+      c.cost != null ? String(c.cost) : "",
+      c.detected_intent || "",
       c.call_quality_score != null ? String(c.call_quality_score) : "",
       lead?.ai_score != null ? String(lead.ai_score) : "",
-      lead?.ai_summary || "", lead?.note || "", lead?.reached || "", lead?.interested || "",
-      c.recording_url || "",
+      c.session_outcome || "", c.disposition || "",
+      lead?.ai_summary || "", lead?.note || "",
+      lead?.reached || "", lead?.interested || "",
+      c.recording_url || "", c.scrubbed_recording_url || "",
+      c.public_log_url || "",
     ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(",");
   });
   const blob = new Blob([headers.join(",") + "\n" + csvRows.join("\n")], { type: "text/csv" });
