@@ -76,7 +76,7 @@ const CALL_HISTORY_COLUMNS = [
 
 const columns = CALL_HISTORY_COLUMNS;
 
-const allColumnKeys = new Set(columns.map(c => c.key));
+const allColumnKeys = new Set(columns.filter(c => (c as any).defaultVisible !== false).map(c => c.key));
 
 function getSortValue(c: any, key: SortKey): number {
   switch (key) {
