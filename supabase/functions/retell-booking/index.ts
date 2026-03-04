@@ -135,6 +135,7 @@ serve(async (req) => {
             user_id,
             status: 'Waiting',
             reason: 'Booked via AI agent call',
+            source: 'ai_agent',
           })
           .select('id')
           .single();

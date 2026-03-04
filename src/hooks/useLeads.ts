@@ -18,6 +18,7 @@ const mapRow = (row: any): Lead => ({
   timePreference: row.time_preference || "",
   followUp: row.follow_up || "",
   note: row.note || "",
+  source: row.source || "manual",
   aiScore: row.ai_score ?? null,
   aiSummary: row.ai_summary ?? null,
   // These will be enriched after fetching calls

@@ -50,11 +50,12 @@ const Index = () => {
 
   const autoDialer = useAutoDialer((id, field, value) => updateLead(id, field as keyof Lead, value));
 
-  // --- Direct state for lists, list members, tags, lead_tags ---
+  // --- Direct state for lists, list members, tags, lead_tags, bookings ---
   const [lists, setLists] = useState<any[]>([]);
   const [listMembers, setListMembers] = useState<any[]>([]);
   const [tags, setTags] = useState<any[]>([]);
   const [leadTags, setLeadTags] = useState<any[]>([]);
+  const [leadHasBooking, setLeadHasBooking] = useState<Record<string, boolean>>({});
 
   const refreshLists = useCallback(async () => {
     const { data } = await supabase.from("contact_lists").select("*").order("name");
@@ -76,14 +77,26 @@ const Index = () => {
     setLeadTags(data || []);
   }, []);
 
+  const refreshBookings = useCallback(async () => {
+    const { data } = await supabase
+      .from("calendar_events")
+      .select("booked_by_lead_id")
+      .eq("is_booking", true)
+      .not("booked_by_lead_id", "is", null);
+    const map: Record<string, boolean> = {};
+    (data || []).forEach((e: any) => { if (e.booked_by_lead_id) map[e.booked_by_lead_id] = true; });
+    setLeadHasBooking(map);
+  }, []);
+
   useEffect(() => {
     if (!user) return;
     refreshLists();
     refreshListMembers();
     refreshTags();
     refreshLeadTags();
+    refreshBookings();
     refreshPresets();
-  }, [user, refreshLists, refreshListMembers, refreshTags, refreshLeadTags]);
+  }, [user, refreshLists, refreshListMembers, refreshTags, refreshLeadTags, refreshBookings]);
 
   const refreshPresets = useCallback(async () => {
     const { data } = await supabase.from("filter_presets" as any).select("*").order("created_at", { ascending: false });
@@ -215,12 +228,11 @@ const Index = () => {
         (dateRange[1] == null || leadCreated <= new Date(dateRange[1].getTime() + 86400000));
       const matchesSource =
         sourceFilter === "all" ||
-        (sourceFilter === "ai_agent" && (lead.reason || "").toLowerCase().includes("ai agent")) ||
-        (sourceFilter === "csv" && (lead.reason || "").toLowerCase().includes("csv")) ||
-        (sourceFilter === "manual" && !(lead.reason || "").toLowerCase().includes("ai agent") && !(lead.reason || "").toLowerCase().includes("csv"));
+        (sourceFilter === "booked" && leadHasBooking[lead.id]) ||
+        (sourceFilter === (lead as any).source);
       return matchesSearch && matchesStatus && matchesConsent && matchesTag && matchesList && matchesAiScore && matchesSentiment && matchesDate && matchesSource;
     });
-  }, [leads, search, statusFilter, consentFilter, tagFilteredIds, listFilteredIds, aiScoreRange, sentimentRange, dateRange, sourceFilter]);
+  }, [leads, search, statusFilter, consentFilter, tagFilteredIds, listFilteredIds, aiScoreRange, sentimentRange, dateRange, sourceFilter, leadHasBooking]);
 
   const handleViewTranscript = useCallback(async (lead: Lead) => {
     const calls = await fetchCallsForLead(lead.id);
@@ -375,6 +387,7 @@ const Index = () => {
           allTags={allTags}
           onToggleTag={toggleTag}
           onBulkAssignTag={bulkAssignTag}
+          leadHasBooking={leadHasBooking}
           onUpdateLead={(id, field, value) => {
             if (field === "consent") {
               updateLead(id, field, value === "true");
