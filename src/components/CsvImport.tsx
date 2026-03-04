@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useSubAccount } from "@/hooks/useSubAccount";
 import { toast } from "sonner";
 
 interface CsvImportProps {
@@ -53,6 +54,7 @@ const SKIP = "__skip__";
 
 const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
   const { user } = useAuth();
+  const { activeSubAccountId } = useSubAccount();
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
@@ -140,6 +142,7 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
         follow_up: get(cols, "followUp"),
         note: get(cols, "note"),
         user_id: user.id,
+        ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
       }));
 
       const { data: insertedLeads, error: leadsErr } = await supabase
