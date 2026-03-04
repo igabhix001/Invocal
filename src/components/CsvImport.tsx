@@ -142,6 +142,7 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
         follow_up: get(cols, "followUp"),
         note: get(cols, "note"),
         user_id: user.id,
+        ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
       }));
 
       const { data: insertedLeads, error: leadsErr } = await supabase
