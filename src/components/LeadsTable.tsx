@@ -299,8 +299,21 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
   };
 
   const toggleAll = () => {
-    if (selectedIds.size === leads.length) setSelectedIds(new Set());
-    else setSelectedIds(new Set(leads.map(l => l.id)));
+    const pageIds = pagedLeads.map(l => l.id);
+    const allPageSelected = pageIds.every(id => selectedIds.has(id));
+    if (allPageSelected) {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        pageIds.forEach(id => next.delete(id));
+        return next;
+      });
+    } else {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        pageIds.forEach(id => next.add(id));
+        return next;
+      });
+    }
   };
 
   const handleBulkDelete = () => {
@@ -638,7 +651,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
             <tr className="bg-accent/50">
               <th className="w-10 px-3 py-2 border-b border-r border-border sticky top-0 bg-accent/50 z-20">
                 <Checkbox
-                  checked={leads.length > 0 && selectedIds.size === leads.length}
+                  checked={pagedLeads.length > 0 && pagedLeads.every(l => selectedIds.has(l.id))}
                   onCheckedChange={toggleAll}
                   className="h-3.5 w-3.5"
                 />
