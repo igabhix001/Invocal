@@ -76,6 +76,7 @@ serve(async (req) => {
         to_number: formattedPhone,
         agent_id: retellAgentId,
         metadata: metadata || {},
+        enable_voicemail_detection: true,
       }),
     });
 
