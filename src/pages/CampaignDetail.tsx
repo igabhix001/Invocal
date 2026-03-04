@@ -12,7 +12,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ArrowLeft, Phone, Square, Clock, Users, Bot, CalendarDays } from "lucide-react";
 import { useState, useCallback, useRef } from "react";
 import { toast } from "sonner";
-import ColumnVisibilityToggle, { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
+import { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
+import ManageFieldsDialog from "@/components/ManageFieldsDialog";
 
 const CAMPAIGN_COLUMNS: ColumnDef[] = [
   { key: "name", label: "Name" },

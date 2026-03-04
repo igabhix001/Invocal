@@ -14,7 +14,8 @@ import { format } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
 import CsvImport from "@/components/CsvImport";
-import ColumnVisibilityToggle, { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
+import { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
+import ManageFieldsDialog from "@/components/ManageFieldsDialog";
 
 const LIST_VIEW_COLUMNS: ColumnDef[] = [
   { key: "name", label: "Name" },

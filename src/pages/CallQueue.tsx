@@ -19,7 +19,8 @@ import type { DialerMode } from "@/hooks/useAutoDialer";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
-import ColumnVisibilityToggle, { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
+import { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
+import ManageFieldsDialog from "@/components/ManageFieldsDialog";
 
 type SortField = "created_at" | "first_name" | "ai_score" | "time_preference";
 type SortDir = "asc" | "desc";
