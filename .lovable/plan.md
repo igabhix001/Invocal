@@ -1,55 +1,65 @@
 
 
-## Contacts Page — Current Issues and Missing Features
+## Google Calendar Sync Integration
 
-### Critical Blocker: Page Won't Load
+### Overview
+Build a two-way Google Calendar sync so that:
+1. When someone books via the AI agent or booking page, it creates a Google Calendar event
+2. When checking availability, existing Google Calendar events block those time slots
+3. Users can connect/disconnect their Google account from the Calendar settings
 
-The Contacts page is stuck on "Loading contacts..." because of two issues:
+### Requirements
+- Google Cloud project with Calendar API enabled
+- OAuth2 credentials (Client ID + Client Secret)
+- A `google-calendar-sync` edge function to handle token exchange and API calls
 
-1. **Broken `@tanstack/react-query`**: The earlier version update left the library in a broken state (`observer.getOptimisticResult` error). While `useLeads.ts` was reverted to not use it, **Index.tsx still uses `useQuery` and `useQueryClient`** on lines 4, 27, 45-80 for fetching lists, tags, and list members. These calls are crashing silently, preventing the page from rendering.
+### Architecture
 
-2. **CSV Import hardcodes old status**: `CsvImport.tsx` line 136 still uses `"Waiting to be called"` instead of `"Waiting"`.
+```text
+┌─────────────┐     ┌──────────────────────┐     ┌──────────────┐
+│ Booking Page │────▶│ book-appointment     │────▶│ google-cal   │
+│ / AI Agent   │     │ (edge fn)            │     │ sync (edge)  │
+└─────────────┘     └──────────────────────┘     └──────┬───────┘
+                                                        │
+                    ┌──────────────────────┐            ▼
+                    │ check-availability   │◀───── Google Calendar
+                    │ (edge fn)            │       API v3
+                    └──────────────────────┘
+```
 
-### Fix Plan
+### Step-by-step Plan
 
-**Step 1 — Fix the react-query crash in Index.tsx**
-Remove all `useQuery`/`useMutation`/`useQueryClient` usage from `Index.tsx` and replace with plain `useState`/`useEffect` fetching (same pattern as `useLeads.ts`). This means:
-- Fetch `contact_lists`, `list_members`, `tags`, `lead_tags` via `useState` + `useEffect` + `supabase` directly
-- Replace `useMutation` for `assignToList` with a plain async function
-- Remove `useQueryClient` — use local state setters to refresh data after mutations (tag toggle, bulk assign, list assign)
+**Step 1 — Database: Store Google tokens**
+- New table `google_calendar_tokens` with columns: `user_id`, `access_token`, `refresh_token`, `token_expiry`, `calendar_id` (default "primary")
+- RLS: users manage only their own row
 
-**Step 2 — Fix CSV Import status string**
-Update `CsvImport.tsx` line 136: change `"Waiting to be called"` to `"Waiting"`.
+**Step 2 — Edge function: `google-calendar-sync`**
+Actions:
+- `get_auth_url` — returns Google OAuth consent URL
+- `exchange_code` — exchanges auth code for tokens, stores in DB
+- `create_event` — creates a Google Calendar event from a `calendar_events` row
+- `list_events` — fetches busy times from Google Calendar for a date range
+- `disconnect` — removes stored tokens
 
-### What's Currently "Turned On" (Working Once Fixed)
+Needs secrets: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 
-| Feature | Status |
-|---|---|
-| Contact list display with pagination (100/page) | Present |
-| Search, status/consent/tag/list filters | Present |
-| Inline cell editing (spreadsheet-style) | Present |
-| Bulk select, delete, assign to list, assign tag | Present |
-| CSV import with column mapping | Present (status bug) |
-| Auto-dialer (Start Calling button) | Present |
-| AI Assistant panel | Present |
-| Call transcript viewer | Present |
-| Analytics bar (counts) | Present |
-| Tag picker per lead | Present |
+**Step 3 — Update `check-availability` edge function**
+- After generating local slots, also call Google Calendar's freebusy API via stored tokens
+- Merge Google busy times with local calendar_events to produce final available slots
 
-### What's Missing / Not Turned On
+**Step 4 — Update `book-appointment` and `retell-booking` edge functions**
+- After successfully inserting a `calendar_events` row, call `google-calendar-sync` to create the event in Google Calendar too
 
-| Feature | Notes |
-|---|---|
-| **Add Contact button in header** | Only accessible via inline row in table — no prominent header button |
-| **CSV Export** | No way to download/export contacts |
-| **Column sorting** | No click-to-sort on any column header |
-| **Date range filter** | No filter by last called date or created date |
-| **Bulk status update** | Can't change status for multiple selected contacts at once |
-| **Refresh button** | No manual refresh without full page reload |
-| **Empty state** | No helpful message when 0 contacts exist (just empty table) |
-| **Contact count per filter** | Filters don't show how many contacts match each option |
+**Step 5 — Calendar page UI**
+- Add "Connect Google Calendar" button in the Calendar page header
+- OAuth flow: redirect to Google consent → callback with code → exchange via edge function
+- Show connected status with disconnect option
+- Show a badge on events that are synced to Google
 
-### Technical Details
+### Secrets Needed
+Two new secrets required before implementation:
+- `GOOGLE_CLIENT_ID` — from Google Cloud Console
+- `GOOGLE_CLIENT_SECRET` — from Google Cloud Console
 
-The fix replaces 4 `useQuery` calls and 1 `useMutation` with direct state management. A `refreshLists` and `refreshTags` helper will be created to re-fetch after mutations. This avoids the broken react-query entirely while maintaining the same UX.
+I'll walk you through creating these in Google Cloud Console when we start implementation.
 
