@@ -166,6 +166,10 @@ export const useLeads = () => {
         time_preference: l.timePreference,
         follow_up: l.followUp,
         note: l.note,
+        address: (l as any).address || "",
+        city: (l as any).city || "",
+        state: (l as any).state || "",
+        zip: (l as any).zip || "",
         ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
       }));
 
