@@ -206,9 +206,11 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
         const valuesToInsert: { list_member_id: string; field_id: string; value: string }[] = [];
 
         insertedMembers.forEach((member, rowIdx) => {
-          enabledCustom.forEach((cf) => {
+          const seenFieldIds = new Set<string>();
+          dedupedCustom.forEach((cf) => {
             const fieldId = fieldMap.get(cf.name);
-            if (fieldId) {
+            if (fieldId && !seenFieldIds.has(fieldId)) {
+              seenFieldIds.add(fieldId);
               valuesToInsert.push({
                 list_member_id: member.id,
                 field_id: fieldId,
