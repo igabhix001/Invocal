@@ -1,46 +1,55 @@
 
 
-## Recommendation: Keep Everything in the Retell AI Dashboard
+## Contacts Page — Current Issues and Missing Features
 
-Given your app structure, the Retell AI Dashboard (`/retell`) should be the **single hub** for all Retell-related features. Here's why and how:
+### Critical Blocker: Page Won't Load
 
-### Current Layout
+The Contacts page is stuck on "Loading contacts..." because of two issues:
 
-Your sidebar already separates concerns well:
-- **Core Ops** -- Contacts, Call History, Campaigns (your data)
-- **Communication & AI** -- where Retell AI lives (the tooling)
+1. **Broken `@tanstack/react-query`**: The earlier version update left the library in a broken state (`observer.getOptimisticResult` error). While `useLeads.ts` was reverted to not use it, **Index.tsx still uses `useQuery` and `useQueryClient`** on lines 4, 27, 45-80 for fetching lists, tags, and list members. These calls are crashing silently, preventing the page from rendering.
 
-The Retell AI page is the right place because it's the **control center for the AI voice agent itself**, not for viewing contact data (that's Contacts/Call History).
+2. **CSV Import hardcodes old status**: `CsvImport.tsx` line 136 still uses `"Waiting to be called"` instead of `"Waiting"`.
 
-### What belongs in Retell AI Dashboard (all as tabs)
+### Fix Plan
 
-| Tab | Purpose |
-|-----|---------|
-| **Overview** | Stats, charts, call volume trends, intent/sentiment analytics (already exists, enhance with charts) |
-| **Web Call** | Browser-based calling using the `retell-web-call` edge function + Retell SDK (already installed) |
-| **Live Call** | Outbound PSTN dialing (already exists) |
-| **Call Log** | Retell-specific call log with transcripts and audio player (already exists, enhance inline) |
-| **Agents** | Multi-agent management -- list, create, configure different AI agents for different use cases |
-| **Configuration** | API keys, phone numbers, webhook setup, voice/language settings (already exists, expand) |
+**Step 1 — Fix the react-query crash in Index.tsx**
+Remove all `useQuery`/`useMutation`/`useQueryClient` usage from `Index.tsx` and replace with plain `useState`/`useEffect` fetching (same pattern as `useLeads.ts`). This means:
+- Fetch `contact_lists`, `list_members`, `tags`, `lead_tags` via `useState` + `useEffect` + `supabase` directly
+- Replace `useMutation` for `assignToList` with a plain async function
+- Remove `useQueryClient` — use local state setters to refresh data after mutations (tag toggle, bulk assign, list assign)
 
-### What stays elsewhere
+**Step 2 — Fix CSV Import status string**
+Update `CsvImport.tsx` line 136: change `"Waiting to be called"` to `"Waiting"`.
 
-- **Call History page** -- all calls regardless of source, already has contact context
-- **Contacts page** -- already pulls in last call intent/sentiment from calls table
-- **Campaigns page** -- batch dialing config stays there, but can reference Retell agents
+### What's Currently "Turned On" (Working Once Fixed)
 
-### Implementation Plan
+| Feature | Status |
+|---|---|
+| Contact list display with pagination (100/page) | Present |
+| Search, status/consent/tag/list filters | Present |
+| Inline cell editing (spreadsheet-style) | Present |
+| Bulk select, delete, assign to list, assign tag | Present |
+| CSV import with column mapping | Present (status bug) |
+| Auto-dialer (Start Calling button) | Present |
+| AI Assistant panel | Present |
+| Call transcript viewer | Present |
+| Analytics bar (counts) | Present |
+| Tag picker per lead | Present |
 
-1. **Add Web Call tab** -- integrate `retell-client-js-sdk` (already in dependencies) with the `retell-web-call` edge function to enable browser-based calls with live transcript display
-2. **Add call volume chart to Overview** -- group calls by day/week using recharts (already installed) to show trends
-3. **Enhance Call Log tab** -- add inline audio player and expandable transcript rows with speaker labels
-4. **Add Agents tab** -- CRUD interface for managing multiple Retell agent configurations (store in `app_settings` or a new `retell_agents` table)
-5. **Expand Configuration tab** -- add webhook URL display, voice selection dropdown, call disposition options, and auto-tagging rules
+### What's Missing / Not Turned On
 
-### Database Changes
+| Feature | Notes |
+|---|---|
+| **Add Contact button in header** | Only accessible via inline row in table — no prominent header button |
+| **CSV Export** | No way to download/export contacts |
+| **Column sorting** | No click-to-sort on any column header |
+| **Date range filter** | No filter by last called date or created date |
+| **Bulk status update** | Can't change status for multiple selected contacts at once |
+| **Refresh button** | No manual refresh without full page reload |
+| **Empty state** | No helpful message when 0 contacts exist (just empty table) |
+| **Contact count per filter** | Filters don't show how many contacts match each option |
 
-- New `retell_agents` table for multi-agent support (id, name, agent_id, description, is_default, voice, language, user_id)
-- No changes needed for existing tables -- calls table already captures all needed fields
+### Technical Details
 
-This keeps the Retell AI Dashboard self-contained as the "engine room" while Contacts and Call History remain the user-facing data views.
+The fix replaces 4 `useQuery` calls and 1 `useMutation` with direct state management. A `refreshLists` and `refreshTags` helper will be created to re-fetch after mutations. This avoids the broken react-query entirely while maintaining the same UX.
 
