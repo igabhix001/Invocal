@@ -203,24 +203,49 @@ const Lists = () => {
       {/* View List Members Dialog */}
       <Dialog open={!!viewingList} onOpenChange={(v) => { if (!v) setViewingList(null); }}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-auto">
-          <DialogHeader><DialogTitle>{viewingList?.name} — Contacts</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <div className="flex items-center justify-between">
+              <DialogTitle>{viewingList?.name} — Contacts</DialogTitle>
+              <ColumnVisibilityToggle columns={LIST_VIEW_COLUMNS} visible={visibleCols} onChange={setVisibleCols} minimalSet={["name", "phone", "status"]} />
+            </div>
+          </DialogHeader>
           {viewMembers.length > 0 ? (
             <div className="overflow-auto rounded border">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Phone</TableHead>
-                    <TableHead>Status</TableHead>
+                    {isVisible("name") && <TableHead>Name</TableHead>}
+                    {isVisible("phone") && <TableHead>Phone</TableHead>}
+                    {isVisible("email") && <TableHead>Email</TableHead>}
+                    {isVisible("companyName") && <TableHead>Company</TableHead>}
+                    {isVisible("title") && <TableHead>Title</TableHead>}
+                    {isVisible("status") && <TableHead>Status</TableHead>}
+                    {isVisible("website") && <TableHead>Website</TableHead>}
+                    {isVisible("companyType") && <TableHead>Type</TableHead>}
+                    {isVisible("companyState") && <TableHead>State</TableHead>}
+                    {isVisible("linkedinUrl") && <TableHead>LinkedIn</TableHead>}
+                    {isVisible("directPhone2") && <TableHead>Phone 2</TableHead>}
+                    {isVisible("reason") && <TableHead>Reason</TableHead>}
+                    {isVisible("note") && <TableHead>Note</TableHead>}
                     {viewFields.map(f => <TableHead key={f.id} className="text-primary">{f.field_name}</TableHead>)}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {viewMembers.map((m: any) => (
                     <TableRow key={m.id}>
-                      <TableCell className="font-medium">{m.leads?.first_name} {m.leads?.last_name}</TableCell>
-                      <TableCell className="text-muted-foreground">{m.leads?.phone}</TableCell>
-                      <TableCell>{m.leads?.status}</TableCell>
+                      {isVisible("name") && <TableCell className="font-medium">{m.leads?.first_name} {m.leads?.last_name}</TableCell>}
+                      {isVisible("phone") && <TableCell className="text-muted-foreground">{m.leads?.phone}</TableCell>}
+                      {isVisible("email") && <TableCell className="text-xs">{m.leads?.email || "—"}</TableCell>}
+                      {isVisible("companyName") && <TableCell className="text-xs">{m.leads?.company_name || "—"}</TableCell>}
+                      {isVisible("title") && <TableCell className="text-xs">{m.leads?.title || "—"}</TableCell>}
+                      {isVisible("status") && <TableCell>{m.leads?.status}</TableCell>}
+                      {isVisible("website") && <TableCell className="text-xs">{m.leads?.website || "—"}</TableCell>}
+                      {isVisible("companyType") && <TableCell className="text-xs">{m.leads?.company_type || "—"}</TableCell>}
+                      {isVisible("companyState") && <TableCell className="text-xs">{m.leads?.company_state || "—"}</TableCell>}
+                      {isVisible("linkedinUrl") && <TableCell className="text-xs max-w-[120px] truncate">{m.leads?.linkedin_url || "—"}</TableCell>}
+                      {isVisible("directPhone2") && <TableCell className="text-xs">{m.leads?.direct_phone_2 || "—"}</TableCell>}
+                      {isVisible("reason") && <TableCell className="text-xs">{m.leads?.reason || "—"}</TableCell>}
+                      {isVisible("note") && <TableCell className="text-xs">{m.leads?.note || "—"}</TableCell>}
                       {viewFields.map(f => <TableCell key={f.id}>{getCustomValue(m.id, f.id) || "—"}</TableCell>)}
                     </TableRow>
                   ))}
