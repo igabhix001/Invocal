@@ -54,6 +54,7 @@ const SKIP = "__skip__";
 
 const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
   const { user } = useAuth();
+  const { activeSubAccountId } = useSubAccount();
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
