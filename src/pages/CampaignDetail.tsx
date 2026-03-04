@@ -12,6 +12,25 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ArrowLeft, Phone, Square, Clock, Users, Bot, CalendarDays } from "lucide-react";
 import { useState, useCallback, useRef } from "react";
 import { toast } from "sonner";
+import ColumnVisibilityToggle, { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
+
+const CAMPAIGN_COLUMNS: ColumnDef[] = [
+  { key: "name", label: "Name" },
+  { key: "phone", label: "Phone" },
+  { key: "email", label: "Email", defaultVisible: false },
+  { key: "companyName", label: "Company", defaultVisible: false },
+  { key: "title", label: "Title", defaultVisible: false },
+  { key: "status", label: "Status" },
+  { key: "consent", label: "Consent" },
+  { key: "called", label: "Called" },
+  { key: "website", label: "Website", defaultVisible: false },
+  { key: "companyType", label: "Company Type", defaultVisible: false },
+  { key: "companyState", label: "State", defaultVisible: false },
+  { key: "linkedinUrl", label: "LinkedIn", defaultVisible: false },
+  { key: "directPhone2", label: "Phone 2", defaultVisible: false },
+  { key: "reason", label: "Reason", defaultVisible: false },
+  { key: "note", label: "Note", defaultVisible: false },
+];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
