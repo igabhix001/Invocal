@@ -1,0 +1,1 @@
+UPDATE leads SET sub_account_id = '75aa0302-dbf9-41ae-8777-d28210d4d702' WHERE user_id = 'e2a14c57-133a-49fc-810c-bba8eef45c1a' AND sub_account_id IS NULL
