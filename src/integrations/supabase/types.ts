@@ -296,8 +296,10 @@ export type Database = {
           agent_name: string | null
           agent_version: number | null
           answered_by_machine: boolean | null
+          batch_call_id: string | null
           call_quality_score: number | null
           call_status: string | null
+          call_successful: boolean | null
           channel_type: string | null
           cost: number | null
           created_at: string
@@ -328,8 +330,10 @@ export type Database = {
           agent_name?: string | null
           agent_version?: number | null
           answered_by_machine?: boolean | null
+          batch_call_id?: string | null
           call_quality_score?: number | null
           call_status?: string | null
+          call_successful?: boolean | null
           channel_type?: string | null
           cost?: number | null
           created_at?: string
@@ -360,8 +364,10 @@ export type Database = {
           agent_name?: string | null
           agent_version?: number | null
           answered_by_machine?: boolean | null
+          batch_call_id?: string | null
           call_quality_score?: number | null
           call_status?: string | null
+          call_successful?: boolean | null
           channel_type?: string | null
           cost?: number | null
           created_at?: string

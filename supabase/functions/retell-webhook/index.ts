@@ -104,6 +104,8 @@ serve(async (req) => {
         public_log_url: callData.public_log_url || null,
         scrubbed_recording_url: callData.scrubbed_recording_url || null,
         user_sentiment: userSentiment,
+        batch_call_id: callData.batch_call_id || null,
+        call_successful: callData.call_analysis?.call_successful ?? callData.call_successful ?? null,
       };
 
       // Sentiment score from call_analysis
