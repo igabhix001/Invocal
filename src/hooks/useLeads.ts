@@ -22,7 +22,6 @@ const mapRow = (row: any): Lead => ({
   source: row.source || "manual",
   aiScore: row.ai_score ?? null,
   aiSummary: row.ai_summary ?? null,
-  // These will be enriched after fetching calls
   lastCallIntent: null,
   lastCallSentiment: null,
   lastCallDate: null,
@@ -72,42 +71,8 @@ export const useLeads = () => {
       setLoading(true);
       const data = await fetchAllLeads(activeSubAccountId);
       const mappedLeads = (data || []).map(mapRow);
-
-      // Fetch last call data for all leads to enrich with intent/sentiment/date
-      const leadIds = mappedLeads.map(l => l.id);
-      // Fetch in batches of 500 lead IDs
-      const callMap: Record<string, { intent: string | null; sentiment: number | null; date: string }> = {};
-      for (let i = 0; i < leadIds.length; i += 500) {
-        const batch = leadIds.slice(i, i + 500);
-        const { data: callData } = await supabase
-          .from("calls")
-          .select("lead_id, detected_intent, sentiment_score, created_at")
-          .in("lead_id", batch)
-          .order("created_at", { ascending: false });
-
-        if (callData) {
-          for (const c of callData) {
-            // Only keep the most recent call per lead
-            if (!callMap[c.lead_id]) {
-              callMap[c.lead_id] = {
-                intent: c.detected_intent,
-                sentiment: c.sentiment_score,
-                date: c.created_at,
-              };
-            }
-          }
-        }
-      }
-
-      // Enrich leads with call data
-      const enrichedLeads = mappedLeads.map(l => ({
-        ...l,
-        lastCallIntent: callMap[l.id]?.intent || null,
-        lastCallSentiment: callMap[l.id]?.sentiment || null,
-        lastCallDate: callMap[l.id]?.date || null,
-      }));
-
-      setLeads(enrichedLeads);
+      // Skip expensive call enrichment — call data is fetched on-demand per lead
+      setLeads(mappedLeads);
     } catch (error) {
       toast.error("Failed to load contacts");
       console.error(error);

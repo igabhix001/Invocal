@@ -30,6 +30,7 @@ export const useAutoDialer = (
     if (!lead.phone) return false;
 
     try {
+      // Call returns immediately now — no 5-minute blocking
       const { data, error } = await supabase.functions.invoke("retell-call", {
         body: {
           phone_number: lead.phone,
@@ -45,21 +46,18 @@ export const useAutoDialer = (
         return false;
       }
 
-      // Save call record to DB
       const call = data?.call;
       if (call) {
+        // Save initial call record — transcript/recording will be populated later via webhook or polling
         await supabase.from("calls").insert({
           lead_id: lead.id,
-          transcript: call.transcript || "",
-          recording_url: call.recording_url || "",
-          duration_seconds: call.duration_seconds || 0,
-          detected_intent: call.call_analysis?.custom_analysis_data?.intent || null,
-          sentiment_score: call.call_analysis?.custom_analysis_data?.sentiment
-            ? Math.round(call.call_analysis.custom_analysis_data.sentiment * 100)
-            : null,
+          transcript: "",
+          recording_url: "",
+          duration_seconds: 0,
+          detected_intent: null,
+          sentiment_score: null,
         });
 
-        // Update lead status
         onLeadStatusUpdate?.(lead.id, "status", "Called");
       }
 
@@ -71,7 +69,6 @@ export const useAutoDialer = (
   };
 
   const startDialing = useCallback(async (leads: Lead[]) => {
-    // Filter only callable leads (have phone, consent, and are waiting)
     const callable = leads.filter(
       (l) => l.phone && l.consent && l.status !== "Called" && l.status !== "Do Not Call"
     );
