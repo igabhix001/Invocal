@@ -1,3 +1,4 @@
+import AudioWaveformPlayer from "@/components/AudioWaveformPlayer";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -1028,24 +1029,13 @@ const CallHistory = () => {
                 </div>
               )}
 
-              {selected.recording_url && selected.recording_url.trim() !== "" && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-medium flex items-center gap-1.5"><Play className="h-3.5 w-3.5" />Recording</p>
-                    <Button size="sm" variant="outline" asChild>
-                      <a href={selected.recording_url} download target="_blank" rel="noopener noreferrer">
-                        <Download className="h-3.5 w-3.5 mr-1" />Download
-                      </a>
-                    </Button>
-                  </div>
-                  <audio controls className="w-full h-10" preload="none" key={selected.recording_url}>
-                    <source src={selected.recording_url} />
-                    Your browser does not support audio playback.
-                  </audio>
-                </div>
-              )}
-
-              {selected.transcript && selected.transcript.trim() !== "" ? (
+              {selected.recording_url && selected.recording_url.trim() !== "" ? (
+                <AudioWaveformPlayer
+                  src={selected.recording_url}
+                  transcript={selected.transcript}
+                  durationSeconds={selected.duration_seconds || undefined}
+                />
+              ) : selected.transcript && selected.transcript.trim() !== "" ? (
                 <div className="space-y-1">
                   <p className="text-xs font-medium flex items-center gap-1.5"><FileText className="h-3.5 w-3.5" />Transcript</p>
                   <pre className="text-sm whitespace-pre-wrap leading-relaxed text-foreground/90 bg-muted/50 rounded-lg p-3 max-h-60 overflow-y-auto">
