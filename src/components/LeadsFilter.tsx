@@ -130,7 +130,7 @@ const LeadsFilter = ({
       </Select>
 
       <Select value={consentFilter} onValueChange={onConsentFilterChange}>
-        <SelectTrigger className="w-[140px] h-9 text-sm">
+        <SelectTrigger className="w-[130px] h-8 text-xs">
           <SelectValue placeholder="Consent" />
         </SelectTrigger>
         <SelectContent>
