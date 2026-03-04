@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useMemo } from "react";
+import { useAutoDialer } from "@/hooks/useAutoDialer";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import DashboardLayout from "@/components/DashboardLayout";
@@ -37,7 +38,8 @@ const Index = () => {
   const [showAI, setShowAI] = useState(false);
   const [importPickerOpen, setImportPickerOpen] = useState(false);
   const [importListId, setImportListId] = useState("");
-  const [isCalling, setIsCalling] = useState(false);
+
+  const autoDialer = useAutoDialer((id, field, value) => updateLead(id, field as keyof Lead, value));
 
   // Fetch lists and list members
   const { data: lists } = useQuery({
@@ -203,15 +205,21 @@ const Index = () => {
   const headerActions = (
     <div className="flex items-center gap-2">
       <Button
-        variant={isCalling ? "destructive" : "default"}
+        variant={autoDialer.status.isDialing ? "destructive" : "default"}
         size="sm"
         className="gap-1.5"
-        onClick={() => setIsCalling(!isCalling)}
+        onClick={() => {
+          if (autoDialer.status.isDialing) {
+            autoDialer.stopDialing();
+          } else {
+            autoDialer.startDialing(filteredLeads);
+          }
+        }}
       >
-        {isCalling ? (
+        {autoDialer.status.isDialing ? (
           <>
             <span className="h-2.5 w-2.5 rounded-full bg-primary-foreground animate-pulse" />
-            Stop Calling
+            Stop ({autoDialer.status.callsCompleted}/{autoDialer.status.totalLeads})
           </>
         ) : (
           <>
@@ -238,6 +246,18 @@ const Index = () => {
   return (
     <DashboardLayout title="Contacts" subtitle={`${leads.length} total contacts · ${inListsCount} in lists`} actions={headerActions}>
       <AnalyticsBar leads={leads} />
+      {autoDialer.status.isDialing && autoDialer.status.currentLead && (
+        <div className="flex items-center gap-3 px-4 py-2 bg-primary/10 border-b border-primary/20 text-sm">
+          <Phone className="h-4 w-4 text-primary animate-pulse" />
+          <span className="font-medium">
+            Calling {autoDialer.status.currentLead.firstName} {autoDialer.status.currentLead.lastName}
+          </span>
+          <span className="text-muted-foreground">({autoDialer.status.currentLead.phone})</span>
+          <span className="ml-auto text-muted-foreground">
+            {autoDialer.status.callsCompleted + autoDialer.status.callsFailed + 1} of {autoDialer.status.totalLeads}
+          </span>
+        </div>
+      )}
       <div className="flex items-center gap-3 px-4 py-2.5 bg-card border-b border-border flex-wrap">
         <LeadsFilter
           search={search} onSearchChange={setSearch}
