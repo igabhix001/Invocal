@@ -1,44 +1,83 @@
 
 
-## Finding AI Agent Leads and Booked Appointments
+## Agency View & Sub-Accounts — GHL-Style Multi-Tenant Architecture
 
-Right now, the AI agent creates leads with `reason: 'Booked via AI agent call'` and calendar events with `booking_source: 'ai_agent'`. The Source filter on the Contacts page already filters by "AI Agent" by checking the `reason` field for that text. However, this approach is fragile and there is no way to see which leads actually have calendar bookings.
+This is a significant architectural addition. Currently, the app has a flat model: each user owns their own data. To replicate GHL's Agency/Sub-Account pattern, we need a multi-tenant layer on top.
 
-Here is what needs to change:
+### Concept
 
-### 1. Add a `source` column to leads table
-Instead of inferring source from the `reason` text, add a proper `source` column (`text`, default `'manual'`). Update the AI agent booking function to set `source: 'ai_agent'` when creating leads. Backfill existing leads where reason contains "ai agent".
+- **Agency**: The top-level owner (admin). Sees all sub-accounts, aggregate metrics, and can impersonate/switch into any sub-account.
+- **Sub-Account**: An isolated workspace (essentially a "team" or "client account") with its own leads, campaigns, calls, calendar, settings, etc. Each sub-account can have its own users.
 
-**Database migration:**
-- Add `source` column to `leads` (default `'manual'`)
-- Backfill: set `source = 'ai_agent'` where `reason ILIKE '%ai agent%'`, `source = 'csv'` where `reason ILIKE '%csv%'`
+### Database Changes
 
-### 2. Add a `has_booking` indicator to the Contacts table
-Join `calendar_events` (where `booked_by_lead_id = lead.id` and `is_booking = true`) to show a calendar badge on leads that have appointments booked.
+**New tables:**
 
-**File: `src/hooks/useLeads.ts`** — Fetch lead bookings from `calendar_events` or expose a `hasBooking` flag derived from a separate query.
-
-**File: `src/pages/Index.tsx`** — Query `calendar_events` where `is_booking = true`, build a `leadHasBooking` map, pass to table. Add a "Booked" filter option to the Source dropdown.
-
-### 3. Update Source filter to use the new column
-**File: `src/pages/Index.tsx`** — Change `filteredLeads` to check `lead.source` instead of parsing `reason`. Add a `"booked"` source option that cross-references calendar events.
-
-**File: `src/components/LeadsFilter.tsx`** — Add "Booked (Calendar)" option to the Source dropdown.
-
-### 4. Show booking badge in the table
-**File: `src/components/LeadsTable.tsx`** — Add a small calendar icon or "Booked" badge next to the lead name or status when `leadHasBooking[lead.id]` is true. Clicking it navigates to the Calendar page.
-
-### 5. Update the AI agent edge function
-**File: `supabase/functions/retell-booking/index.ts`** — Set `source: 'ai_agent'` when inserting new leads.
-
-### Summary of changes
-
-| File | Change |
+| Table | Purpose |
 |---|---|
-| DB migration | Add `source` column to leads, backfill |
-| `supabase/functions/retell-booking/index.ts` | Set `source: 'ai_agent'` on lead insert |
-| `src/pages/Index.tsx` | Query calendar bookings, build booking map, update source filter logic |
-| `src/components/LeadsFilter.tsx` | Add "Booked (Calendar)" option to Source dropdown |
-| `src/components/LeadsTable.tsx` | Show booking badge on leads with calendar appointments |
-| `src/hooks/useLeads.ts` | Include `source` field in Lead type |
+| `agencies` | Agency entity (id, owner_user_id, name, logo_url, created_at) |
+| `sub_accounts` | Sub-accounts under an agency (id, agency_id, name, status, settings jsonb, created_at) |
+| `sub_account_members` | Maps users to sub-accounts with a role (id, sub_account_id, user_id, role, created_at) |
+
+**Modify existing tables:**
+- Add `sub_account_id` (nullable, uuid) to: `leads`, `calls`, `campaigns`, `contact_lists`, `calendar_events`, `tags`, `filter_presets`, `email_templates`, `voicemail_templates`, `workflows`, `triggers`, `dnc_numbers`, `sms_messages`
+- Backfill: create a default sub-account for the current agency, assign all existing data to it
+
+**RLS updates:**
+- All data tables get an additional RLS check: user must be a member of the sub-account that owns the row
+- Security definer function: `is_sub_account_member(_user_id uuid, _sub_account_id uuid)` and `is_agency_owner(_user_id uuid, _agency_id uuid)`
+
+### New Pages
+
+| Route | Page | Description |
+|---|---|---|
+| `/agency` | AgencyDashboard | Aggregate metrics across all sub-accounts, list of sub-accounts with KPIs |
+| `/agency/accounts` | SubAccountsList | Grid/table of all sub-accounts with search, status, lead count, call count |
+| `/agency/accounts/:id` | SubAccountDetail | View/edit a single sub-account's settings, members, and quick stats |
+
+### UI Changes
+
+1. **Account Switcher** — Add a dropdown to the sidebar header (below the brand) that shows the current sub-account name and lets agency owners switch between sub-accounts. Regular users see only their assigned account.
+
+2. **Agency View page** — Top-level dashboard with:
+   - Total sub-accounts, total leads, total calls, total revenue across all accounts
+   - Sub-account cards showing name, status (active/paused), lead count, call count, last activity
+   - Quick actions: create new sub-account, switch into account
+
+3. **Sub-Account Detail** — Settings for a single sub-account:
+   - Name, status, timezone, AI agent config
+   - Member management (invite users, set roles within the sub-account)
+   - Usage stats specific to that account
+
+### Data Flow
+
+- A React context (`SubAccountContext`) holds the currently active `sub_account_id`
+- All data-fetching hooks (`useLeads`, `useCalls`, etc.) filter by the active sub-account
+- Agency owners can set the active sub-account via the switcher; this re-fetches all data
+- When creating new records (leads, calls, etc.), `sub_account_id` is automatically set from context
+
+### Files to Create/Change
+
+| File | Action |
+|---|---|
+| DB migration | Create `agencies`, `sub_accounts`, `sub_account_members` tables; add `sub_account_id` to data tables; RLS policies |
+| `src/hooks/useSubAccount.tsx` | New context + provider for active sub-account |
+| `src/components/AccountSwitcher.tsx` | New dropdown component for sidebar |
+| `src/components/AppSidebar.tsx` | Add AccountSwitcher + Agency nav items |
+| `src/pages/AgencyDashboard.tsx` | New page — aggregate view |
+| `src/pages/SubAccountsList.tsx` | New page — list all sub-accounts |
+| `src/pages/SubAccountDetail.tsx` | New page — single sub-account settings |
+| `src/App.tsx` | Add routes, wrap with SubAccountProvider |
+| `src/hooks/useLeads.ts` | Filter by active sub_account_id |
+| `src/pages/Index.tsx` | Pass sub_account_id to queries |
+| All data-fetching pages | Include sub_account_id in queries and inserts |
+
+### Implementation Order
+
+1. Database migration (tables + columns + RLS)
+2. SubAccountContext provider + AccountSwitcher component
+3. Agency Dashboard + Sub-Accounts List pages
+4. Sub-Account Detail page with member management
+5. Update all data hooks to filter by active sub-account
+6. Update sidebar navigation with agency section + switcher
 
