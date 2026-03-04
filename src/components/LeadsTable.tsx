@@ -615,6 +615,29 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
+      {/* Top toolbar with manage fields + pagination */}
+      <div className="flex items-center gap-3 px-4 py-1.5 bg-card border-b border-border shrink-0">
+        <ManageFieldsDialog columns={ALL_COLUMNS} visible={visibleColumns} onChange={setVisibleColumns} />
+        <Badge variant="outline" className="text-xs font-medium bg-primary/5 text-primary border-primary/20">
+          contacts
+        </Badge>
+        <span className="text-xs text-muted-foreground">
+          {leads.length.toLocaleString()} total
+        </span>
+        {totalPages > 1 && (
+          <div className="flex items-center gap-1.5 ml-auto">
+            <Button variant="ghost" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span className="text-xs text-muted-foreground min-w-[80px] text-center">
+              Page {page + 1} of {totalPages}
+            </span>
+            <Button variant="ghost" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
+      </div>
       {/* Bulk actions bar */}
       {hasSelection && (
         <div className="flex items-center gap-3 px-4 py-2 bg-primary/5 border-b border-primary/20 text-sm">
@@ -770,7 +793,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
         </table>
       </div>
 
-      {/* Bottom bar with pagination + column toggle */}
+      {/* Bottom bar */}
       <div className="flex items-center gap-3 px-4 py-2 bg-card border-t border-border">
         <button
           className="text-muted-foreground hover:text-primary text-lg leading-none transition-colors"
@@ -779,35 +802,9 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
         >
           +
         </button>
-        <Badge variant="outline" className="text-xs font-medium bg-primary/5 text-primary border-primary/20">
-          contacts
-        </Badge>
-        <span className="text-xs text-muted-foreground">
-          {leads.length.toLocaleString()} total
+        <span className="text-xs text-muted-foreground ml-auto">
+          {selected ? `${columns[selected.col]?.label || ""} · Row ${selected.row + 1}` : ""}
         </span>
-
-        {/* Column visibility toggle */}
-        <ManageFieldsDialog columns={ALL_COLUMNS} visible={visibleColumns} onChange={setVisibleColumns} />
-
-        {totalPages > 1 && (
-          <div className="flex items-center gap-1.5 ml-auto">
-            <Button variant="ghost" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <span className="text-xs text-muted-foreground min-w-[80px] text-center">
-              Page {page + 1} of {totalPages}
-            </span>
-            <Button variant="ghost" size="icon" className="h-7 w-7" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        )}
-
-        {totalPages <= 1 && (
-          <span className="text-xs text-muted-foreground ml-auto">
-            {selected ? `${columns[selected.col]?.label || ""} · Row ${selected.row + 1}` : ""}
-          </span>
-        )}
       </div>
 
       {/* Assign to List dialog */}
