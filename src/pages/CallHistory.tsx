@@ -53,7 +53,7 @@ const sortableColumns: Record<string, SortKey> = {
   aiScore: "aiScore",
 };
 
-const columns = [
+const CALL_HISTORY_COLUMNS = [
   { key: "firstName", label: "First Name", width: "w-28" },
   { key: "lastName", label: "Last Name", width: "w-28" },
   { key: "phone", label: "Phone", width: "w-32" },
@@ -63,16 +63,18 @@ const columns = [
   { key: "date", label: "Date", width: "w-32" },
   { key: "duration", label: "Duration", width: "w-20" },
   { key: "intent", label: "Intent", width: "w-28" },
-  { key: "sentiment", label: "Sentiment", width: "w-24" },
-  { key: "quality", label: "Quality", width: "w-20" },
-  { key: "aiScore", label: "AI Score", width: "w-20" },
-  { key: "summary", label: "AI Summary", width: "w-48" },
-  { key: "note", label: "Note", width: "w-48" },
-  { key: "reached", label: "Reached?", width: "w-24" },
-  { key: "interested", label: "Interested?", width: "w-24" },
-  { key: "disposition", label: "Disposition", width: "w-28" },
+  { key: "sentiment", label: "Sentiment", width: "w-24", defaultVisible: false },
+  { key: "quality", label: "Quality", width: "w-20", defaultVisible: false },
+  { key: "aiScore", label: "AI Score", width: "w-20", defaultVisible: false },
+  { key: "summary", label: "AI Summary", width: "w-48", defaultVisible: false },
+  { key: "note", label: "Note", width: "w-48", defaultVisible: false },
+  { key: "reached", label: "Reached?", width: "w-24", defaultVisible: false },
+  { key: "interested", label: "Interested?", width: "w-24", defaultVisible: false },
+  { key: "disposition", label: "Disposition", width: "w-28", defaultVisible: false },
   { key: "recording", label: "Recording", width: "w-20" },
 ];
+
+const columns = CALL_HISTORY_COLUMNS;
 
 const allColumnKeys = new Set(columns.map(c => c.key));
 
