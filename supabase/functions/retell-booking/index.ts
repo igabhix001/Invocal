@@ -185,6 +185,14 @@ serve(async (req) => {
 
       if (insertErr) throw insertErr;
 
+      // Log the booking as an audit note
+      await supabase.from('audit_logs').insert({
+        user_id,
+        action: `AI Agent booked appointment: "${eventTitle}" on ${date} at ${start_time}`,
+        target: event?.id || null,
+        level: 'info',
+      });
+
       return new Response(JSON.stringify({
         success: true,
         message: `Your appointment has been booked for ${date} at ${start_time}. You're all set!`,

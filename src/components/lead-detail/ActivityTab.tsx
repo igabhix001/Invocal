@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Phone, MessageSquare, Calendar, Clock } from "lucide-react";
+import { Phone, MessageSquare, Calendar, Clock, FileText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 interface ActivityItem {
   id: string;
-  type: "call" | "sms" | "event";
+  type: "call" | "sms" | "event" | "note";
   timestamp: string;
   summary: string;
   meta?: string;
@@ -15,12 +15,14 @@ const iconMap = {
   call: Phone,
   sms: MessageSquare,
   event: Calendar,
+  note: FileText,
 };
 
 const colorMap = {
   call: "text-primary",
   sms: "text-blue-500",
   event: "text-orange-500",
+  note: "text-muted-foreground",
 };
 
 const ActivityTab = ({ leadId }: { leadId: string }) => {
@@ -29,10 +31,11 @@ const ActivityTab = ({ leadId }: { leadId: string }) => {
 
   useEffect(() => {
     const fetch = async () => {
-      const [callsRes, smsRes, eventsRes] = await Promise.all([
+      const [callsRes, smsRes, eventsRes, auditRes] = await Promise.all([
         supabase.from("calls").select("id, created_at, duration_seconds, direction").eq("lead_id", leadId),
         supabase.from("sms_messages").select("id, created_at, body, direction").eq("lead_id", leadId),
         supabase.from("calendar_events").select("id, start_time, title, event_type").eq("lead_id", leadId),
+        supabase.from("audit_logs").select("id, created_at, action, level").eq("target", leadId),
       ]);
 
       const merged: ActivityItem[] = [
@@ -56,6 +59,13 @@ const ActivityTab = ({ leadId }: { leadId: string }) => {
           timestamp: e.start_time,
           summary: e.title,
           meta: e.event_type || undefined,
+        })),
+        ...(auditRes.data || []).map((a) => ({
+          id: a.id,
+          type: "note" as const,
+          timestamp: a.created_at,
+          summary: a.action,
+          meta: a.level || undefined,
         })),
       ];
 

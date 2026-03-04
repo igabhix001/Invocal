@@ -82,11 +82,18 @@ const CalendarPage = () => {
   const saveEvent = async () => {
     if (!user || !title.trim() || !startTime) return;
     setSaving(true);
-    const { error } = await supabase.from("calendar_events").insert({
+    const { data: evt, error } = await supabase.from("calendar_events").insert({
       title, event_type: eventType, start_time: startTime, end_time: endTime || null, user_id: user.id,
-    });
+    }).select("id").single();
     setSaving(false);
     if (error) { toast.error(error.message); return; }
+    // Log the event creation
+    await supabase.from("audit_logs").insert({
+      user_id: user.id,
+      action: `Created calendar event: "${title}" (${eventType}) at ${new Date(startTime).toLocaleString()}`,
+      target: evt?.id || null,
+      level: "info",
+    });
     toast.success("Event created");
     closeDialog();
     fetchEvents();

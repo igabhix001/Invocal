@@ -71,6 +71,7 @@ const ActiveCalls = () => {
   /* Transfer state */
   const [transferDialogOpen, setTransferDialogOpen] = useState(false);
   const [transferCallId, setTransferCallId] = useState<string | null>(null);
+  const [transferLeadId, setTransferLeadId] = useState<string | null>(null);
   const [transferNumber, setTransferNumber] = useState("");
   const [transferring, setTransferring] = useState(false);
 
@@ -208,7 +209,13 @@ const ActiveCalls = () => {
     setTransferring(true);
     try {
       const { data, error } = await supabase.functions.invoke("retell-transfer", {
-        body: { call_id: transferCallId, transfer_number: transferNumber },
+        body: {
+          call_id: transferCallId,
+          transfer_number: transferNumber,
+          user_id: (await supabase.auth.getUser()).data.user?.id,
+          lead_id: transferLeadId,
+          transfer_label: transferNumber,
+        },
       });
       if (error || data?.error) throw new Error(data?.error || error?.message);
       toast.success("Call transferred successfully");
@@ -455,6 +462,7 @@ const ActiveCalls = () => {
                               className="gap-1 h-7 text-xs"
                               onClick={() => {
                                 setTransferCallId(call.retell_call_id);
+                                setTransferLeadId(call.lead_id || null);
                                 setTransferDialogOpen(true);
                               }}
                               disabled={call.status !== "in-progress"}
