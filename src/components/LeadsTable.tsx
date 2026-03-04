@@ -122,8 +122,9 @@ const ALL_COLUMNS = [
 ];
 
 const EMPTY_NEW_LEAD = {
-  firstName: "", lastName: "", phone: "", reason: "",
-  consent: true, status: "Waiting",
+  firstName: "", lastName: "", phone: "", email: "", companyName: "", title: "",
+  website: "", companyType: "", companyState: "", linkedinUrl: "", directPhone2: "",
+  reason: "", consent: true, status: "Waiting",
   reached: "", interested: "", timePreference: "", followUp: "", note: "",
 };
 
