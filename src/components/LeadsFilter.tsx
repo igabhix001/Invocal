@@ -232,7 +232,7 @@ const LeadsFilter = ({
       {onSentimentRangeChange && (
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" size="sm" className={cn("h-9 gap-1.5 text-sm", hasSentimentFilter && "border-primary text-primary")}>
+            <Button variant="outline" size="sm" className={cn("h-8 gap-1.5 text-xs", hasSentimentFilter && "border-primary text-primary")}>
               <Activity className="h-3.5 w-3.5" />
               {hasSentimentFilter ? `Sentiment: ${sentimentRange![0] ?? "0"}–${sentimentRange![1] ?? "100"}` : "Sentiment"}
             </Button>
