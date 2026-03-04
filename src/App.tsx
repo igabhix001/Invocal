@@ -31,7 +31,7 @@ import SmsTexting from "./pages/SmsTexting";
 import EmailTemplates from "./pages/EmailTemplates";
 import CalendarPage from "./pages/CalendarPage";
 import FollowUps from "./pages/FollowUps";
-import AiAgents from "./pages/AiAgents";
+
 import Workflows from "./pages/Workflows";
 import Triggers from "./pages/Triggers";
 import Training from "./pages/Training";
@@ -111,7 +111,7 @@ const App = () => (
             <Route path="/email-templates" element={<P><EmailTemplates /></P>} />
             <Route path="/calendar" element={<P><CalendarPage /></P>} />
             <Route path="/follow-ups" element={<P><FollowUps /></P>} />
-            <Route path="/ai-agents" element={<P><AiAgents /></P>} />
+            <Route path="/ai-agents" element={<Navigate to="/retell" replace />} />
             <Route path="/retell" element={<P><RetellDashboard /></P>} />
             <Route path="/workflows" element={<P><Workflows /></P>} />
             <Route path="/triggers" element={<P><Triggers /></P>} />
