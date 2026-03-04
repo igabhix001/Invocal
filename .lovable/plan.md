@@ -1,40 +1,44 @@
 
 
-## Contacts Dashboard — Remaining Enhancements
+## Finding AI Agent Leads and Booked Appointments
 
-Five gaps identified in the last audit. Here is the plan to address each:
+Right now, the AI agent creates leads with `reason: 'Booked via AI agent call'` and calendar events with `booking_source: 'ai_agent'`. The Source filter on the Contacts page already filters by "AI Agent" by checking the `reason` field for that text. However, this approach is fragile and there is no way to see which leads actually have calendar bookings.
 
-### 1. Sentiment Range Filter
-Add a sentiment range filter popover to `LeadsFilter.tsx` (same pattern as AI Score filter), with min/max inputs 0–100. Wire into `Index.tsx` with `sentimentRange` state and apply in `filteredLeads` memo against `lead.lastCallSentiment`.
+Here is what needs to change:
 
-### 2. Inline Note Editing UX
-In `LeadsTable.tsx`, replace the raw single-line input for the "note" column edit with a popover containing a `<textarea>` for multi-line editing. Triggered on double-click or Enter, with Save/Cancel buttons.
+### 1. Add a `source` column to leads table
+Instead of inferring source from the `reason` text, add a proper `source` column (`text`, default `'manual'`). Update the AI agent booking function to set `source: 'ai_agent'` when creating leads. Backfill existing leads where reason contains "ai agent".
 
-### 3. Row Detail Preview (Hover Card)
-Add a `HoverCard` on the first name column in `LeadsTable.tsx` that shows a quick preview: full name, phone, status, AI score, sentiment, last call date, AI summary, and tags — without navigating away.
+**Database migration:**
+- Add `source` column to `leads` (default `'manual'`)
+- Backfill: set `source = 'ai_agent'` where `reason ILIKE '%ai agent%'`, `source = 'csv'` where `reason ILIKE '%csv%'`
 
-### 4. Saved Filter Presets
-- Create a new database table `filter_presets` with columns: `id`, `user_id`, `name`, `filters` (jsonb), `created_at`.
-- In `Index.tsx`, add a "Save Preset" button that serializes the current filter state to JSON and stores it.
-- Add a "Presets" dropdown that lists saved presets and applies them on click.
+### 2. Add a `has_booking` indicator to the Contacts table
+Join `calendar_events` (where `booked_by_lead_id = lead.id` and `is_booking = true`) to show a calendar badge on leads that have appointments booked.
 
-### 5. Column Reordering (Skip)
-Drag-and-drop column reordering requires a DnD library and significant complexity for marginal value. Recommend skipping this for now.
+**File: `src/hooks/useLeads.ts`** — Fetch lead bookings from `calendar_events` or expose a `hasBooking` flag derived from a separate query.
 
----
+**File: `src/pages/Index.tsx`** — Query `calendar_events` where `is_booking = true`, build a `leadHasBooking` map, pass to table. Add a "Booked" filter option to the Source dropdown.
 
-### Files to change
+### 3. Update Source filter to use the new column
+**File: `src/pages/Index.tsx`** — Change `filteredLeads` to check `lead.source` instead of parsing `reason`. Add a `"booked"` source option that cross-references calendar events.
 
-| File | Changes |
+**File: `src/components/LeadsFilter.tsx`** — Add "Booked (Calendar)" option to the Source dropdown.
+
+### 4. Show booking badge in the table
+**File: `src/components/LeadsTable.tsx`** — Add a small calendar icon or "Booked" badge next to the lead name or status when `leadHasBooking[lead.id]` is true. Clicking it navigates to the Calendar page.
+
+### 5. Update the AI agent edge function
+**File: `supabase/functions/retell-booking/index.ts`** — Set `source: 'ai_agent'` when inserting new leads.
+
+### Summary of changes
+
+| File | Change |
 |---|---|
-| `src/components/LeadsFilter.tsx` | Add sentiment range filter popover (Brain icon pattern) |
-| `src/pages/Index.tsx` | Add `sentimentRange` state, wire to filter + `filteredLeads` memo; add filter preset save/load UI + logic |
-| `src/components/LeadsTable.tsx` | Note column: popover textarea edit; First name column: HoverCard preview |
-| **DB migration** | Create `filter_presets` table with RLS policies for user-owned rows |
-
-### Technical notes
-- Sentiment filter follows the exact same Popover + min/max Input pattern as the AI Score filter
-- HoverCard uses `@radix-ui/react-hover-card` (already installed)
-- Filter presets store `{ search, statusFilter, consentFilter, tagFilter, listFilter, aiScoreRange, sentimentRange, dateRange }` as JSONB
-- RLS: users can only CRUD their own presets (`auth.uid() = user_id`)
+| DB migration | Add `source` column to leads, backfill |
+| `supabase/functions/retell-booking/index.ts` | Set `source: 'ai_agent'` on lead insert |
+| `src/pages/Index.tsx` | Query calendar bookings, build booking map, update source filter logic |
+| `src/components/LeadsFilter.tsx` | Add "Booked (Calendar)" option to Source dropdown |
+| `src/components/LeadsTable.tsx` | Show booking badge on leads with calendar appointments |
+| `src/hooks/useLeads.ts` | Include `source` field in Lead type |
 
