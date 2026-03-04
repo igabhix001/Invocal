@@ -13,6 +13,8 @@ import {
   History,
   Mic,
   Voicemail,
+  PhoneCall,
+  Radio,
   
   List,
   Tag,
@@ -61,6 +63,8 @@ const coreOps = [
   { title: "Contacts", url: "/", icon: Users },
   { title: "Campaigns", url: "/campaigns", icon: Megaphone },
   { title: "Call History", url: "/call-history", icon: History },
+  { title: "Call Queue", url: "/call-queue", icon: PhoneCall },
+  { title: "Active Calls", url: "/active-calls", icon: Radio },
   { title: "Voicemail Drops", url: "/voicemail-drops", icon: Voicemail },
 ];
 

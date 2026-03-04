@@ -68,6 +68,7 @@ const columns = [
   { key: "note", label: "Note", width: "w-48" },
   { key: "reached", label: "Reached?", width: "w-24" },
   { key: "interested", label: "Interested?", width: "w-24" },
+  { key: "disposition", label: "Disposition", width: "w-28" },
   { key: "recording", label: "Recording", width: "w-20" },
 ];
 
@@ -549,6 +550,27 @@ const CallHistory = () => {
         return <td key={col.key} className={`${cellBase} text-muted-foreground`}>{lead?.reached || <span className="text-muted-foreground/30">—</span>}</td>;
       case "interested":
         return <td key={col.key} className={`${cellBase} text-muted-foreground`}>{lead?.interested || <span className="text-muted-foreground/30">—</span>}</td>;
+      case "disposition": {
+        const dispColors: Record<string, string> = {
+          interested: "bg-green-500/10 text-green-600",
+          not_interested: "bg-red-500/10 text-red-600",
+          callback: "bg-blue-500/10 text-blue-600",
+          voicemail: "bg-yellow-500/10 text-yellow-600",
+          wrong_number: "bg-orange-500/10 text-orange-600",
+          no_answer: "bg-muted text-muted-foreground",
+          busy: "bg-muted text-muted-foreground",
+          dnc: "bg-destructive/10 text-destructive",
+        };
+        return (
+          <td key={col.key} className={cellBase}>
+            {c.disposition ? (
+              <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium capitalize ${dispColors[c.disposition] || "bg-muted text-muted-foreground"}`}>
+                {c.disposition.replace(/_/g, " ")}
+              </span>
+            ) : <span className="text-muted-foreground/30">—</span>}
+          </td>
+        );
+      }
       case "recording":
         return (
           <td key={col.key} className={`${cellBase} text-center`}>

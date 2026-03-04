@@ -48,7 +48,7 @@ export const useAutoDialer = (
 
       const call = data?.call;
       if (call) {
-        // Save initial call record — transcript/recording will be populated later via webhook or polling
+        // Save initial call record with retell_call_id for webhook matching
         await supabase.from("calls").insert({
           lead_id: lead.id,
           transcript: "",
@@ -56,6 +56,8 @@ export const useAutoDialer = (
           duration_seconds: 0,
           detected_intent: null,
           sentiment_score: null,
+          retell_call_id: call.call_id || null,
+          call_status: "initiated",
         });
 
         onLeadStatusUpdate?.(lead.id, "status", "Called");
