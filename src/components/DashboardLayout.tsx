@@ -1,3 +1,4 @@
+import * as React from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 
@@ -7,8 +8,6 @@ interface DashboardLayoutProps {
   subtitle?: string;
   actions?: React.ReactNode;
 }
-
-import * as React from "react";
 
 const DashboardLayout = React.forwardRef<HTMLDivElement, DashboardLayoutProps>(
   ({ children, title, subtitle, actions }, ref) => {
