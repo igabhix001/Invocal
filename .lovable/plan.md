@@ -1,33 +1,55 @@
 
 
-## Warm Leads Tab -- What's Not Fully "Turned On"
+## Active Calls Dashboard — Missing Features
 
-After reviewing the current implementation and live data, here is what is working vs what is effectively inactive:
+After reviewing the full implementation, here is what is currently missing or incomplete:
 
-### Currently Working
-- Lead filtering by **AI Score >= 70** and **Interested = "Yes"** -- these work and are pulling real data (e.g. Nancy Morin with score 85)
-- Stats bar, table columns (name, phone, company, status, signals, calls, notes)
-- Navigation from sidebar and click-through to lead detail
+### 1. Listen-In / Call Monitoring (Barge/Whisper)
+The dashboard has no ability for a supervisor to silently listen to an active call. This is the core "listen in" feature. Retell's API supports monitor modes — we would add a **Listen** button per call row that opens an audio stream so a manager can hear the conversation live without the caller knowing.
 
-### Not Yet Producing Data (Appears "Off")
+### 2. Mute/Unmute Control
+The `Mic`/`MicOff` icons are imported but never used. There is no mute toggle on active call rows.
 
-1. **Bookings signal** -- The query checks `calendar_events.is_booking = true` and `booked_by_lead_id`, but the live data shows zero calendar events with bookings. This means the "Has Booking" badge will never appear until a booking is actually created via the booking page or Retell. This is data-dependent, not a code bug.
+### 3. Call Whisper
+Related to listen-in — the ability for a supervisor to speak only to the agent (not the caller). This is a step beyond listen-in.
 
-2. **Live Transfer signal** -- The query checks `audit_logs` for actions containing "warm transfer", but the live data shows zero matching audit log entries. The `retell-transfer` edge function does log transfers, but no transfers have been performed yet. Again data-dependent.
+### 4. Barge-In
+Allow a supervisor to join the call and speak to both parties.
 
-3. **Sentiment scores** -- All calls currently have `sentiment_score: null`. The sentiment column shows "—" for every lead. This would need the AI scoring/analysis step to populate `sentiment_score` on the `calls` table after a call completes.
+### 5. Live Sentiment Indicator
+No real-time sentiment signal on each call row (e.g., green/yellow/red indicator based on transcript analysis).
 
-4. **Recordings** -- All calls have `recording_url: ""` (empty string). The "Has Recording" stat is always 0 and the Play button never appears. Retell would need to provide recording URLs via the webhook for this to populate.
+### 6. Call Recording Toggle
+No ability to start/stop recording mid-call.
 
-5. **Call disposition** -- All calls have `disposition: null`. The disposition badge under "Last Call" never shows.
+---
 
-6. **Detected intent** -- `detected_intent` is null on all calls. Not displayed in the table currently but is fetched.
+## Implementation Plan
 
-### Summary
+### Task 1: Add Listen-In button per call row
+- Add a **headphones icon button** to the actions column for each active call
+- Clicking it opens a "Listen-In" dialog with an `<audio>` element
+- Create a new edge function `retell-monitor-call` that calls Retell's API to get a monitor/listen stream URL
+- The dialog shows call info, a live audio player, and a "Stop Listening" button
 
-The Warm Leads page code is fully built. The features that appear "off" are because the underlying data hasn't been populated yet -- no bookings created, no warm transfers performed, no sentiment scores computed, and no recordings stored. These will activate automatically once the corresponding workflows (Retell calls with recordings, AI sentiment analysis, booking flows, warm transfers) produce real data.
+### Task 2: Add Mute/Unmute toggle
+- Add a `Mic`/`MicOff` toggle button to each call row's actions
+- Wire it to call `retell-cancel-call` or a new edge function that sends a mute command via Retell API
+- Track muted state locally per call
 
-### No Code Changes Needed
+### Task 3: Add Live Sentiment Indicator
+- Add a colored dot (green/yellow/red) to each call row
+- Use the live transcript data: when transcript updates, run a simple keyword-based sentiment check (positive/negative/neutral words)
+- Show tooltip with sentiment label on hover
 
-There are no code changes required to "turn on" these features. They will light up as data flows through the system.
+### Task 4: Add Whisper/Barge buttons (supervisor controls)
+- Add "Whisper" and "Barge" buttons next to Listen-In (only visible to admin users)
+- Whisper: opens audio connection where supervisor audio goes only to the agent
+- Barge: opens audio connection where supervisor joins both sides
+- These require corresponding Retell API calls via new edge functions
+
+### File Changes
+- **`src/pages/ActiveCalls.tsx`** — Add Listen-In, Mute, Whisper, Barge buttons and sentiment indicators to call rows; add Listen-In dialog with audio player
+- **`supabase/functions/retell-monitor-call/index.ts`** (new) — Edge function to initiate call monitoring via Retell API
+- **`supabase/functions/retell-mute-call/index.ts`** (new) — Edge function to toggle mute on a live call
 
