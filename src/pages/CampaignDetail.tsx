@@ -264,29 +264,50 @@ const CampaignDetail = () => {
 
         {/* Call Queue */}
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Call Queue</CardTitle></CardHeader>
+          <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <CardTitle className="text-sm">Call Queue</CardTitle>
+            <ColumnVisibilityToggle columns={CAMPAIGN_COLUMNS} visible={visibleCols} onChange={setVisibleCols} minimalSet={["name", "phone", "status", "called"]} />
+          </CardHeader>
           <CardContent>
             {queueLeads.length > 0 ? (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Phone</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Consent</TableHead>
-                    <TableHead>Called</TableHead>
+                    {isVisible("name") && <TableHead>Name</TableHead>}
+                    {isVisible("phone") && <TableHead>Phone</TableHead>}
+                    {isVisible("email") && <TableHead>Email</TableHead>}
+                    {isVisible("companyName") && <TableHead>Company</TableHead>}
+                    {isVisible("title") && <TableHead>Title</TableHead>}
+                    {isVisible("status") && <TableHead>Status</TableHead>}
+                    {isVisible("consent") && <TableHead>Consent</TableHead>}
+                    {isVisible("called") && <TableHead>Called</TableHead>}
+                    {isVisible("website") && <TableHead>Website</TableHead>}
+                    {isVisible("companyType") && <TableHead>Type</TableHead>}
+                    {isVisible("companyState") && <TableHead>State</TableHead>}
+                    {isVisible("linkedinUrl") && <TableHead>LinkedIn</TableHead>}
+                    {isVisible("directPhone2") && <TableHead>Phone 2</TableHead>}
+                    {isVisible("reason") && <TableHead>Reason</TableHead>}
+                    {isVisible("note") && <TableHead>Note</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {queueLeads.map((lead) => (
                     <TableRow key={lead.id}>
-                      <TableCell className="font-medium">{lead.firstName} {lead.lastName}</TableCell>
-                      <TableCell>{lead.phone}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="text-xs">{lead.status}</Badge>
-                      </TableCell>
-                      <TableCell>{lead.consent ? "✅" : "❌"}</TableCell>
-                      <TableCell>{calledIds.has(lead.id) ? "✅" : "—"}</TableCell>
+                      {isVisible("name") && <TableCell className="font-medium">{lead.firstName} {lead.lastName}</TableCell>}
+                      {isVisible("phone") && <TableCell>{lead.phone}</TableCell>}
+                      {isVisible("email") && <TableCell className="text-xs">{lead.email || "—"}</TableCell>}
+                      {isVisible("companyName") && <TableCell className="text-xs">{lead.companyName || "—"}</TableCell>}
+                      {isVisible("title") && <TableCell className="text-xs">{lead.title || "—"}</TableCell>}
+                      {isVisible("status") && <TableCell><Badge variant="outline" className="text-xs">{lead.status}</Badge></TableCell>}
+                      {isVisible("consent") && <TableCell>{lead.consent ? "✅" : "❌"}</TableCell>}
+                      {isVisible("called") && <TableCell>{calledIds.has(lead.id) ? "✅" : "—"}</TableCell>}
+                      {isVisible("website") && <TableCell className="text-xs">{lead.website || "—"}</TableCell>}
+                      {isVisible("companyType") && <TableCell className="text-xs">{lead.companyType || "—"}</TableCell>}
+                      {isVisible("companyState") && <TableCell className="text-xs">{lead.companyState || "—"}</TableCell>}
+                      {isVisible("linkedinUrl") && <TableCell className="text-xs max-w-[120px] truncate">{lead.linkedinUrl || "—"}</TableCell>}
+                      {isVisible("directPhone2") && <TableCell className="text-xs">{lead.directPhone2 || "—"}</TableCell>}
+                      {isVisible("reason") && <TableCell className="text-xs">{lead.reason || "—"}</TableCell>}
+                      {isVisible("note") && <TableCell className="text-xs">{lead.note || "—"}</TableCell>}
                     </TableRow>
                   ))}
                 </TableBody>
