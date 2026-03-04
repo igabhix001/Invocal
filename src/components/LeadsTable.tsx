@@ -159,7 +159,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
   const [sortDir, setSortDir] = useState<SortDir>("asc");
 
   // Column visibility
-  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(ALL_COLUMNS.map(c => c.key)));
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(ALL_COLUMNS.filter(c => (c as any).defaultVisible !== false).map(c => c.key)));
 
   // Bulk status
   const [bulkStatusOpen, setBulkStatusOpen] = useState(false);
