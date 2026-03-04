@@ -1,40 +1,45 @@
 
 
-## Problem
+## Plan: Add Missing Retell Call History Columns
 
-The `retell-monitor-call` edge function is calling `POST https://api.retellai.com/v2/create-web-call` with `{ call_id, monitor_mode }`, but the Retell `create-web-call` endpoint requires `agent_id` (not `call_id`) and does not accept `monitor_mode` as a parameter. This causes Retell to return a non-2xx error.
+### What's needed
+The user wants the Call History table to match Retell's call log fields exactly. Comparing the requested list against what exists:
 
-Retell AI does **not** expose a public API endpoint for listen-in/whisper/barge call monitoring. Their monitoring is only available through the Retell dashboard UI.
+| Requested Field | Current State | Action |
+|---|---|---|
+| Agent (Name) | Exists as "Agent Name" | Rename label to "Agent" |
+| Call ID | Exists as "Session ID" (retell_call_id) | Rename label to "Call ID", make visible by default |
+| Batch Call ID | Not in DB | Add column to DB + webhook + UI |
+| Type | Exists as "Channel Type" | Rename label to "Type" |
+| Duration | Exists | No change |
+| From | Exists | Make visible by default |
+| To | Exists | Make visible by default |
+| User Sentiment | Exists | No change |
+| Disconnection Reason | Exists as "End Reason" | Rename label to "Disconnection Reason" |
+| Call Status | Exists as "Session Status" | Rename label to "Call Status" |
+| Call Successful | Not in DB | Add column to DB + webhook + UI |
+| E2E Latency | Exists | Make visible by default |
+| Cost | Exists | No change |
 
-## Plan
+### Changes
 
-### 1. Replace the broken monitor approach with a Retell `get-call` polling approach
+**1. Database migration**
+- Add two columns to `calls` table:
+  - `batch_call_id text` (nullable)
+  - `call_successful boolean` (nullable)
 
-Since Retell doesn't offer a monitoring API, we should:
+**2. Webhook update** (`supabase/functions/retell-webhook/index.ts`)
+- Extract `batch_call_id` and `call_successful` from the Retell payload and include in the update payload.
 
-- **Remove the monitor edge function call** from the Listen-In/Whisper/Barge buttons
-- **Repurpose the monitor dialog** as a **live transcript viewer** that polls the Retell `GET /v2/get-call/{call_id}` endpoint to fetch the latest transcript and call status in real-time
-- This gives supervisors visibility into the call content without requiring audio streaming
-
-### 2. Update `retell-monitor-call` edge function
-
-Rewrite it to call `GET https://api.retellai.com/v2/get-call/{call_id}` instead of `POST create-web-call`. This fetches live call details including transcript, status, and sentiment.
-
-### 3. Update ActiveCalls.tsx monitor handler
-
-- `handleStartMonitor` will start a polling interval (every 3-5 seconds) that calls the updated edge function
-- The monitor dialog will display the live transcript streamed from the call
-- The Whisper/Barge buttons will show a tooltip explaining that audio monitoring requires the Retell dashboard
-- Listen-In becomes "Live View" — a read-only transcript viewer
-
-### 4. Simplify supervisor controls
-
-- **Listen-In** button becomes **Live View** (opens transcript polling dialog)
-- **Whisper** and **Barge** buttons get disabled with a tooltip: "Audio monitoring available via Retell dashboard"
-- Mute button remains as-is (uses the separate `retell-mute-call` function)
-
-### Files to change
-
-- `supabase/functions/retell-monitor-call/index.ts` — Rewrite to call `GET /v2/get-call/{call_id}` 
-- `src/pages/ActiveCalls.tsx` — Update monitor dialog to poll and display live transcript; rename Listen-In to Live View; disable Whisper/Barge with explanatory tooltips
+**3. Call History UI** (`src/pages/CallHistory.tsx`)
+- Rename column labels to match Retell naming:
+  - "Agent Name" → "Agent"
+  - "Session ID" → "Call ID"
+  - "Channel Type" → "Type"
+  - "End Reason" → "Disconnection Reason"
+  - "Session Status" → "Call Status"
+- Add two new column entries: "Batch Call ID" and "Call Successful"
+- Update default visibility: make Call ID, From, To, E2E Latency visible by default
+- Add render cases for the two new columns in the switch statement
+- Reorder columns to match the user's requested order
 
