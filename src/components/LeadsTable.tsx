@@ -136,6 +136,7 @@ const EMPTY_NEW_LEAD = {
   website: "", companyType: "", companyState: "", linkedinUrl: "", directPhone2: "",
   reason: "", consent: true, status: "Waiting",
   reached: "", interested: "", timePreference: "", followUp: "", note: "",
+  address: "", city: "", state: "", zip: "",
 };
 
 const SORTABLE_KEYS = new Set(["firstName", "lastName", "phone", "status", "aiScore", "lastCallSentiment", "lastCallDate", "reason", "consent", "reached", "interested"]);
