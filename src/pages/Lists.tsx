@@ -80,7 +80,7 @@ const Lists = () => {
 
   const del = useMutation({
     mutationFn: async (id: string) => { const { error } = await supabase.from("contact_lists").delete().eq("id", id); if (error) throw error; },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["contact-lists"] }); toast.success("List deleted"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["contact-lists"] }); qc.invalidateQueries({ queryKey: ["list-members"] }); qc.invalidateQueries({ queryKey: ["list-custom-fields"] }); qc.invalidateQueries({ queryKey: ["list-member-custom-values"] }); toast.success("List deleted"); },
     onError: (e: any) => toast.error(e.message),
   });
 
