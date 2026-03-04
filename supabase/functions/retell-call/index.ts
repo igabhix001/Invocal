@@ -88,6 +88,32 @@ serve(async (req) => {
       );
     }
 
+    // Track as active call if we have auth context
+    if (createData.call_id) {
+      const authHeader = req.headers.get('Authorization');
+      if (authHeader) {
+        const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+        const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+        const sb = createClient(supabaseUrl, supabaseKey);
+        
+        // Extract user_id from JWT
+        const anonSb = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!);
+        const token = authHeader.replace('Bearer ', '');
+        const { data: claims } = await anonSb.auth.getUser(token);
+        const userId = claims?.user?.id;
+        
+        if (userId) {
+          await sb.from('active_calls').insert({
+            retell_call_id: createData.call_id,
+            lead_id: metadata?.lead_id || null,
+            agent_id: retellAgentId,
+            phone_number: formattedPhone,
+            user_id: userId,
+          });
+        }
+      }
+    }
+
     // Return immediately — no polling. The client can check call status separately.
     return new Response(
       JSON.stringify({ success: true, call: createData }),

@@ -14,6 +14,50 @@ export type Database = {
   }
   public: {
     Tables: {
+      active_calls: {
+        Row: {
+          agent_id: string | null
+          created_at: string
+          id: string
+          lead_id: string | null
+          phone_number: string | null
+          retell_call_id: string
+          started_at: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          agent_id?: string | null
+          created_at?: string
+          id?: string
+          lead_id?: string | null
+          phone_number?: string | null
+          retell_call_id: string
+          started_at?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          agent_id?: string | null
+          created_at?: string
+          id?: string
+          lead_id?: string | null
+          phone_number?: string | null
+          retell_call_id?: string
+          started_at?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "active_calls_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agencies: {
         Row: {
           created_at: string
@@ -246,14 +290,17 @@ export type Database = {
       calls: {
         Row: {
           call_quality_score: number | null
+          call_status: string | null
           created_at: string
           detected_intent: string | null
           direction: string
+          disposition: string | null
           duration_seconds: number | null
           id: string
           intent_confidence: number | null
           lead_id: string
           recording_url: string | null
+          retell_call_id: string | null
           script_id: string | null
           sentiment_score: number | null
           sub_account_id: string | null
@@ -261,14 +308,17 @@ export type Database = {
         }
         Insert: {
           call_quality_score?: number | null
+          call_status?: string | null
           created_at?: string
           detected_intent?: string | null
           direction?: string
+          disposition?: string | null
           duration_seconds?: number | null
           id?: string
           intent_confidence?: number | null
           lead_id: string
           recording_url?: string | null
+          retell_call_id?: string | null
           script_id?: string | null
           sentiment_score?: number | null
           sub_account_id?: string | null
@@ -276,14 +326,17 @@ export type Database = {
         }
         Update: {
           call_quality_score?: number | null
+          call_status?: string | null
           created_at?: string
           detected_intent?: string | null
           direction?: string
+          disposition?: string | null
           duration_seconds?: number | null
           id?: string
           intent_confidence?: number | null
           lead_id?: string
           recording_url?: string | null
+          retell_call_id?: string | null
           script_id?: string | null
           sentiment_score?: number | null
           sub_account_id?: string | null

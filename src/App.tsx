@@ -48,6 +48,8 @@ import BookingPage from "./pages/BookingPage";
 import AgencyDashboard from "./pages/AgencyDashboard";
 import SubAccountsList from "./pages/SubAccountsList";
 import SubAccountDetail from "./pages/SubAccountDetail";
+import CallQueue from "./pages/CallQueue";
+import ActiveCalls from "./pages/ActiveCalls";
 
 const queryClient = new QueryClient();
 
@@ -93,7 +95,8 @@ const App = () => (
             <Route path="/campaigns" element={<P><Campaigns /></P>} />
             <Route path="/campaigns/:id" element={<P><CampaignDetail /></P>} />
             <Route path="/call-history" element={<P><CallHistory /></P>} />
-            
+            <Route path="/call-queue" element={<P><CallQueue /></P>} />
+            <Route path="/active-calls" element={<P><ActiveCalls /></P>} />
             <Route path="/voicemail-drops" element={<P><VoicemailDrops /></P>} />
             {/* Lead Management */}
             <Route path="/leads/:id" element={<P><LeadDetail /></P>} />
