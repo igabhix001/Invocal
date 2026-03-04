@@ -399,33 +399,35 @@ const Index = () => {
         </span>
       </div>
 
-      <div className="flex flex-1 overflow-hidden">
-        <LeadsTable
-          leads={filteredLeads}
-          isLoading={loading}
-          leadListMap={leadListMap}
-          availableLists={availableLists}
-          onAssignToList={assignToList}
-          leadTagMap={leadTagMap}
-          allTags={allTags}
-          onToggleTag={toggleTag}
-          onBulkAssignTag={bulkAssignTag}
-          leadHasBooking={leadHasBooking}
-          onUpdateLead={(id, field, value) => {
-            if (field === "consent") {
-              updateLead(id, field, value === "true");
-            } else {
-              updateLead(id, field, value);
-            }
-          }}
-          onViewTranscript={handleViewTranscript}
-          onLeadClick={(lead) => navigate(`/leads/${lead.id}`)}
-          onAddLead={(lead) => addLead(lead)}
-          onDeleteLeads={deleteLeads}
-        />
+      <div className="flex flex-1 overflow-hidden relative">
+        <div className="flex-1 overflow-hidden">
+          <LeadsTable
+            leads={filteredLeads}
+            isLoading={loading}
+            leadListMap={leadListMap}
+            availableLists={availableLists}
+            onAssignToList={assignToList}
+            leadTagMap={leadTagMap}
+            allTags={allTags}
+            onToggleTag={toggleTag}
+            onBulkAssignTag={bulkAssignTag}
+            leadHasBooking={leadHasBooking}
+            onUpdateLead={(id, field, value) => {
+              if (field === "consent") {
+                updateLead(id, field, value === "true");
+              } else {
+                updateLead(id, field, value);
+              }
+            }}
+            onViewTranscript={handleViewTranscript}
+            onLeadClick={(lead) => navigate(`/leads/${lead.id}`)}
+            onAddLead={(lead) => addLead(lead)}
+            onDeleteLeads={deleteLeads}
+          />
+        </div>
 
         {showAI && (
-          <div className="w-[380px] h-full shrink-0 border-l border-border">
+          <div className="w-[380px] h-full shrink-0 border-l border-border absolute right-0 top-0 bottom-0 bg-card z-10 shadow-lg">
             <AIChatPanel onClose={() => setShowAI(false)} />
           </div>
         )}
