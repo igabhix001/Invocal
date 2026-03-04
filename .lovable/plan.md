@@ -1,65 +1,60 @@
 
 
-## Google Calendar Sync Integration
+## Call History Dashboard — Missing Features
 
-### Overview
-Build a two-way Google Calendar sync so that:
-1. When someone books via the AI agent or booking page, it creates a Google Calendar event
-2. When checking availability, existing Google Calendar events block those time slots
-3. Users can connect/disconnect their Google account from the Calendar settings
+After reviewing `src/pages/CallHistory.tsx`, here is what the dashboard currently has and what is missing:
 
-### Requirements
-- Google Cloud project with Calendar API enabled
-- OAuth2 credentials (Client ID + Client Secret)
-- A `google-calendar-sync` edge function to handle token exchange and API calls
+### What exists today
+- Stats bar (total calls, today, avg duration, transcripts, recordings)
+- Spreadsheet-style table with 16 columns (name, phone, status, tags, date, duration, intent, sentiment, quality, AI score, summary, note, reached, interested, recording)
+- Pagination (100 per page)
+- Call detail dialog with recording playback, transcript, AI summary
 
-### Architecture
+### What is missing
 
-```text
-┌─────────────┐     ┌──────────────────────┐     ┌──────────────┐
-│ Booking Page │────▶│ book-appointment     │────▶│ google-cal   │
-│ / AI Agent   │     │ (edge fn)            │     │ sync (edge)  │
-└─────────────┘     └──────────────────────┘     └──────┬───────┘
-                                                        │
-                    ┌──────────────────────┐            ▼
-                    │ check-availability   │◀───── Google Calendar
-                    │ (edge fn)            │       API v3
-                    └──────────────────────┘
-```
+**1. Search and Filters**
+- No search by contact name or phone number
+- No date range picker (filter calls from last 7 days, this month, custom range)
+- No filter by intent, sentiment range, or call status
+- The LeadsFilter component exists but is not used here
 
-### Step-by-step Plan
+**2. Column Sorting**
+- Table headers are static — clicking them does nothing
+- Should support sorting by date, duration, sentiment, quality, AI score
 
-**Step 1 — Database: Store Google tokens**
-- New table `google_calendar_tokens` with columns: `user_id`, `access_token`, `refresh_token`, `token_expiry`, `calendar_id` (default "primary")
-- RLS: users manage only their own row
+**3. CSV/Data Export**
+- No way to export call history data to CSV
 
-**Step 2 — Edge function: `google-calendar-sync`**
-Actions:
-- `get_auth_url` — returns Google OAuth consent URL
-- `exchange_code` — exchanges auth code for tokens, stores in DB
-- `create_event` — creates a Google Calendar event from a `calendar_events` row
-- `list_events` — fetches busy times from Google Calendar for a date range
-- `disconnect` — removes stored tokens
+**4. Call Direction**
+- The `calls` table has no `direction` column (inbound vs outbound) — all calls look the same
 
-Needs secrets: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+**5. Real-time Updates**
+- Table does not auto-refresh when new calls come in (no Supabase realtime subscription)
 
-**Step 3 — Update `check-availability` edge function**
-- After generating local slots, also call Google Calendar's freebusy API via stored tokens
-- Merge Google busy times with local calendar_events to produce final available slots
+**6. Bulk Actions**
+- No row selection checkboxes
+- No bulk delete, bulk export, or bulk tag assignment
 
-**Step 4 — Update `book-appointment` and `retell-booking` edge functions**
-- After successfully inserting a `calendar_events` row, call `google-calendar-sync` to create the event in Google Calendar too
+### Recommended Implementation Plan
 
-**Step 5 — Calendar page UI**
-- Add "Connect Google Calendar" button in the Calendar page header
-- OAuth flow: redirect to Google consent → callback with code → exchange via edge function
-- Show connected status with disconnect option
-- Show a badge on events that are synced to Google
+**Phase 1 — Search, Filters, Sorting (highest impact)**
+- Add a filter bar above the table with: text search (name/phone), date range picker, intent dropdown, sentiment range slider
+- Make column headers clickable for ascending/descending sort
+- All filtering and sorting done client-side on the already-fetched data
 
-### Secrets Needed
-Two new secrets required before implementation:
-- `GOOGLE_CLIENT_ID` — from Google Cloud Console
-- `GOOGLE_CLIENT_SECRET` — from Google Cloud Console
+**Phase 2 — CSV Export**
+- Add an "Export CSV" button in the stats bar
+- Generate CSV from the current filtered/sorted view and trigger browser download
 
-I'll walk you through creating these in Google Cloud Console when we start implementation.
+**Phase 3 — Real-time Updates** (optional)
+- Subscribe to `calls` table via Supabase realtime to auto-append new rows
+
+**Phase 4 — Call Direction** (requires DB change)
+- Add `direction` column to `calls` table
+- Show inbound/outbound badge in the table
+- Add direction filter
+
+### Files to change
+- `src/pages/CallHistory.tsx` — add filter bar, sortable headers, export button
+- Migration — if adding `direction` column to `calls` table
 
