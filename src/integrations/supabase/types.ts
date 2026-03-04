@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           agent_id: string | null
           created_at: string
+          direction: string
           id: string
           lead_id: string | null
           phone_number: string | null
@@ -29,6 +30,7 @@ export type Database = {
         Insert: {
           agent_id?: string | null
           created_at?: string
+          direction?: string
           id?: string
           lead_id?: string | null
           phone_number?: string | null
@@ -40,6 +42,7 @@ export type Database = {
         Update: {
           agent_id?: string | null
           created_at?: string
+          direction?: string
           id?: string
           lead_id?: string | null
           phone_number?: string | null

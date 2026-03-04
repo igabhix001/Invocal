@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -16,8 +17,9 @@ import {
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { formatDistanceToNow, format, startOfDay, isToday } from "date-fns";
+import { formatDistanceToNow, format, startOfDay } from "date-fns";
 import { toast } from "sonner";
+import CallDispositionDialog from "@/components/CallDispositionDialog";
 
 /* ─── Live Timer ─── */
 const LiveTimer = ({ startedAt }: { startedAt: string }) => {
@@ -73,20 +75,29 @@ const ActiveCalls = () => {
   const [transferCallId, setTransferCallId] = useState<string | null>(null);
   const [transferLeadId, setTransferLeadId] = useState<string | null>(null);
   const [transferNumber, setTransferNumber] = useState("");
+  const [transferLabel, setTransferLabel] = useState("");
   const [transferring, setTransferring] = useState(false);
 
   /* End-call state */
   const [endingCallId, setEndingCallId] = useState<string | null>(null);
+
+  /* Disposition state */
+  const [dispositionOpen, setDispositionOpen] = useState(false);
+  const [dispositionCallId, setDispositionCallId] = useState<string | null>(null);
+  const [dispositionLeadId, setDispositionLeadId] = useState<string | null>(null);
 
   /* Notes state */
   const [notesDialogOpen, setNotesDialogOpen] = useState(false);
   const [notesCallId, setNotesCallId] = useState<string | null>(null);
   const [noteText, setNoteText] = useState("");
   const [savingNote, setSavingNote] = useState(false);
+  const [loadingNote, setLoadingNote] = useState(false);
 
   /* Transcript state */
   const [transcriptDialogOpen, setTranscriptDialogOpen] = useState(false);
   const [transcriptCallId, setTranscriptCallId] = useState<string | null>(null);
+  const [liveTranscript, setLiveTranscript] = useState<Array<{ role: string; content: string }>>([]);
+  const wsRef = useRef<WebSocket | null>(null);
 
   /* Desktop notifications */
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
@@ -95,13 +106,13 @@ const ActiveCalls = () => {
   /* Realtime connection status */
   const [realtimeConnected, setRealtimeConnected] = useState(true);
 
-  /* ─── Fetch active calls ─── */
+  /* ─── Fetch active calls (now includes direction + note from lead) ─── */
   const { data: activeCalls, isLoading } = useQuery({
     queryKey: ["active-calls"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("active_calls")
-        .select("*, leads:lead_id(first_name, last_name, phone)")
+        .select("*, leads:lead_id(first_name, last_name, phone, note)")
         .order("started_at", { ascending: false });
       if (error) throw error;
       return data || [];
@@ -117,6 +128,19 @@ const ActiveCalls = () => {
       return data || [];
     },
     staleTime: 60_000,
+  });
+
+  /* ─── Fetch warm transfer numbers ─── */
+  const { data: warmTransferNumbers } = useQuery({
+    queryKey: ["warm-transfer-numbers"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("warm_transfer_numbers")
+        .select("*")
+        .order("label");
+      return data || [];
+    },
+    staleTime: 30_000,
   });
 
   /* ─── Today's historical stats ─── */
@@ -172,7 +196,6 @@ const ActiveCalls = () => {
         const name = lead ? `${lead.first_name} ${lead.last_name || ""}` : "Unknown";
         new Notification("📞 New Active Call", { body: `Call with ${name}`, icon: "/favicon.ico" });
       }
-      // Also play a sound
       try {
         const audio = new Audio("data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdG+Jk5WHbGB3cYqWl4Fxam6Bj5SMeW5zgIuTjXx0eIGKkIh9dniAiY+LfXZ4gImPi312eICJj4t9dniAiY+LfXZ4gImPi312eA==");
         audio.volume = 0.3;
@@ -182,12 +205,59 @@ const ActiveCalls = () => {
     prevCallCountRef.current = calls.length;
   }, [activeCalls, notificationsEnabled]);
 
+  /* ─── Live transcript WebSocket ─── */
+  useEffect(() => {
+    if (!transcriptDialogOpen || !transcriptCallId) {
+      wsRef.current?.close();
+      wsRef.current = null;
+      return;
+    }
+
+    setLiveTranscript([]);
+    
+    // Connect to Retell's WebSocket for live transcript
+    try {
+      const ws = new WebSocket(`wss://api.retellai.com/audio-websocket/${transcriptCallId}`);
+      wsRef.current = ws;
+
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.transcript) {
+            // Retell sends transcript updates
+            if (Array.isArray(msg.transcript)) {
+              setLiveTranscript(msg.transcript.map((t: any) => ({
+                role: t.role === "agent" ? "Agent" : "User",
+                content: t.content,
+              })));
+            }
+          }
+        } catch {}
+      };
+
+      ws.onerror = () => {
+        // WebSocket may not be available for all call types
+      };
+
+      ws.onclose = () => {
+        wsRef.current = null;
+      };
+    } catch {
+      // Fallback: no live transcript available
+    }
+
+    return () => {
+      wsRef.current?.close();
+      wsRef.current = null;
+    };
+  }, [transcriptDialogOpen, transcriptCallId]);
+
   const calls = activeCalls || [];
   const inProgress = calls.filter((c) => c.status === "in-progress").length;
   const stats = todayStats || { totalCalls: 0, completed: 0, avgDuration: 0, totalDuration: 0, inbound: 0, outbound: 0 };
 
-  /* ─── End Call handler ─── */
-  const handleEndCall = async (retellCallId: string) => {
+  /* ─── End Call handler (now triggers disposition dialog) ─── */
+  const handleEndCall = async (retellCallId: string, leadId: string | null) => {
     setEndingCallId(retellCallId);
     try {
       const { data, error } = await supabase.functions.invoke("retell-cancel-call", {
@@ -196,6 +266,19 @@ const ActiveCalls = () => {
       if (error || data?.error) throw new Error(data?.error || error?.message);
       toast.success("Call ended successfully");
       queryClient.invalidateQueries({ queryKey: ["active-calls"] });
+
+      // Find the calls table record for this retell call
+      const { data: callRecord } = await supabase
+        .from("calls")
+        .select("id")
+        .eq("retell_call_id", retellCallId)
+        .maybeSingle();
+
+      if (callRecord) {
+        setDispositionCallId(callRecord.id);
+        setDispositionLeadId(leadId);
+        setDispositionOpen(true);
+      }
     } catch (err: any) {
       toast.error(`End call failed: ${err.message}`);
     } finally {
@@ -214,19 +297,43 @@ const ActiveCalls = () => {
           transfer_number: transferNumber,
           user_id: (await supabase.auth.getUser()).data.user?.id,
           lead_id: transferLeadId,
-          transfer_label: transferNumber,
+          transfer_label: transferLabel || transferNumber,
         },
       });
       if (error || data?.error) throw new Error(data?.error || error?.message);
       toast.success("Call transferred successfully");
       setTransferDialogOpen(false);
       setTransferNumber("");
+      setTransferLabel("");
       queryClient.invalidateQueries({ queryKey: ["active-calls"] });
     } catch (err: any) {
       toast.error(`Transfer failed: ${err.message}`);
     } finally {
       setTransferring(false);
     }
+  };
+
+  /* ─── Load existing lead note when opening notes dialog ─── */
+  const openNotesDialog = async (call: any) => {
+    setNotesCallId(call.retell_call_id);
+    setNotesDialogOpen(true);
+    setLoadingNote(true);
+
+    const lead = call.leads as any;
+    if (lead?.note) {
+      setNoteText(lead.note);
+    } else if (call.lead_id) {
+      // Fetch fresh note from DB
+      const { data } = await supabase
+        .from("leads")
+        .select("note")
+        .eq("id", call.lead_id)
+        .maybeSingle();
+      setNoteText(data?.note || "");
+    } else {
+      setNoteText("");
+    }
+    setLoadingNote(false);
   };
 
   /* ─── Save note to lead ─── */
@@ -383,12 +490,13 @@ const ActiveCalls = () => {
                   {calls.map((call: any) => {
                     const lead = call.leads as any;
                     const isEnding = endingCallId === call.retell_call_id;
+                    const direction = (call as any).direction || "outbound";
                     return (
                       <TableRow key={call.id}>
-                        {/* ── Direction badge ── */}
+                        {/* ── Direction badge (from DB column) ── */}
                         <TableCell>
                           <Badge variant="outline" className="gap-1 text-[10px]">
-                            {call.retell_call_id?.includes("inbound") ? (
+                            {direction === "inbound" ? (
                               <><PhoneIncoming className="h-3 w-3 text-blue-500" /> In</>
                             ) : (
                               <><PhoneOutgoing className="h-3 w-3 text-primary" /> Out</>
@@ -446,12 +554,7 @@ const ActiveCalls = () => {
                               size="icon"
                               className="h-7 w-7"
                               title="Add Note"
-                              onClick={() => {
-                                setNotesCallId(call.retell_call_id);
-                                const existingLead = call.leads as any;
-                                setNoteText(existingLead?.note || "");
-                                setNotesDialogOpen(true);
-                              }}
+                              onClick={() => openNotesDialog(call)}
                             >
                               <StickyNote className="h-3.5 w-3.5" />
                             </Button>
@@ -463,6 +566,8 @@ const ActiveCalls = () => {
                               onClick={() => {
                                 setTransferCallId(call.retell_call_id);
                                 setTransferLeadId(call.lead_id || null);
+                                setTransferNumber("");
+                                setTransferLabel("");
                                 setTransferDialogOpen(true);
                               }}
                               disabled={call.status !== "in-progress"}
@@ -475,7 +580,7 @@ const ActiveCalls = () => {
                               variant="destructive"
                               size="sm"
                               className="gap-1 h-7 text-xs"
-                              onClick={() => handleEndCall(call.retell_call_id)}
+                              onClick={() => handleEndCall(call.retell_call_id, call.lead_id || null)}
                               disabled={isEnding}
                             >
                               {isEnding ? (
@@ -535,20 +640,53 @@ const ActiveCalls = () => {
         </Card>
       </div>
 
-      {/* ─── Transfer Dialog ─── */}
+      {/* ─── Transfer Dialog (with saved warm transfer numbers) ─── */}
       <Dialog open={transferDialogOpen} onOpenChange={setTransferDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Transfer Call to Agent</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Enter the phone number to transfer this live call to a human agent.
-            </p>
+            {warmTransferNumbers && warmTransferNumbers.length > 0 ? (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  Select a saved transfer destination or enter a custom number.
+                </p>
+                <Select
+                  value={transferNumber}
+                  onValueChange={(val) => {
+                    setTransferNumber(val);
+                    const match = warmTransferNumbers.find(w => w.phone_number === val);
+                    setTransferLabel(match?.label || val);
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a transfer number..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {warmTransferNumbers.map((wt) => (
+                      <SelectItem key={wt.id} value={wt.phone_number}>
+                        {wt.label} — {wt.phone_number}
+                        {wt.is_default && " ⭐"}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Separator />
+                <p className="text-xs text-muted-foreground">Or enter a custom number:</p>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Enter the phone number to transfer this live call to a human agent.
+              </p>
+            )}
             <Input
               placeholder="+1 (555) 123-4567"
               value={transferNumber}
-              onChange={(e) => setTransferNumber(e.target.value)}
+              onChange={(e) => {
+                setTransferNumber(e.target.value);
+                setTransferLabel(e.target.value);
+              }}
             />
           </div>
           <DialogFooter>
@@ -561,7 +699,7 @@ const ActiveCalls = () => {
         </DialogContent>
       </Dialog>
 
-      {/* ─── Notes Dialog ─── */}
+      {/* ─── Notes Dialog (loads existing notes) ─── */}
       <Dialog open={notesDialogOpen} onOpenChange={setNotesDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -570,15 +708,21 @@ const ActiveCalls = () => {
               Call Notes
             </DialogTitle>
           </DialogHeader>
-          <Textarea
-            placeholder="Add notes about this call..."
-            value={noteText}
-            onChange={(e) => setNoteText(e.target.value)}
-            rows={5}
-          />
+          {loadingNote ? (
+            <div className="flex items-center justify-center py-6">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+            <Textarea
+              placeholder="Add notes about this call..."
+              value={noteText}
+              onChange={(e) => setNoteText(e.target.value)}
+              rows={5}
+            />
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setNotesDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleSaveNote} disabled={savingNote || !noteText.trim()}>
+            <Button onClick={handleSaveNote} disabled={savingNote || !noteText.trim() || loadingNote}>
               {savingNote && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
               Save Note
             </Button>
@@ -586,7 +730,7 @@ const ActiveCalls = () => {
         </DialogContent>
       </Dialog>
 
-      {/* ─── Transcript Dialog ─── */}
+      {/* ─── Live Transcript Dialog (WebSocket streaming) ─── */}
       <Dialog open={transcriptDialogOpen} onOpenChange={setTranscriptDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
@@ -596,21 +740,29 @@ const ActiveCalls = () => {
             </DialogTitle>
           </DialogHeader>
           <ScrollArea className="h-64 border rounded-md p-3">
-            <p className="text-xs text-muted-foreground italic">
-              Transcript data streams in after the call completes via Retell webhook.
-              During a live call, partial transcript is shown below if available.
-            </p>
-            <Separator className="my-2" />
             {transcriptCall ? (
               <div className="space-y-2 text-sm">
                 <p><strong>Call ID:</strong> <span className="font-mono text-xs">{transcriptCall.retell_call_id}</span></p>
                 <p><strong>Status:</strong> {transcriptCall.status}</p>
                 <p><strong>Started:</strong> {format(new Date(transcriptCall.started_at), "h:mm:ss a")}</p>
                 <Separator className="my-2" />
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Mic className="h-3.5 w-3.5 animate-pulse text-red-500" />
-                  <span className="text-xs">Listening…</span>
-                </div>
+                {liveTranscript.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {liveTranscript.map((line, i) => (
+                      <div key={i} className="text-xs">
+                        <span className={`font-semibold ${line.role === "Agent" ? "text-primary" : "text-muted-foreground"}`}>
+                          {line.role}:
+                        </span>{" "}
+                        <span>{line.content}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Mic className="h-3.5 w-3.5 animate-pulse text-red-500" />
+                    <span className="text-xs">Listening for transcript…</span>
+                  </div>
+                )}
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">Call not found.</p>
@@ -621,6 +773,22 @@ const ActiveCalls = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ─── Call Disposition Dialog (shown after ending a call) ─── */}
+      {dispositionCallId && (
+        <CallDispositionDialog
+          open={dispositionOpen}
+          onOpenChange={setDispositionOpen}
+          callId={dispositionCallId}
+          leadId={dispositionLeadId || undefined}
+          onSaved={() => {
+            queryClient.invalidateQueries({ queryKey: ["active-calls"] });
+            queryClient.invalidateQueries({ queryKey: ["today-call-stats"] });
+            setDispositionCallId(null);
+            setDispositionLeadId(null);
+          }}
+        />
+      )}
     </DashboardLayout>
   );
 };
