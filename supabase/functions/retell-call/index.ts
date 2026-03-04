@@ -6,6 +6,31 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
 };
 
+/* ─── Retry helper with exponential backoff ─── */
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit,
+  maxRetries = 3,
+  baseDelayMs = 1500,
+): Promise<Response> {
+  let lastResponse: Response | null = null;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    lastResponse = await fetch(url, options);
+    if (lastResponse.status !== 429) return lastResponse;
+
+    // On 429, consume body to prevent leak, then wait
+    await lastResponse.text();
+
+    if (attempt < maxRetries) {
+      const delay = baseDelayMs * Math.pow(2, attempt) + Math.random() * 500;
+      console.log(`Retell 429 – retry ${attempt + 1}/${maxRetries} after ${Math.round(delay)}ms`);
+      await new Promise((r) => setTimeout(r, delay));
+    }
+  }
+  // Return the last 429 response so caller can handle it
+  return lastResponse!;
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -64,21 +89,26 @@ serve(async (req) => {
       );
     }
 
-    // Create outbound phone call via Retell AI — return immediately
-    const createResponse = await fetch('https://api.retellai.com/v2/create-phone-call', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${RETELL_API_KEY}`,
-        'Content-Type': 'application/json',
+    // Create outbound phone call via Retell AI — with retry on 429
+    const createResponse = await fetchWithRetry(
+      'https://api.retellai.com/v2/create-phone-call',
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${RETELL_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from_number: fromNumber || undefined,
+          to_number: formattedPhone,
+          agent_id: retellAgentId,
+          metadata: metadata || {},
+          enable_voicemail_detection: true,
+        }),
       },
-      body: JSON.stringify({
-        from_number: fromNumber || undefined,
-        to_number: formattedPhone,
-        agent_id: retellAgentId,
-        metadata: metadata || {},
-        enable_voicemail_detection: true,
-      }),
-    });
+      3,    // max retries
+      1500, // base delay ms
+    );
 
     const createData = await createResponse.json();
 
@@ -115,7 +145,7 @@ serve(async (req) => {
       }
     }
 
-    // Return immediately — no polling. The client can check call status separately.
+    // Return immediately — no polling
     return new Response(
       JSON.stringify({ success: true, call: createData }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

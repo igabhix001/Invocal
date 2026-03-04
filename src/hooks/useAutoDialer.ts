@@ -5,6 +5,9 @@ import { toast } from "sonner";
 
 export type DialerMode = "sequential" | "power";
 
+/* ─── Configurable concurrency cap (Retell plan limit) ─── */
+const MAX_CONCURRENT_CALLS = 20;
+
 export interface DialerStatus {
   isDialing: boolean;
   currentIndex: number;
@@ -29,6 +32,39 @@ export const useAutoDialer = (
   });
 
   const abortRef = useRef(false);
+
+  /* ─── Check how many calls are currently active ─── */
+  const getActiveConcurrency = async (): Promise<number> => {
+    const { count, error } = await supabase
+      .from("active_calls")
+      .select("id", { count: "exact", head: true });
+    if (error) {
+      console.warn("Could not check active calls count:", error.message);
+      return 0;
+    }
+    return count ?? 0;
+  };
+
+  /* ─── Wait until concurrency drops below the cap ─── */
+  const waitForConcurrencySlot = async (needed = 1): Promise<boolean> => {
+    const maxWaitMs = 60_000;
+    const pollIntervalMs = 3_000;
+    const start = Date.now();
+
+    while (Date.now() - start < maxWaitMs) {
+      if (abortRef.current) return false;
+      const active = await getActiveConcurrency();
+      if (active + needed <= MAX_CONCURRENT_CALLS) return true;
+
+      console.log(
+        `Concurrency ${active}/${MAX_CONCURRENT_CALLS} — waiting for slot…`
+      );
+      await new Promise((r) => setTimeout(r, pollIntervalMs));
+    }
+
+    console.warn("Timed out waiting for concurrency slot");
+    return false;
+  };
 
   const dialLead = async (lead: Lead): Promise<{ success: boolean; callId?: string }> => {
     if (!lead.phone) return { success: false };
@@ -111,6 +147,11 @@ export const useAutoDialer = (
     if (mode === "sequential") {
       for (let i = 0; i < callable.length; i++) {
         if (abortRef.current) break;
+
+        // Wait for a concurrency slot before dialing
+        const hasSlot = await waitForConcurrencySlot(1);
+        if (!hasSlot || abortRef.current) break;
+
         const lead = callable[i];
         setStatus((prev) => ({ ...prev, currentIndex: i, currentLead: lead }));
         const result = await dialLead(lead);
@@ -120,8 +161,13 @@ export const useAutoDialer = (
       }
     } else {
       // Power dialer: dial N leads simultaneously, first answered wins, cancel the rest
+      // Clamp concurrency to remaining slots
       for (let i = 0; i < callable.length; i += concurrency) {
         if (abortRef.current) break;
+
+        // Wait for enough concurrency slots
+        const hasSlot = await waitForConcurrencySlot(Math.min(concurrency, callable.length - i));
+        if (!hasSlot || abortRef.current) break;
 
         const batch = callable.slice(i, i + concurrency);
         setStatus((prev) => ({ ...prev, currentIndex: i, currentLead: batch[0] }));
