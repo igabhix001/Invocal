@@ -22,7 +22,7 @@ import {
   Play, FileText, Download, Clock, ChevronLeft, ChevronRight,
   Search, CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown,
   PhoneIncoming, PhoneOutgoing, FileDown, Trash2, Tag, X,
-  Columns3, RefreshCw, Timer,
+  RefreshCw, Timer,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
