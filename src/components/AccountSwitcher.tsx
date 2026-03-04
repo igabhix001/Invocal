@@ -3,7 +3,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Building2 } from "lucide-react";
 
 export function AccountSwitcher({ collapsed }: { collapsed: boolean }) {
-  const { subAccounts, activeSubAccountId, setActiveSubAccountId, agency } = useSubAccount();
+  const { subAccounts, activeSubAccountId, setActiveSubAccountId, agency, isAgencyOwner } = useSubAccount();
 
   if (!agency || subAccounts.length === 0) return null;
 
@@ -20,11 +20,16 @@ export function AccountSwitcher({ collapsed }: { collapsed: boolean }) {
   return (
     <div className="px-3 py-1.5">
       <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">Account</p>
-      <Select value={activeSubAccountId || ""} onValueChange={setActiveSubAccountId}>
+      <Select value={activeSubAccountId || "__all__"} onValueChange={(v) => setActiveSubAccountId(v === "__all__" ? null : v)}>
         <SelectTrigger className="h-8 text-xs">
           <SelectValue placeholder="Select account" />
         </SelectTrigger>
         <SelectContent>
+          {isAgencyOwner && (
+            <SelectItem value="__all__" className="text-xs font-medium">
+              All Accounts
+            </SelectItem>
+          )}
           {subAccounts.map((sa) => (
             <SelectItem key={sa.id} value={sa.id} className="text-xs">
               {sa.name}
