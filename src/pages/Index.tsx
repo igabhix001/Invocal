@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sparkles, Upload } from "lucide-react";
+import { Sparkles, Upload, Phone } from "lucide-react";
 
 const Index = () => {
   const { leads, loading, addLead, importLeads, updateLead, updateLeadLocal, deleteLeads } = useLeads();
@@ -37,6 +37,7 @@ const Index = () => {
   const [showAI, setShowAI] = useState(false);
   const [importPickerOpen, setImportPickerOpen] = useState(false);
   const [importListId, setImportListId] = useState("");
+  const [isCalling, setIsCalling] = useState(false);
 
   // Fetch lists and list members
   const { data: lists } = useQuery({
@@ -201,6 +202,24 @@ const Index = () => {
 
   const headerActions = (
     <div className="flex items-center gap-2">
+      <Button
+        variant={isCalling ? "destructive" : "default"}
+        size="sm"
+        className="gap-1.5"
+        onClick={() => setIsCalling(!isCalling)}
+      >
+        {isCalling ? (
+          <>
+            <span className="h-2.5 w-2.5 rounded-full bg-primary-foreground animate-pulse" />
+            Stop Calling
+          </>
+        ) : (
+          <>
+            <Phone className="h-4 w-4" />
+            Start Calling
+          </>
+        )}
+      </Button>
       {importListId ? (
         <CsvImport listId={importListId} onComplete={() => { qc.invalidateQueries({ queryKey: ["list-members"] }); setImportListId(""); }} />
       ) : (
