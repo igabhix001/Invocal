@@ -180,9 +180,16 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
 
       // 3. Handle custom fields
       const enabledCustom = customFields.filter((cf) => cf.enabled);
-      if (enabledCustom.length > 0 && insertedMembers) {
+      // Deduplicate by field name (keep first occurrence) to avoid upsert conflicts
+      const seenNames = new Set<string>();
+      const dedupedCustom = enabledCustom.filter((cf) => {
+        if (seenNames.has(cf.name)) return false;
+        seenNames.add(cf.name);
+        return true;
+      });
+      if (dedupedCustom.length > 0 && insertedMembers) {
         // Create custom field definitions
-        const fieldsToInsert = enabledCustom.map((cf, i) => ({
+        const fieldsToInsert = dedupedCustom.map((cf, i) => ({
           list_id: listId,
           field_name: cf.name,
           field_order: i,
