@@ -1,7 +1,6 @@
-import { useState, useCallback, useRef, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import { useAutoDialer } from "@/hooks/useAutoDialer";
 import { useNavigate } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import DashboardLayout from "@/components/DashboardLayout";
 import LeadsTable from "@/components/LeadsTable";
 import LeadsFilter from "@/components/LeadsFilter";
@@ -11,6 +10,7 @@ import AIChatPanel from "@/components/AIChatPanel";
 import CsvImport from "@/components/CsvImport";
 import { useLeads } from "@/hooks/useLeads";
 import { useCalls } from "@/hooks/useCalls";
+import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import type { Lead } from "@/components/LeadsTable";
 import type { CallRecord } from "@/hooks/useCalls";
@@ -23,8 +23,8 @@ import { Sparkles, Upload, Phone } from "lucide-react";
 const Index = () => {
   const { leads, loading, addLead, importLeads, updateLead, updateLeadLocal, deleteLeads } = useLeads();
   const { fetchCallsForLead } = useCalls();
+  const { user } = useAuth();
   const navigate = useNavigate();
-  const qc = useQueryClient();
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -41,48 +41,43 @@ const Index = () => {
 
   const autoDialer = useAutoDialer((id, field, value) => updateLead(id, field as keyof Lead, value));
 
-  // Fetch lists and list members
-  const { data: lists } = useQuery({
-    queryKey: ["contact-lists"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("contact_lists").select("*").order("name");
-      if (error) throw error;
-      return data;
-    },
-  });
+  // --- Direct state for lists, list members, tags, lead_tags ---
+  const [lists, setLists] = useState<any[]>([]);
+  const [listMembers, setListMembers] = useState<any[]>([]);
+  const [tags, setTags] = useState<any[]>([]);
+  const [leadTags, setLeadTags] = useState<any[]>([]);
 
-  const { data: listMembers } = useQuery({
-    queryKey: ["list-members"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("list_members").select("*");
-      if (error) throw error;
-      return data;
-    },
-  });
+  const refreshLists = useCallback(async () => {
+    const { data } = await supabase.from("contact_lists").select("*").order("name");
+    setLists(data || []);
+  }, []);
 
-  // Fetch tags and lead_tags
-  const { data: tags } = useQuery({
-    queryKey: ["tags"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("tags").select("*").order("name");
-      if (error) throw error;
-      return data;
-    },
-  });
+  const refreshListMembers = useCallback(async () => {
+    const { data } = await supabase.from("list_members").select("*");
+    setListMembers(data || []);
+  }, []);
 
-  const { data: leadTags } = useQuery({
-    queryKey: ["lead-tags"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("lead_tags").select("*");
-      if (error) throw error;
-      return data;
-    },
-  });
+  const refreshTags = useCallback(async () => {
+    const { data } = await supabase.from("tags").select("*").order("name");
+    setTags(data || []);
+  }, []);
+
+  const refreshLeadTags = useCallback(async () => {
+    const { data } = await supabase.from("lead_tags").select("*");
+    setLeadTags(data || []);
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    refreshLists();
+    refreshListMembers();
+    refreshTags();
+    refreshLeadTags();
+  }, [user, refreshLists, refreshListMembers, refreshTags, refreshLeadTags]);
 
   // Build lead → list names map
   const leadListMap = useMemo(() => {
     const map: Record<string, string[]> = {};
-    if (!listMembers || !lists) return map;
     for (const m of listMembers) {
       const listName = lists.find(l => l.id === m.list_id)?.name;
       if (listName) {
@@ -96,7 +91,6 @@ const Index = () => {
   // Build lead → tags map
   const leadTagMap = useMemo(() => {
     const map: Record<string, { id: string; name: string; color: string }[]> = {};
-    if (!leadTags || !tags) return map;
     for (const lt of leadTags) {
       const tag = tags.find(t => t.id === lt.tag_id);
       if (tag) {
@@ -107,26 +101,18 @@ const Index = () => {
     return map;
   }, [leadTags, tags]);
 
-  const allTags = useMemo(() => (tags || []).map(t => ({ id: t.id, name: t.name, color: t.color || "blue" })), [tags]);
-  const availableLists = useMemo(() => (lists || []).map(l => ({ id: l.id, name: l.name })), [lists]);
+  const allTags = useMemo(() => tags.map(t => ({ id: t.id, name: t.name, color: t.color || "blue" })), [tags]);
+  const availableLists = useMemo(() => lists.map(l => ({ id: l.id, name: l.name })), [lists]);
 
-  const assignToList = useMutation({
-    mutationFn: async ({ leadIds, listId }: { leadIds: string[]; listId: string }) => {
-      const existing = (listMembers || []).filter(m => m.list_id === listId).map(m => m.lead_id);
-      const newMembers = leadIds.filter(id => !existing.includes(id)).map(id => ({ list_id: listId, lead_id: id }));
-      if (newMembers.length === 0) { toast.info("All selected leads are already in this list."); return 0; }
-      const { error } = await supabase.from("list_members").insert(newMembers);
-      if (error) throw error;
-      return newMembers.length;
-    },
-    onSuccess: (count) => {
-      if (count) {
-        qc.invalidateQueries({ queryKey: ["list-members"] });
-        toast.success(`Added ${count} leads to list`);
-      }
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
+  const assignToList = useCallback(async (leadIds: string[], listId: string) => {
+    const existing = listMembers.filter(m => m.list_id === listId).map(m => m.lead_id);
+    const newMembers = leadIds.filter(id => !existing.includes(id)).map(id => ({ list_id: listId, lead_id: id }));
+    if (newMembers.length === 0) { toast.info("All selected leads are already in this list."); return; }
+    const { error } = await supabase.from("list_members").insert(newMembers);
+    if (error) { toast.error(error.message); return; }
+    toast.success(`Added ${newMembers.length} leads to list`);
+    refreshListMembers();
+  }, [listMembers, refreshListMembers]);
 
   // Toggle a single tag on a lead
   const toggleTag = useCallback(async (leadId: string, tagId: string, assigned: boolean) => {
@@ -137,29 +123,29 @@ const Index = () => {
       const { error } = await supabase.from("lead_tags").delete().eq("lead_id", leadId).eq("tag_id", tagId);
       if (error) { toast.error("Failed to remove tag"); return; }
     }
-    qc.invalidateQueries({ queryKey: ["lead-tags"] });
-  }, [qc]);
+    refreshLeadTags();
+  }, [refreshLeadTags]);
 
   // Bulk assign tag
   const bulkAssignTag = useCallback(async (leadIds: string[], tagId: string) => {
-    const existingSet = new Set((leadTags || []).filter(lt => lt.tag_id === tagId).map(lt => lt.lead_id));
+    const existingSet = new Set(leadTags.filter(lt => lt.tag_id === tagId).map(lt => lt.lead_id));
     const newRows = leadIds.filter(id => !existingSet.has(id)).map(id => ({ lead_id: id, tag_id: tagId }));
     if (newRows.length === 0) { toast.info("All selected leads already have this tag."); return; }
     const { error } = await supabase.from("lead_tags").insert(newRows);
     if (error) { toast.error("Failed to assign tag"); return; }
-    qc.invalidateQueries({ queryKey: ["lead-tags"] });
+    refreshLeadTags();
     toast.success(`Tagged ${newRows.length} leads`);
-  }, [leadTags, qc]);
+  }, [leadTags, refreshLeadTags]);
 
   // Build set of lead IDs that have the selected tag
   const tagFilteredIds = useMemo(() => {
-    if (tagFilter === "all" || !leadTags) return null;
+    if (tagFilter === "all") return null;
     return new Set(leadTags.filter(lt => lt.tag_id === tagFilter).map(lt => lt.lead_id));
   }, [tagFilter, leadTags]);
 
   // Build set of lead IDs in the selected list
   const listFilteredIds = useMemo(() => {
-    if (listFilter === "all" || !listMembers) return null;
+    if (listFilter === "all") return null;
     return new Set(listMembers.filter(m => m.list_id === listFilter).map(m => m.lead_id));
   }, [listFilter, listMembers]);
 
@@ -187,7 +173,7 @@ const Index = () => {
     setTranscriptOpen(true);
   }, [fetchCallsForLead]);
 
-  const inListsCount = useMemo(() => new Set((listMembers || []).map(m => m.lead_id)).size, [listMembers]);
+  const inListsCount = useMemo(() => new Set(listMembers.map(m => m.lead_id)).size, [listMembers]);
 
   if (loading) {
     return (
@@ -229,7 +215,7 @@ const Index = () => {
         )}
       </Button>
       {importListId ? (
-        <CsvImport listId={importListId} onComplete={() => { qc.invalidateQueries({ queryKey: ["list-members"] }); setImportListId(""); }} />
+        <CsvImport listId={importListId} onComplete={() => { refreshListMembers(); setImportListId(""); }} />
       ) : (
         <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setImportPickerOpen(true)}>
           <Upload className="h-4 w-4" />
@@ -275,7 +261,7 @@ const Index = () => {
           leads={filteredLeads}
           leadListMap={leadListMap}
           availableLists={availableLists}
-          onAssignToList={(leadIds, listId) => assignToList.mutate({ leadIds, listId })}
+          onAssignToList={assignToList}
           leadTagMap={leadTagMap}
           allTags={allTags}
           onToggleTag={toggleTag}
@@ -310,10 +296,10 @@ const Index = () => {
           <Select value={importListId} onValueChange={setImportListId}>
             <SelectTrigger><SelectValue placeholder="Select a list" /></SelectTrigger>
             <SelectContent>
-              {(lists || []).map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
+              {lists.map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
             </SelectContent>
           </Select>
-          {(!lists || lists.length === 0) && <p className="text-xs text-muted-foreground">No lists yet. Create one on the Lists page first.</p>}
+          {lists.length === 0 && <p className="text-xs text-muted-foreground">No lists yet. Create one on the Lists page first.</p>}
           <DialogFooter>
             <Button variant="outline" onClick={() => { setImportPickerOpen(false); setImportListId(""); }}>Cancel</Button>
             <Button disabled={!importListId} onClick={() => setImportPickerOpen(false)}>Continue</Button>
