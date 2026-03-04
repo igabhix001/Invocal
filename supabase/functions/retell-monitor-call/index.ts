@@ -19,8 +19,7 @@ serve(async (req) => {
       );
     }
 
-    const { call_id, mode } = await req.json();
-    // mode: "listen" | "whisper" | "barge"
+    const { call_id } = await req.json();
 
     if (!call_id) {
       return new Response(
@@ -29,23 +28,16 @@ serve(async (req) => {
       );
     }
 
-    const monitorMode = mode || 'listen';
-
-    // Call Retell's API to get monitor access for the call
-    const response = await fetch(`https://api.retellai.com/v2/create-web-call`, {
-      method: 'POST',
+    // Fetch live call details including transcript, status, sentiment
+    const response = await fetch(`https://api.retellai.com/v2/get-call/${call_id}`, {
+      method: 'GET',
       headers: {
         'Authorization': `Bearer ${RETELL_API_KEY}`,
-        'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        call_id,
-        monitor_mode: monitorMode, // listen, whisper, or barge
-      }),
     });
 
     const text = await response.text();
-    let data = {};
+    let data: Record<string, unknown> = {};
     try { data = JSON.parse(text); } catch { data = { raw: text }; }
 
     if (!response.ok) {
@@ -56,7 +48,7 @@ serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ success: true, data, mode: monitorMode }),
+      JSON.stringify({ success: true, data }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (error) {
