@@ -1,78 +1,41 @@
 
 
-## Sidebar Navigation Audit for Call Center
+## Dashboard Audit — What's Missing
 
-### Current State
+The current dashboard has 4 KPI cards, a 7-day call volume bar chart, a lead status pie chart, and a recent activity list. For a call center command center, several key widgets are missing:
 
-Five navigation sections exist: **Core Operations**, **Contact Management**, **Communication & AI**, **Reporting**, and **Administration** (plus Agency for agency owners).
+### Currently Missing
 
-### Issues Found
+1. **Active Calls Counter** — No real-time view of how many calls are live right now (data exists in `active_calls` table)
+2. **Today's Call Disposition Breakdown** — No breakdown of Answered/No Answer/Busy/Voicemail from `calls.disposition`
+3. **Call Sentiment Trend** — `calls.sentiment_score` exists but isn't visualized on the dashboard
+4. **Today's Follow-Ups** — No widget showing upcoming follow-ups from `leads.follow_up` or `calendar_events`
+5. **Campaign Performance Summary** — No at-a-glance view of active campaigns and their progress from `campaigns` + `campaign_leads`
+6. **Quick Actions Panel** — No shortcut buttons for common tasks (Start Dialer, Import Contacts, New Campaign, etc.)
+7. **Answered vs Missed Rate** — Key call center metric not shown; derivable from `calls.call_status`
 
-**1. Reorganization needed — items in wrong sections:**
-- "Call Scripts" is under Administration but is a daily-use tool for agents — move to **Core Operations**
-- "Voicemail Drops" is core ops but is really a tool/config — fine where it is for a call center
-- "Training" under Communication & AI is misplaced — move to **Administration**
-- "Settings" under Reporting doesn't belong — move to **Administration**
+### Proposed Changes to `src/pages/Dashboard.tsx`
 
-**2. Redundant / confusing items:**
-- "AI Agents" and "Retell AI" are separate items but Retell IS the AI agent platform. Consolidate into one entry: **"AI Voice Agent"** pointing to `/retell` (which already has an Agents tab). Remove the standalone `/ai-agents` page or merge its content into the Retell dashboard.
-- "Workflows" and "Triggers" overlap conceptually for a call center — keep both but group them together clearly
+**Expand KPI row from 4 to 6 cards:**
+- Add "Live Calls" (query `active_calls` where status = 'in-progress')
+- Add "Answered Rate" (calls with disposition indicating answer vs total today)
 
-**3. Missing items for a call center:**
-- No **"Recordings"** link — recordings are buried in Call History detail dialog. Consider adding a dedicated nav item or it's fine if the Call History waveform player is sufficient.
-- "Call Scripts" is admin-only but agents need access — move out of admin section
+**Add new widget row (2 columns):**
+- **Call Disposition Breakdown** — horizontal bar or donut chart of today's dispositions from `calls.disposition`
+- **Sentiment Trend** — line chart of average `sentiment_score` over last 7 days
 
-**4. Section label rename:**
-- "Contact Management" → rename to **"Lead Management"** (matches the features: Lists, Tags, DNC, Lead Scoring)
+**Add second new row (2 columns):**
+- **Today's Follow-Ups** — list of leads with `follow_up` date matching today, with click-to-navigate
+- **Campaign Performance** — table showing active campaigns with leads called/total and conversion count
 
-### Proposed New Navigation Structure
+**Add Quick Actions bar** at the top or bottom:
+- Buttons: "Start Dialer" → `/call-queue`, "Import Contacts" → `/contacts`, "New Campaign" → `/campaigns`, "View Reports" → `/reports`
 
-```text
-CORE OPERATIONS
-  Dashboard
-  Contacts
-  Campaigns
-  Call History
-  Call Queue
-  Active Calls
-  Call Scripts        ← moved from Admin
-  Voicemail Drops
+### Data Queries to Add
+- `active_calls` table query (count where status = 'in-progress')
+- `calendar_events` query (today's events)
+- `campaigns` + `campaign_leads` query (active campaigns with progress)
+- Reuse existing `calls` data for disposition/sentiment calculations
 
-LEAD MANAGEMENT      ← renamed from "Contact Management"
-  Lists
-  Tags
-  DNC List
-  Lead Scoring
-
-COMMUNICATION & AI
-  SMS / Texting
-  Email Templates
-  Calendar
-  Follow-Ups
-  AI Voice Agent      ← consolidated (was "AI Agents" + "Retell AI")
-  Workflows
-  Triggers
-
-REPORTING
-  Analytics
-  Reports
-  Leaderboard
-  Conversions
-
-ADMINISTRATION       ← admin-only
-  Admin
-  Team Members
-  Roles & Permissions
-  Training            ← moved from Communication & AI
-  Integrations
-  Billing
-  Settings            ← moved from Reporting
-  Audit Log
-```
-
-### Implementation Steps
-
-1. **Update `AppSidebar.tsx`**: Reorganize the nav arrays per the structure above — move items between sections, rename "Contact Management" label, consolidate AI Agents + Retell AI into one "AI Voice Agent" entry pointing to `/retell`.
-2. **Remove `/ai-agents` route from `App.tsx`** or redirect it to `/retell` — the Retell dashboard Agents tab already covers agent management.
-3. **Optionally delete `src/pages/AiAgents.tsx`** if its content is fully covered by the Retell dashboard's Agents tab (need to verify first and merge any unique content).
+No database changes needed — all data already exists in current tables.
 
