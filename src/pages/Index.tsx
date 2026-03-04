@@ -18,7 +18,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sparkles, Upload, Phone, Download } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Sparkles, Upload, Phone, Download, Save, BookmarkCheck } from "lucide-react";
 
 const Index = () => {
   const { leads, loading, addLead, importLeads, updateLead, updateLeadLocal, deleteLeads } = useLeads();
@@ -32,6 +34,7 @@ const Index = () => {
   const [tagFilter, setTagFilter] = useState("all");
   const [listFilter, setListFilter] = useState("all");
   const [aiScoreRange, setAiScoreRange] = useState<[number | null, number | null]>([null, null]);
+  const [sentimentRange, setSentimentRange] = useState<[number | null, number | null]>([null, null]);
   const [dateRange, setDateRange] = useState<[Date | null, Date | null]>([null, null]);
 
   const [transcriptLead, setTranscriptLead] = useState<Lead | null>(null);
@@ -40,6 +43,9 @@ const Index = () => {
   const [showAI, setShowAI] = useState(false);
   const [importPickerOpen, setImportPickerOpen] = useState(false);
   const [importListId, setImportListId] = useState("");
+  const [presetName, setPresetName] = useState("");
+  const [presets, setPresets] = useState<any[]>([]);
+  const [savePresetOpen, setSavePresetOpen] = useState(false);
 
   const autoDialer = useAutoDialer((id, field, value) => updateLead(id, field as keyof Lead, value));
 
@@ -75,7 +81,42 @@ const Index = () => {
     refreshListMembers();
     refreshTags();
     refreshLeadTags();
+    refreshPresets();
   }, [user, refreshLists, refreshListMembers, refreshTags, refreshLeadTags]);
+
+  const refreshPresets = useCallback(async () => {
+    const { data } = await supabase.from("filter_presets" as any).select("*").order("created_at", { ascending: false });
+    setPresets(data || []);
+  }, []);
+
+  const savePreset = useCallback(async () => {
+    if (!presetName.trim() || !user) return;
+    const filters = { search, statusFilter, consentFilter, tagFilter, listFilter, aiScoreRange, sentimentRange, dateRange };
+    const { error } = await supabase.from("filter_presets" as any).insert({ user_id: user.id, name: presetName.trim(), filters } as any);
+    if (error) { toast.error(error.message); return; }
+    toast.success(`Preset "${presetName}" saved`);
+    setPresetName("");
+    setSavePresetOpen(false);
+    refreshPresets();
+  }, [presetName, user, search, statusFilter, consentFilter, tagFilter, listFilter, aiScoreRange, sentimentRange, dateRange, refreshPresets]);
+
+  const applyPreset = useCallback((preset: any) => {
+    const f = preset.filters || {};
+    setSearch(f.search || "");
+    setStatusFilter(f.statusFilter || "all");
+    setConsentFilter(f.consentFilter || "all");
+    setTagFilter(f.tagFilter || "all");
+    setListFilter(f.listFilter || "all");
+    setAiScoreRange(f.aiScoreRange || [null, null]);
+    setSentimentRange(f.sentimentRange || [null, null]);
+    setDateRange(f.dateRange ? [f.dateRange[0] ? new Date(f.dateRange[0]) : null, f.dateRange[1] ? new Date(f.dateRange[1]) : null] : [null, null]);
+    toast.success(`Applied preset "${preset.name}"`);
+  }, []);
+
+  const deletePreset = useCallback(async (id: string) => {
+    await supabase.from("filter_presets" as any).delete().eq("id", id);
+    refreshPresets();
+  }, [refreshPresets]);
 
   // Build lead → list names map
   const leadListMap = useMemo(() => {
@@ -163,13 +204,16 @@ const Index = () => {
       const matchesAiScore =
         (aiScoreRange[0] == null || (lead.aiScore != null && lead.aiScore >= aiScoreRange[0])) &&
         (aiScoreRange[1] == null || (lead.aiScore != null && lead.aiScore <= aiScoreRange[1]));
+      const matchesSentiment =
+        (sentimentRange[0] == null || (lead.lastCallSentiment != null && lead.lastCallSentiment >= sentimentRange[0])) &&
+        (sentimentRange[1] == null || (lead.lastCallSentiment != null && lead.lastCallSentiment <= sentimentRange[1]));
       const leadCreated = new Date((lead as any).createdAt || 0);
       const matchesDate =
         (dateRange[0] == null || leadCreated >= dateRange[0]) &&
         (dateRange[1] == null || leadCreated <= new Date(dateRange[1].getTime() + 86400000));
-      return matchesSearch && matchesStatus && matchesConsent && matchesTag && matchesList && matchesAiScore && matchesDate;
+      return matchesSearch && matchesStatus && matchesConsent && matchesTag && matchesList && matchesAiScore && matchesSentiment && matchesDate;
     });
-  }, [leads, search, statusFilter, consentFilter, tagFilteredIds, listFilteredIds, aiScoreRange, dateRange]);
+  }, [leads, search, statusFilter, consentFilter, tagFilteredIds, listFilteredIds, aiScoreRange, sentimentRange, dateRange]);
 
   const handleViewTranscript = useCallback(async (lead: Lead) => {
     const calls = await fetchCallsForLead(lead.id);
@@ -269,8 +313,47 @@ const Index = () => {
           listFilter={listFilter} onListFilterChange={setListFilter}
           availableLists={availableLists}
           aiScoreRange={aiScoreRange} onAiScoreRangeChange={setAiScoreRange}
+          sentimentRange={sentimentRange} onSentimentRangeChange={setSentimentRange}
           dateRange={dateRange} onDateRangeChange={setDateRange}
         />
+
+        {/* Presets */}
+        <div className="flex items-center gap-1.5">
+          {presets.length > 0 && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-9 gap-1.5 text-sm">
+                  <BookmarkCheck className="h-3.5 w-3.5" />
+                  Presets ({presets.length})
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-56 p-2" align="start">
+                <div className="space-y-1">
+                  {presets.map(p => (
+                    <div key={p.id} className="flex items-center gap-1 group">
+                      <button
+                        className="flex-1 text-left text-xs px-2 py-1.5 rounded hover:bg-accent/50 truncate"
+                        onClick={() => applyPreset(p)}
+                      >
+                        {p.name}
+                      </button>
+                      <button
+                        className="text-muted-foreground/50 hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity text-xs px-1"
+                        onClick={() => deletePreset(p.id)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
+          )}
+          <Button variant="ghost" size="sm" className="h-9 gap-1.5 text-sm text-muted-foreground" onClick={() => setSavePresetOpen(true)}>
+            <Save className="h-3.5 w-3.5" />
+            Save
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-1 overflow-hidden">
@@ -321,6 +404,25 @@ const Index = () => {
           <DialogFooter>
             <Button variant="outline" onClick={() => { setImportPickerOpen(false); setImportListId(""); }}>Cancel</Button>
             <Button disabled={!importListId} onClick={() => setImportPickerOpen(false)}>Continue</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Save preset dialog */}
+      <Dialog open={savePresetOpen} onOpenChange={setSavePresetOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Save filter preset</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Save the current filters as a reusable preset.</p>
+          <Input
+            placeholder="Preset name"
+            value={presetName}
+            onChange={(e) => setPresetName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") savePreset(); }}
+            autoFocus
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setSavePresetOpen(false); setPresetName(""); }}>Cancel</Button>
+            <Button onClick={savePreset} disabled={!presetName.trim()}>Save Preset</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

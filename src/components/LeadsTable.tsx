@@ -3,10 +3,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileText, Trash2, Plus, X, Users, Tag, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, Columns, RefreshCw } from "lucide-react";
 import LeadTagPicker, { type TagInfo } from "@/components/LeadTagPicker";
@@ -121,6 +123,10 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
   const [bulkTagId, setBulkTagId] = useState("");
   const [page, setPage] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Note popover
+  const [notePopover, setNotePopover] = useState<{ leadId: string; value: string } | null>(null);
 
   // Sorting
   const [sortKey, setSortKey] = useState<string | null>(null);
@@ -435,8 +441,90 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
       );
     }
     if (col.key === "status") return <td key={col.key} className={baseClass} onClick={handleClick} onDoubleClick={handleDoubleClick}><StatusBadge status={lead.status} /></td>;
-    if (col.key === "firstName") return <td key={col.key} className={`${baseClass} font-medium`} onClick={handleClick} onDoubleClick={handleDoubleClick}>{lead.firstName}</td>;
+    if (col.key === "firstName") {
+      const leadTags = leadTagMap?.[lead.id] || [];
+      return (
+        <td key={col.key} className={`${baseClass} font-medium`} onClick={handleClick} onDoubleClick={handleDoubleClick}>
+          <HoverCard openDelay={400}>
+            <HoverCardTrigger asChild>
+              <span className="cursor-pointer hover:underline">{lead.firstName}</span>
+            </HoverCardTrigger>
+            <HoverCardContent className="w-72 p-3" side="right" align="start">
+              <div className="space-y-2">
+                <p className="text-sm font-semibold">{lead.firstName} {lead.lastName}</p>
+                <p className="text-xs text-muted-foreground font-mono">{lead.phone}</p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <StatusBadge status={lead.status} />
+                  {lead.aiScore != null && (
+                    <span className={`text-xs font-bold ${lead.aiScore >= 70 ? "text-green-600" : lead.aiScore >= 40 ? "text-yellow-600" : "text-red-500"}`}>AI: {lead.aiScore}</span>
+                  )}
+                  {lead.lastCallSentiment != null && (
+                    <span className={`text-xs font-medium ${lead.lastCallSentiment >= 70 ? "text-green-600" : lead.lastCallSentiment >= 50 ? "text-yellow-600" : "text-red-500"}`}>Sent: {lead.lastCallSentiment}%</span>
+                  )}
+                </div>
+                {lead.lastCallDate && <p className="text-[10px] text-muted-foreground">Last called: {new Date(lead.lastCallDate).toLocaleDateString()}</p>}
+                {lead.aiSummary && <p className="text-[11px] text-muted-foreground line-clamp-3">{lead.aiSummary}</p>}
+                {leadTags.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {leadTags.map(t => (
+                      <span key={t.id} className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">{t.name}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </HoverCardContent>
+          </HoverCard>
+        </td>
+      );
+    }
     if (col.key === "phone") return <td key={col.key} className={`${baseClass} font-mono`} onClick={handleClick} onDoubleClick={handleDoubleClick}>{lead.phone}</td>;
+
+    // Note column: use popover textarea instead of inline input
+    if (col.key === "note") {
+      const noteValue = String(lead.note || "");
+      return (
+        <td key={col.key} className={`${baseClass} text-muted-foreground`} onClick={handleClick}>
+          <Popover
+            open={notePopover?.leadId === lead.id}
+            onOpenChange={(open) => {
+              if (open) setNotePopover({ leadId: lead.id, value: noteValue });
+              else {
+                if (notePopover && notePopover.value !== noteValue && onUpdateLead) {
+                  onUpdateLead(lead.id, "note", notePopover.value);
+                }
+                setNotePopover(null);
+              }
+            }}
+          >
+            <PopoverTrigger asChild>
+              <span className="block truncate cursor-pointer" onDoubleClick={() => setNotePopover({ leadId: lead.id, value: noteValue })}>
+                {noteValue || <span className="text-muted-foreground/30">—</span>}
+              </span>
+            </PopoverTrigger>
+            <PopoverContent className="w-72 p-3" align="start">
+              <div className="space-y-2">
+                <p className="text-xs font-medium">Edit Note</p>
+                <Textarea
+                  ref={textareaRef}
+                  rows={4}
+                  className="text-xs"
+                  value={notePopover?.value || ""}
+                  onChange={(e) => setNotePopover(prev => prev ? { ...prev, value: e.target.value } : null)}
+                  autoFocus
+                />
+                <div className="flex gap-2">
+                  <Button size="sm" className="h-7 text-xs flex-1" onClick={() => {
+                    if (notePopover && onUpdateLead) onUpdateLead(lead.id, "note", notePopover.value);
+                    setNotePopover(null);
+                  }}>Save</Button>
+                  <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setNotePopover(null)}>Cancel</Button>
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
+        </td>
+      );
+    }
 
     return (
       <td key={col.key} className={`${baseClass} text-muted-foreground`} onClick={handleClick} onDoubleClick={handleDoubleClick}>
