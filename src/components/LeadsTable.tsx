@@ -95,7 +95,7 @@ type SortDir = "asc" | "desc";
 const ALL_COLUMNS = [
   { key: "firstName", label: "First Name", width: "w-28", editable: true },
   { key: "lastName", label: "Last Name", width: "w-28", editable: true },
-  { key: "phone", label: "Phone", width: "w-32", editable: true },
+  { key: "phone", label: "Phone 1", width: "w-32", editable: true },
   { key: "email", label: "Email", width: "w-40", editable: true },
   { key: "companyName", label: "Company", width: "w-36", editable: true },
   { key: "title", label: "Title", width: "w-28", editable: true },
@@ -116,9 +116,14 @@ const ALL_COLUMNS = [
   { key: "note", label: "Note", width: "w-48", editable: true },
   { key: "website", label: "Website", width: "w-36", editable: true },
   { key: "companyType", label: "Company Type", width: "w-28", editable: true },
-  { key: "companyState", label: "State", width: "w-24", editable: true },
+  { key: "companyState", label: "Company State", width: "w-24", editable: true },
   { key: "linkedinUrl", label: "LinkedIn", width: "w-36", editable: true },
   { key: "directPhone2", label: "Phone 2", width: "w-32", editable: true },
+  { key: "address", label: "Address", width: "w-36", editable: true, defaultVisible: false },
+  { key: "city", label: "City", width: "w-24", editable: true, defaultVisible: false },
+  { key: "state", label: "State", width: "w-20", editable: true, defaultVisible: false },
+  { key: "zip", label: "Zip", width: "w-20", editable: true, defaultVisible: false },
+  { key: "source", label: "Source", width: "w-24", editable: false, defaultVisible: false },
 ];
 
 const EMPTY_NEW_LEAD = {
