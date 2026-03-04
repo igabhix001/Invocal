@@ -14,6 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      agencies: {
+        Row: {
+          created_at: string
+          id: string
+          logo_url: string | null
+          name: string
+          owner_user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          logo_url?: string | null
+          name: string
+          owner_user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          logo_url?: string | null
+          name?: string
+          owner_user_id?: string
+        }
+        Relationships: []
+      }
       app_settings: {
         Row: {
           key: string
@@ -111,6 +135,7 @@ export type Database = {
           lead_id: string | null
           notes: string | null
           start_time: string
+          sub_account_id: string | null
           title: string
           user_id: string
         }
@@ -126,6 +151,7 @@ export type Database = {
           lead_id?: string | null
           notes?: string | null
           start_time: string
+          sub_account_id?: string | null
           title: string
           user_id: string
         }
@@ -141,6 +167,7 @@ export type Database = {
           lead_id?: string | null
           notes?: string | null
           start_time?: string
+          sub_account_id?: string | null
           title?: string
           user_id?: string
         }
@@ -157,6 +184,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_events_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
             referencedColumns: ["id"]
           },
         ]
@@ -222,6 +256,7 @@ export type Database = {
           recording_url: string | null
           script_id: string | null
           sentiment_score: number | null
+          sub_account_id: string | null
           transcript: string | null
         }
         Insert: {
@@ -236,6 +271,7 @@ export type Database = {
           recording_url?: string | null
           script_id?: string | null
           sentiment_score?: number | null
+          sub_account_id?: string | null
           transcript?: string | null
         }
         Update: {
@@ -250,6 +286,7 @@ export type Database = {
           recording_url?: string | null
           script_id?: string | null
           sentiment_score?: number | null
+          sub_account_id?: string | null
           transcript?: string | null
         }
         Relationships: [
@@ -265,6 +302,13 @@ export type Database = {
             columns: ["script_id"]
             isOneToOne: false
             referencedRelation: "call_scripts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calls_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
             referencedColumns: ["id"]
           },
         ]
@@ -323,6 +367,7 @@ export type Database = {
           schedule_start_time: string | null
           script_id: string | null
           status: string
+          sub_account_id: string | null
           updated_at: string
           user_id: string
         }
@@ -337,6 +382,7 @@ export type Database = {
           schedule_start_time?: string | null
           script_id?: string | null
           status?: string
+          sub_account_id?: string | null
           updated_at?: string
           user_id: string
         }
@@ -351,6 +397,7 @@ export type Database = {
           schedule_start_time?: string | null
           script_id?: string | null
           status?: string
+          sub_account_id?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -369,6 +416,13 @@ export type Database = {
             referencedRelation: "call_scripts"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "campaigns_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
+            referencedColumns: ["id"]
+          },
         ]
       }
       contact_lists: {
@@ -377,6 +431,7 @@ export type Database = {
           id: string
           name: string
           status: string | null
+          sub_account_id: string | null
           updated_at: string
           user_id: string
         }
@@ -385,6 +440,7 @@ export type Database = {
           id?: string
           name: string
           status?: string | null
+          sub_account_id?: string | null
           updated_at?: string
           user_id: string
         }
@@ -393,10 +449,19 @@ export type Database = {
           id?: string
           name?: string
           status?: string | null
+          sub_account_id?: string | null
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "contact_lists_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       dnc_numbers: {
         Row: {
@@ -406,6 +471,7 @@ export type Database = {
           name: string | null
           phone: string
           reason: string | null
+          sub_account_id: string | null
           user_id: string
         }
         Insert: {
@@ -415,6 +481,7 @@ export type Database = {
           name?: string | null
           phone: string
           reason?: string | null
+          sub_account_id?: string | null
           user_id: string
         }
         Update: {
@@ -424,9 +491,18 @@ export type Database = {
           name?: string | null
           phone?: string
           reason?: string | null
+          sub_account_id?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "dnc_numbers_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       email_templates: {
         Row: {
@@ -438,6 +514,7 @@ export type Database = {
           name: string
           open_rate: number | null
           sends_count: number | null
+          sub_account_id: string | null
           subject: string
           updated_at: string
           user_id: string
@@ -451,6 +528,7 @@ export type Database = {
           name: string
           open_rate?: number | null
           sends_count?: number | null
+          sub_account_id?: string | null
           subject: string
           updated_at?: string
           user_id: string
@@ -464,11 +542,20 @@ export type Database = {
           name?: string
           open_rate?: number | null
           sends_count?: number | null
+          sub_account_id?: string | null
           subject?: string
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "email_templates_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       filter_presets: {
         Row: {
@@ -476,6 +563,7 @@ export type Database = {
           filters: Json
           id: string
           name: string
+          sub_account_id: string | null
           user_id: string
         }
         Insert: {
@@ -483,6 +571,7 @@ export type Database = {
           filters?: Json
           id?: string
           name: string
+          sub_account_id?: string | null
           user_id: string
         }
         Update: {
@@ -490,9 +579,18 @@ export type Database = {
           filters?: Json
           id?: string
           name?: string
+          sub_account_id?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "filter_presets_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       google_calendar_tokens: {
         Row: {
@@ -580,6 +678,7 @@ export type Database = {
           reason: string | null
           source: string
           status: string
+          sub_account_id: string | null
           time_preference: string | null
           updated_at: string
           user_id: string
@@ -600,6 +699,7 @@ export type Database = {
           reason?: string | null
           source?: string
           status?: string
+          sub_account_id?: string | null
           time_preference?: string | null
           updated_at?: string
           user_id: string
@@ -620,11 +720,20 @@ export type Database = {
           reason?: string | null
           source?: string
           status?: string
+          sub_account_id?: string | null
           time_preference?: string | null
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "leads_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       list_custom_fields: {
         Row: {
@@ -801,6 +910,7 @@ export type Database = {
           id: string
           lead_id: string | null
           status: string | null
+          sub_account_id: string | null
           user_id: string
         }
         Insert: {
@@ -810,6 +920,7 @@ export type Database = {
           id?: string
           lead_id?: string | null
           status?: string | null
+          sub_account_id?: string | null
           user_id: string
         }
         Update: {
@@ -819,6 +930,7 @@ export type Database = {
           id?: string
           lead_id?: string | null
           status?: string | null
+          sub_account_id?: string | null
           user_id?: string
         }
         Relationships: [
@@ -829,6 +941,80 @@ export type Database = {
             referencedRelation: "leads"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "sms_messages_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sub_account_members: {
+        Row: {
+          created_at: string
+          id: string
+          role: string
+          sub_account_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role?: string
+          sub_account_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: string
+          sub_account_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sub_account_members_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sub_accounts: {
+        Row: {
+          agency_id: string
+          created_at: string
+          id: string
+          name: string
+          settings: Json | null
+          status: string
+        }
+        Insert: {
+          agency_id: string
+          created_at?: string
+          id?: string
+          name: string
+          settings?: Json | null
+          status?: string
+        }
+        Update: {
+          agency_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          settings?: Json | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sub_accounts_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agencies"
+            referencedColumns: ["id"]
+          },
         ]
       }
       tags: {
@@ -837,6 +1023,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          sub_account_id: string | null
           user_id: string
         }
         Insert: {
@@ -844,6 +1031,7 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          sub_account_id?: string | null
           user_id: string
         }
         Update: {
@@ -851,9 +1039,18 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          sub_account_id?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "tags_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       triggers: {
         Row: {
@@ -865,6 +1062,7 @@ export type Database = {
           is_active: boolean | null
           last_fired_at: string | null
           name: string
+          sub_account_id: string | null
           user_id: string
         }
         Insert: {
@@ -876,6 +1074,7 @@ export type Database = {
           is_active?: boolean | null
           last_fired_at?: string | null
           name: string
+          sub_account_id?: string | null
           user_id: string
         }
         Update: {
@@ -887,9 +1086,18 @@ export type Database = {
           is_active?: boolean | null
           last_fired_at?: string | null
           name?: string
+          sub_account_id?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "triggers_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
@@ -920,6 +1128,7 @@ export type Database = {
           is_active: boolean | null
           name: string
           recording_url: string | null
+          sub_account_id: string | null
           user_id: string
           uses_count: number | null
         }
@@ -930,6 +1139,7 @@ export type Database = {
           is_active?: boolean | null
           name: string
           recording_url?: string | null
+          sub_account_id?: string | null
           user_id: string
           uses_count?: number | null
         }
@@ -940,10 +1150,19 @@ export type Database = {
           is_active?: boolean | null
           name?: string
           recording_url?: string | null
+          sub_account_id?: string | null
           user_id?: string
           uses_count?: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "voicemail_templates_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       workflows: {
         Row: {
@@ -954,6 +1173,7 @@ export type Database = {
           name: string
           runs_count: number | null
           steps: number | null
+          sub_account_id: string | null
           success_rate: number | null
           trigger_event: string | null
           updated_at: string
@@ -967,6 +1187,7 @@ export type Database = {
           name: string
           runs_count?: number | null
           steps?: number | null
+          sub_account_id?: string | null
           success_rate?: number | null
           trigger_event?: string | null
           updated_at?: string
@@ -980,18 +1201,31 @@ export type Database = {
           name?: string
           runs_count?: number | null
           steps?: number | null
+          sub_account_id?: string | null
           success_rate?: number | null
           trigger_event?: string | null
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "workflows_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      get_user_sub_account_ids: {
+        Args: { _user_id: string }
+        Returns: string[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -999,7 +1233,15 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_agency_owner: {
+        Args: { _agency_id: string; _user_id: string }
+        Returns: boolean
+      }
       is_lead_owner: { Args: { _lead_id: string }; Returns: boolean }
+      is_sub_account_member: {
+        Args: { _sub_account_id: string; _user_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"

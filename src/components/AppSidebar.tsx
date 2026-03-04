@@ -35,10 +35,13 @@ import {
   Puzzle,
   CreditCard,
   ScrollText,
+  Building2,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAuth } from "@/hooks/useAuth";
+import { useSubAccount } from "@/hooks/useSubAccount";
+import { AccountSwitcher } from "@/components/AccountSwitcher";
 import {
   Sidebar,
   SidebarContent,
@@ -98,6 +101,11 @@ const adminNav = [
   { title: "Audit Log", url: "/admin/audit-log", icon: ScrollText },
 ];
 
+const agencyNav = [
+  { title: "Agency Overview", url: "/agency", icon: Building2 },
+  { title: "Sub-Accounts", url: "/agency/accounts", icon: Users },
+];
+
 type NavSection = { label: string; items: typeof coreOps };
 
 export function AppSidebar() {
@@ -105,13 +113,20 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const { isAdmin } = useAdmin();
   const { signOut } = useAuth();
+  const { agency, isAgencyOwner } = useSubAccount();
 
-  const sections: NavSection[] = [
+  const sections: NavSection[] = [];
+
+  if (agency && isAgencyOwner) {
+    sections.push({ label: "Agency", items: agencyNav });
+  }
+
+  sections.push(
     { label: "Core Operations", items: coreOps },
     { label: "Contact Management", items: leadMgmt },
     { label: "Communication & AI", items: commAi },
     { label: "Reporting", items: reportingAdmin },
-  ];
+  );
 
   if (isAdmin) {
     sections.push({ label: "Administration", items: adminNav });
@@ -132,6 +147,9 @@ export function AppSidebar() {
             </div>
           )}
         </div>
+
+        {/* Account Switcher */}
+        {agency && <AccountSwitcher collapsed={collapsed} />}
 
         {sections.map((section) => (
           <SidebarGroup key={section.label}>

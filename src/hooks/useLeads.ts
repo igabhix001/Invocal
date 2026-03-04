@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useSubAccount } from "@/hooks/useSubAccount";
 import type { Lead } from "@/components/LeadsTable";
 import { toast } from "sonner";
 
@@ -27,19 +28,25 @@ const mapRow = (row: any): Lead => ({
   lastCallDate: null,
 });
 
-// Fetch all rows in pages of 1000 to bypass Supabase default limit
-async function fetchAllLeads() {
+// Fetch all rows in pages of 1000, optionally filtered by sub_account_id
+async function fetchAllLeads(subAccountId: string | null) {
   const PAGE_SIZE = 1000;
   let allData: any[] = [];
   let from = 0;
   let done = false;
 
   while (!done) {
-    const { data, error } = await supabase
+    let query = supabase
       .from("leads")
       .select("*")
       .order("created_at", { ascending: true })
       .range(from, from + PAGE_SIZE - 1);
+
+    if (subAccountId) {
+      query = query.eq("sub_account_id", subAccountId);
+    }
+
+    const { data, error } = await query;
 
     if (error) throw error;
     if (!data || data.length === 0) {
@@ -55,6 +62,7 @@ async function fetchAllLeads() {
 
 export const useLeads = () => {
   const { user } = useAuth();
+  const { activeSubAccountId } = useSubAccount();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -62,7 +70,7 @@ export const useLeads = () => {
     if (!user) return;
     try {
       setLoading(true);
-      const data = await fetchAllLeads();
+      const data = await fetchAllLeads(activeSubAccountId);
       const mappedLeads = (data || []).map(mapRow);
 
       // Fetch last call data for all leads to enrich with intent/sentiment/date
@@ -106,7 +114,7 @@ export const useLeads = () => {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, activeSubAccountId]);
 
   useEffect(() => {
     fetchLeads();
@@ -130,6 +138,7 @@ export const useLeads = () => {
           time_preference: lead.timePreference,
           follow_up: lead.followUp,
           note: lead.note,
+          ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
         })
         .select()
         .single();
@@ -142,7 +151,7 @@ export const useLeads = () => {
       setLeads((prev) => [...prev, newLead]);
       return newLead;
     },
-    [user]
+    [user, activeSubAccountId]
   );
 
   const importLeads = useCallback(
@@ -161,6 +170,7 @@ export const useLeads = () => {
         time_preference: l.timePreference,
         follow_up: l.followUp,
         note: l.note,
+        ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
       }));
 
       const { data, error } = await supabase.from("leads").insert(rows).select();
@@ -171,7 +181,7 @@ export const useLeads = () => {
       setLeads((prev) => [...prev, ...(data || []).map(mapRow)]);
       toast.success(`Imported ${data?.length || 0} contacts`);
     },
-    [user]
+    [user, activeSubAccountId]
   );
 
   const updateLead = useCallback(
