@@ -933,9 +933,13 @@ const ActiveCalls = () => {
               </div>
             )}
             <Separator />
-            <p className="text-xs text-muted-foreground">
-              🎧 Live transcript view — polls call data every 4 seconds. Audio monitoring (whisper/barge) is available via the Retell dashboard.
-            </p>
+            <div className="flex items-start gap-2 p-3 rounded-md bg-amber-500/10 border border-amber-500/20">
+              <Radio className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
+              <div className="text-xs text-amber-800 dark:text-amber-300 space-y-1">
+                <p className="font-semibold">Transcript-only view</p>
+                <p>Live audio monitoring (listen-in, whisper, barge) is not available via API. This view polls the call transcript every 4 seconds. For audio monitoring, use the <span className="font-medium underline">Retell Dashboard</span> directly.</p>
+              </div>
+            </div>
 
             {monitorIntervalRef.current ? (
               <div className="flex items-center gap-2 p-2 rounded-md bg-green-500/10 border border-green-500/20">
