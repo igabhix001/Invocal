@@ -1,5 +1,4 @@
-import { useCallback } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import type { Lead } from "@/components/LeadsTable";
@@ -21,6 +20,7 @@ const mapRow = (row: any): Lead => ({
   note: row.note || "",
   aiScore: row.ai_score ?? null,
   aiSummary: row.ai_summary ?? null,
+  // These will be enriched after fetching calls
   lastCallIntent: null,
   lastCallSentiment: null,
   lastCallDate: null,
@@ -52,56 +52,64 @@ async function fetchAllLeads() {
   return allData;
 }
 
-async function fetchLeadsWithCalls(): Promise<Lead[]> {
-  const data = await fetchAllLeads();
-  const mappedLeads = (data || []).map(mapRow);
-
-  const leadIds = mappedLeads.map(l => l.id);
-  const callMap: Record<string, { intent: string | null; sentiment: number | null; date: string }> = {};
-
-  for (let i = 0; i < leadIds.length; i += 500) {
-    const batch = leadIds.slice(i, i + 500);
-    const { data: callData } = await supabase
-      .from("calls")
-      .select("lead_id, detected_intent, sentiment_score, created_at")
-      .in("lead_id", batch)
-      .order("created_at", { ascending: false });
-
-    if (callData) {
-      for (const c of callData) {
-        if (!callMap[c.lead_id]) {
-          callMap[c.lead_id] = {
-            intent: c.detected_intent,
-            sentiment: c.sentiment_score,
-            date: c.created_at,
-          };
-        }
-      }
-    }
-  }
-
-  return mappedLeads.map(l => ({
-    ...l,
-    lastCallIntent: callMap[l.id]?.intent || null,
-    lastCallSentiment: callMap[l.id]?.sentiment || null,
-    lastCallDate: callMap[l.id]?.date || null,
-  }));
-}
-
 export const useLeads = () => {
   const { user } = useAuth();
-  const qc = useQueryClient();
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const { data: leads = [], isLoading: loading } = useQuery({
-    queryKey: ["leads", user?.id],
-    queryFn: fetchLeadsWithCalls,
-    enabled: !!user,
-    staleTime: 30_000, // Keep data fresh for 30s
-  });
+  const fetchLeads = useCallback(async () => {
+    if (!user) return;
+    try {
+      setLoading(true);
+      const data = await fetchAllLeads();
+      const mappedLeads = (data || []).map(mapRow);
 
-  const setLeads = (updater: (prev: Lead[]) => Lead[]) => {
-    qc.setQueryData<Lead[]>(["leads", user?.id], (old) => updater(old || []));
-  };
+      // Fetch last call data for all leads to enrich with intent/sentiment/date
+      const leadIds = mappedLeads.map(l => l.id);
+      // Fetch in batches of 500 lead IDs
+      const callMap: Record<string, { intent: string | null; sentiment: number | null; date: string }> = {};
+      for (let i = 0; i < leadIds.length; i += 500) {
+        const batch = leadIds.slice(i, i + 500);
+        const { data: callData } = await supabase
+          .from("calls")
+          .select("lead_id, detected_intent, sentiment_score, created_at")
+          .in("lead_id", batch)
+          .order("created_at", { ascending: false });
+
+        if (callData) {
+          for (const c of callData) {
+            // Only keep the most recent call per lead
+            if (!callMap[c.lead_id]) {
+              callMap[c.lead_id] = {
+                intent: c.detected_intent,
+                sentiment: c.sentiment_score,
+                date: c.created_at,
+              };
+            }
+          }
+        }
+      }
+
+      // Enrich leads with call data
+      const enrichedLeads = mappedLeads.map(l => ({
+        ...l,
+        lastCallIntent: callMap[l.id]?.intent || null,
+        lastCallSentiment: callMap[l.id]?.sentiment || null,
+        lastCallDate: callMap[l.id]?.date || null,
+      }));
+
+      setLeads(enrichedLeads);
+    } catch (error) {
+      toast.error("Failed to load contacts");
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    fetchLeads();
+  }, [fetchLeads]);
 
   const addLead = useCallback(
     async (lead: Omit<Lead, "id">) => {
@@ -219,10 +227,6 @@ export const useLeads = () => {
     setLeads((prev) => prev.filter((l) => !ids.includes(l.id)));
     toast.success(`Deleted ${ids.length} contacts`);
   }, []);
-
-  const fetchLeads = useCallback(() => {
-    qc.invalidateQueries({ queryKey: ["leads", user?.id] });
-  }, [user, qc]);
 
   return { leads, loading, addLead, importLeads, updateLead, updateLeadLocal, fetchLeads, deleteLead, deleteLeads };
 };
