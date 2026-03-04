@@ -10,15 +10,18 @@ type RetellAgent = {
   agent_id: string;
   agent_name: string;
   voice_id?: string;
-  voice_model?: string;
   language?: string;
-  response_engine?: { type: string; llm_id?: string };
+  response_engine?: { type: string; llm_id?: string; version?: number };
   webhook_url?: string;
   last_modification_timestamp?: number;
-  llm_websocket_url?: string;
   voice_temperature?: number;
   voice_speed?: number;
   ambient_sound?: string;
+  is_published?: boolean;
+  version?: number;
+  max_call_duration_ms?: number;
+  interruption_sensitivity?: number;
+  channel?: string;
 };
 
 const AgentsTab = () => {
@@ -59,14 +62,25 @@ const AgentsTab = () => {
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {(agents || []).map((agent) => (
-            <Card key={agent.agent_id}>
+          {(agents || []).map((agent, idx) => (
+            <Card key={`${agent.agent_id}-${idx}`}>
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between">
                   <CardTitle className="text-sm font-medium flex items-center gap-2">
                     <Bot className="h-4 w-4 text-primary" />
                     {agent.agent_name || "Unnamed Agent"}
                   </CardTitle>
+                  <div className="flex gap-1.5">
+                    {agent.is_published && (
+                      <Badge className="text-xs">Published</Badge>
+                    )}
+                    {!agent.is_published && (
+                      <Badge variant="secondary" className="text-xs">Draft</Badge>
+                    )}
+                    {agent.version && (
+                      <Badge variant="outline" className="text-xs">v{agent.version}</Badge>
+                    )}
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3 text-xs">
@@ -90,7 +104,7 @@ const AgentsTab = () => {
                   <div className="flex items-center gap-2">
                     <Globe className="h-3.5 w-3.5 text-muted-foreground" />
                     <span className="text-muted-foreground">Language:</span>
-                    <Badge variant="secondary" className="text-xs uppercase">{agent.language}</Badge>
+                    <Badge variant="secondary" className="text-xs">{agent.language}</Badge>
                   </div>
                 )}
 
@@ -102,25 +116,19 @@ const AgentsTab = () => {
                   </div>
                 )}
 
-                {/* Webhook */}
-                {agent.webhook_url && (
-                  <div className="flex items-center gap-2">
-                    <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="text-muted-foreground">Webhook:</span>
-                    <span className="truncate text-xs">{agent.webhook_url}</span>
-                  </div>
-                )}
-
-                {/* Voice settings */}
+                {/* Settings badges */}
                 <div className="flex flex-wrap gap-2 pt-1">
-                  {agent.voice_temperature != null && (
-                    <Badge variant="secondary" className="text-xs">Temp: {agent.voice_temperature}</Badge>
-                  )}
-                  {agent.voice_speed != null && (
-                    <Badge variant="secondary" className="text-xs">Speed: {agent.voice_speed}</Badge>
-                  )}
                   {agent.ambient_sound && (
-                    <Badge variant="secondary" className="text-xs capitalize">Ambient: {agent.ambient_sound}</Badge>
+                    <Badge variant="secondary" className="text-xs capitalize">🔊 {agent.ambient_sound}</Badge>
+                  )}
+                  {agent.interruption_sensitivity != null && (
+                    <Badge variant="secondary" className="text-xs">Interrupt: {agent.interruption_sensitivity}</Badge>
+                  )}
+                  {agent.max_call_duration_ms != null && (
+                    <Badge variant="secondary" className="text-xs">Max: {Math.round(agent.max_call_duration_ms / 1000)}s</Badge>
+                  )}
+                  {agent.channel && (
+                    <Badge variant="secondary" className="text-xs capitalize">{agent.channel}</Badge>
                   )}
                 </div>
 
