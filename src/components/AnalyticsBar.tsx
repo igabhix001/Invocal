@@ -8,7 +8,7 @@ interface AnalyticsBarProps {
 const AnalyticsBar = ({ leads }: AnalyticsBarProps) => {
   const total = leads.length;
   const called = leads.filter((l) => l.status === "Called").length;
-  const waiting = leads.filter((l) => l.status === "Waiting to be called").length;
+  const waiting = leads.filter((l) => l.status === "Waiting").length;
   const failed = leads.filter((l) => l.status === "Failed").length;
   const reached = leads.filter((l) => l.reached === "Yes").length;
   const interested = leads.filter((l) => l.interested === "Yes").length;

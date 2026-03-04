@@ -61,13 +61,13 @@ const PAGE_SIZE = 100;
 
 const StatusBadge = ({ status }: { status: string }) => {
   const variants: Record<string, string> = {
-    "Waiting to be called": "bg-[hsl(var(--status-waiting))]/10 text-[hsl(var(--status-waiting))] border-[hsl(var(--status-waiting))]/20",
+    "Waiting": "bg-[hsl(var(--status-waiting))]/10 text-[hsl(var(--status-waiting))] border-[hsl(var(--status-waiting))]/20",
     "Calling...": "bg-primary/10 text-primary border-primary/20 animate-pulse",
     "Called": "bg-[hsl(var(--status-success))]/10 text-[hsl(var(--status-success))] border-[hsl(var(--status-success))]/20",
     "Failed": "bg-[hsl(var(--status-failed))]/10 text-[hsl(var(--status-failed))] border-[hsl(var(--status-failed))]/20",
   };
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${variants[status] || variants["Waiting to be called"]}`}>
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${variants[status] || variants["Waiting"]}`}>
       {status}
     </span>
   );
@@ -104,7 +104,7 @@ const columns = [
 
 const EMPTY_NEW_LEAD = {
   firstName: "", lastName: "", phone: "", reason: "",
-  consent: true, status: "Waiting to be called",
+  consent: true, status: "Waiting",
   reached: "", interested: "", timePreference: "", followUp: "", note: "",
 };
 

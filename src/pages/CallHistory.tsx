@@ -117,7 +117,7 @@ const CallHistory = () => {
         return <td key={col.key} className={`${cellBase} font-mono text-muted-foreground`}>{lead?.phone || "—"}</td>;
       case "status": {
         const statusColors: Record<string, string> = {
-          "Waiting to be called": "bg-[hsl(var(--status-waiting))]/10 text-[hsl(var(--status-waiting))] border-[hsl(var(--status-waiting))]/20",
+          "Waiting": "bg-[hsl(var(--status-waiting))]/10 text-[hsl(var(--status-waiting))] border-[hsl(var(--status-waiting))]/20",
           "Called": "bg-[hsl(var(--status-success))]/10 text-[hsl(var(--status-success))] border-[hsl(var(--status-success))]/20",
           "Failed": "bg-[hsl(var(--status-failed))]/10 text-[hsl(var(--status-failed))] border-[hsl(var(--status-failed))]/20",
         };
