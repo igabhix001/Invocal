@@ -19,6 +19,14 @@ export interface Lead {
   firstName: string;
   lastName: string;
   phone: string;
+  email: string;
+  companyName: string;
+  title: string;
+  website: string;
+  companyType: string;
+  companyState: string;
+  linkedinUrl: string;
+  directPhone2: string;
   reason: string;
   consent: boolean;
   status: string;
