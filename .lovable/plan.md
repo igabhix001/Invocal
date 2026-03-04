@@ -1,24 +1,52 @@
 
 
-## Problem
+## Lead Contact Profile — GHL-Style Communication Hub
 
-All 17,001 leads have `sub_account_id = NULL`. After creating the "EnerWay" sub-account, the `useSubAccount` context sets `activeSubAccountId` to that sub-account's ID. Then `useLeads` filters with `.eq("sub_account_id", subAccountId)`, which returns 0 results because no leads have that sub_account_id.
+### What exists today
+The `/leads/:id` page shows lead info, notes/follow-up fields, call history with transcripts, and AI tools (scoring, summarize, chat). Clicking a lead name in the contacts table navigates here. SMS, calendar, and calls are all on separate pages with no lead-specific context.
 
-## Fix
+### What to build
 
-Two changes needed:
+Redesign `LeadDetail.tsx` into a **tabbed contact profile** with a left sidebar for contact info and a right content area with tabs:
 
-### 1. Assign existing leads to the sub-account (data fix)
-Run an UPDATE to set `sub_account_id` on all existing leads that currently have NULL, assigning them to the "EnerWay" sub-account (`75aa0302-dbf9-41ae-8777-d28210d4d702`). Also do the same for `calls`, `campaigns`, `calendar_events`, `contact_lists`, `tags`, and other data tables that have `sub_account_id`.
+**Left Panel (fixed ~320px)**
+- Contact avatar/initials, name, phone, status badge, AI score
+- Quick action buttons: Call, Text, Schedule
+- Lead info fields (reason, consent, reached, interested, source)
+- Tags display
+- Notes + follow-up (editable, auto-save)
 
-### 2. Add "All Accounts" option to the Account Switcher
-In `AccountSwitcher.tsx` and `useSubAccount.tsx`, allow setting `activeSubAccountId` to `null` (meaning "show all"). This way agency owners can view data across all sub-accounts, similar to GHL's agency-level view.
+**Right Panel (tabs)**
 
-In `useLeads.ts`, the existing logic already handles `null` correctly (skips the `.eq` filter), so no change needed there.
+| Tab | Content |
+|---|---|
+| **Activity** | Unified timeline of all interactions (calls, SMS, calendar events, notes) sorted by date, with icons per type |
+| **Calls** | Existing call history with transcripts, summarize/analyze buttons, audio playback |
+| **SMS** | Conversation thread (like iMessage/GHL) — shows `sms_messages` for this lead, with a compose input at the bottom to send new messages |
+| **Calendar** | List of `calendar_events` for this lead + button to schedule a new event (inline date/time picker that inserts into `calendar_events`) |
+| **AI** | AI Score, AI Summary, AI Chat Panel (existing functionality moved here) |
 
-### Files to change
+### Database
+No schema changes needed. All tables already exist:
+- `calls` — has `lead_id`
+- `sms_messages` — has `lead_id`
+- `calendar_events` — has `lead_id`
+
+### Files to create/modify
+
 | File | Change |
 |---|---|
-| Data update (INSERT tool) | Set `sub_account_id` on all NULL rows across leads, calls, campaigns, etc. |
-| `src/components/AccountSwitcher.tsx` | Add "All Accounts" option at top of dropdown |
+| `src/pages/LeadDetail.tsx` | Full rewrite — two-panel layout with left sidebar + right tabbed area |
+| `src/components/lead-detail/LeadSidebar.tsx` | New — contact info panel with quick actions |
+| `src/components/lead-detail/ActivityTab.tsx` | New — unified timeline merging calls, SMS, events |
+| `src/components/lead-detail/CallsTab.tsx` | New — extracted from current LeadDetail call history |
+| `src/components/lead-detail/SmsTab.tsx` | New — conversation thread with compose input, fetches/inserts `sms_messages` for this lead |
+| `src/components/lead-detail/CalendarTab.tsx` | New — shows events for this lead + schedule new event form |
+| `src/components/lead-detail/AiTab.tsx` | New — AI score, summary, chat panel (moved from current page) |
+
+### Key behaviors
+- **SMS send**: Insert into `sms_messages` table with `lead_id`, `user_id`, `direction: 'outbound'`, `body`
+- **Schedule event**: Insert into `calendar_events` with `lead_id`, `user_id`, `title`, `start_time`, `end_time`
+- **Quick Call button**: Triggers the existing `retell-call` edge function with the lead's phone
+- **Activity timeline**: Single query combining calls + sms_messages + calendar_events, sorted by timestamp, rendered with type-specific icons
 
