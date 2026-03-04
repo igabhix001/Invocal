@@ -19,9 +19,32 @@ import type { DialerMode } from "@/hooks/useAutoDialer";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
+import ColumnVisibilityToggle, { useColumnVisibility, type ColumnDef } from "@/components/ColumnVisibilityToggle";
 
 type SortField = "created_at" | "first_name" | "ai_score" | "time_preference";
 type SortDir = "asc" | "desc";
+
+const QUEUE_COLUMNS: ColumnDef[] = [
+  { key: "name", label: "Name" },
+  { key: "phone", label: "Phone" },
+  { key: "email", label: "Email", defaultVisible: false },
+  { key: "companyName", label: "Company", defaultVisible: false },
+  { key: "title", label: "Title", defaultVisible: false },
+  { key: "status", label: "Status" },
+  { key: "aiScore", label: "AI Score" },
+  { key: "timePref", label: "Time Pref" },
+  { key: "note", label: "Note" },
+  { key: "website", label: "Website", defaultVisible: false },
+  { key: "companyType", label: "Company Type", defaultVisible: false },
+  { key: "companyState", label: "State", defaultVisible: false },
+  { key: "linkedinUrl", label: "LinkedIn", defaultVisible: false },
+  { key: "directPhone2", label: "Phone 2", defaultVisible: false },
+  { key: "reason", label: "Reason", defaultVisible: false },
+  { key: "reached", label: "Reached", defaultVisible: false },
+  { key: "interested", label: "Interested", defaultVisible: false },
+  { key: "consent", label: "Consent", defaultVisible: false },
+  { key: "followUp", label: "Follow Up", defaultVisible: false },
+];
 
 const CallQueue = () => {
   const queryClient = useQueryClient();
