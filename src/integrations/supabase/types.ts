@@ -721,13 +721,19 @@ export type Database = {
         Row: {
           ai_score: number | null
           ai_summary: string | null
+          company_name: string | null
+          company_state: string | null
+          company_type: string | null
           consent: boolean | null
           created_at: string
+          direct_phone_2: string | null
+          email: string | null
           first_name: string
           follow_up: string | null
           id: string
           interested: string | null
           last_name: string | null
+          linkedin_url: string | null
           note: string | null
           phone: string
           reached: string | null
@@ -736,19 +742,27 @@ export type Database = {
           status: string
           sub_account_id: string | null
           time_preference: string | null
+          title: string | null
           updated_at: string
           user_id: string
+          website: string | null
         }
         Insert: {
           ai_score?: number | null
           ai_summary?: string | null
+          company_name?: string | null
+          company_state?: string | null
+          company_type?: string | null
           consent?: boolean | null
           created_at?: string
+          direct_phone_2?: string | null
+          email?: string | null
           first_name: string
           follow_up?: string | null
           id?: string
           interested?: string | null
           last_name?: string | null
+          linkedin_url?: string | null
           note?: string | null
           phone: string
           reached?: string | null
@@ -757,19 +771,27 @@ export type Database = {
           status?: string
           sub_account_id?: string | null
           time_preference?: string | null
+          title?: string | null
           updated_at?: string
           user_id: string
+          website?: string | null
         }
         Update: {
           ai_score?: number | null
           ai_summary?: string | null
+          company_name?: string | null
+          company_state?: string | null
+          company_type?: string | null
           consent?: boolean | null
           created_at?: string
+          direct_phone_2?: string | null
+          email?: string | null
           first_name?: string
           follow_up?: string | null
           id?: string
           interested?: string | null
           last_name?: string | null
+          linkedin_url?: string | null
           note?: string | null
           phone?: string
           reached?: string | null
@@ -778,8 +800,10 @@ export type Database = {
           status?: string
           sub_account_id?: string | null
           time_preference?: string | null
+          title?: string | null
           updated_at?: string
           user_id?: string
+          website?: string | null
         }
         Relationships: [
           {
