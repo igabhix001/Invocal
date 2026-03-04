@@ -179,6 +179,7 @@ const CallHistory = () => {
   const [bulkUpdatingStatus, setBulkUpdatingStatus] = useState(false);
   const [bulkTagId, setBulkTagId] = useState("");
   const [bulkStatus, setBulkStatus] = useState("");
+  const [syncing, setSyncing] = useState(false);
 
   const queryClient = useQueryClient();
 
@@ -464,6 +465,22 @@ const CallHistory = () => {
     }
   };
 
+  // Sync Retell history
+  const handleSyncRetellHistory = async () => {
+    setSyncing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('retell-sync-history');
+      if (error) throw error;
+      const result = data as { synced: number; skipped: number; noLead: number };
+      toast.success(`Synced ${result.synced} calls (${result.skipped} already existed, ${result.noLead} had no matching lead)`);
+      queryClient.invalidateQueries({ queryKey: ["call-history"] });
+    } catch (err: any) {
+      toast.error(err.message || "Failed to sync Retell history");
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   // Date presets
   const applyDatePreset = (preset: string) => {
     const today = new Date();
@@ -731,7 +748,11 @@ const CallHistory = () => {
               </div>
             </div>
           ))}
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={handleSyncRetellHistory} disabled={syncing}>
+              <RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} />
+              {syncing ? "Syncing..." : "Sync Retell History"}
+            </Button>
             <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => exportToCsv(filteredCalls, leadTagMap)}>
               <FileDown className="h-3.5 w-3.5" />
               Export CSV
