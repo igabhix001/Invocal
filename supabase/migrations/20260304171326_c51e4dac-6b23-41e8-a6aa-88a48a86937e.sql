@@ -1,0 +1,1 @@
+DROP POLICY "Public read for availability checks" ON public.google_calendar_tokens;
