@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Phone, PhoneCall, PhoneOff, Users, ThumbsUp, UserCheck, TrendingUp,
+  Phone, PhoneCall, PhoneOff, Users, ThumbsUp, UserCheck, TrendingUp, Voicemail,
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -16,6 +16,9 @@ const COLORS = [
   "hsl(45 93% 47%)",
   "hsl(0 84% 60%)",
   "hsl(220 14% 60%)",
+  "hsl(270 60% 55%)",
+  "hsl(30 90% 50%)",
+  "hsl(190 70% 45%)",
 ];
 
 const Analytics = () => {
@@ -48,7 +51,11 @@ const Analytics = () => {
     const totalCallDuration = calls.reduce((sum, c) => sum + (c.duration_seconds || 0), 0);
     const avgCallDuration = calls.length > 0 ? Math.round(totalCallDuration / calls.length) : 0;
 
-    return { total, called, waiting, failed, reached, interested, reachRate, interestRate, totalCallDuration, avgCallDuration };
+    // AMD stats
+    const amdCalls = calls.filter((c) => c.answered_by_machine === true).length;
+    const voicemailRate = calls.length > 0 ? Math.round((amdCalls / calls.length) * 100) : 0;
+
+    return { total, called, waiting, failed, reached, interested, reachRate, interestRate, totalCallDuration, avgCallDuration, amdCalls, voicemailRate };
   }, [leads, calls]);
 
   const statusData = useMemo(() => [
@@ -57,6 +64,20 @@ const Analytics = () => {
     { name: "Failed", value: stats.failed },
     { name: "Other", value: stats.total - stats.called - stats.waiting - stats.failed },
   ].filter(d => d.value > 0), [stats]);
+
+  const dispositionData = useMemo(() => {
+    const counts: Record<string, number> = {};
+    calls.forEach((c) => {
+      const d = c.disposition || "No Disposition";
+      counts[d] = (counts[d] || 0) + 1;
+    });
+    return Object.entries(counts).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+  }, [calls]);
+
+  const amdData = useMemo(() => [
+    { name: "Human Answered", value: calls.length - stats.amdCalls },
+    { name: "Voicemail/Machine", value: stats.amdCalls },
+  ].filter(d => d.value > 0), [calls, stats]);
 
   const outcomeData = useMemo(() => [
     { name: "Reached & Interested", value: stats.interested },
@@ -98,13 +119,15 @@ const Analytics = () => {
     { label: "Interest Rate", value: `${stats.interestRate}%`, icon: ThumbsUp },
     { label: "Total Calls", value: calls.length, icon: Phone },
     { label: "Avg Duration", value: `${stats.avgCallDuration}s`, icon: TrendingUp },
+    { label: "Voicemails", value: stats.amdCalls, icon: Voicemail },
+    { label: "Voicemail Rate", value: `${stats.voicemailRate}%`, icon: PhoneOff },
   ];
 
   return (
     <DashboardLayout title="Analytics" subtitle="Call performance and conversion insights">
       <div className="flex-1 overflow-auto p-6 space-y-6">
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">
           {statCards.map((s) => (
             <Card key={s.label}>
               <CardContent className="p-4 text-center">
@@ -159,6 +182,52 @@ const Analytics = () => {
                 </ResponsiveContainer>
               ) : (
                 <p className="text-center text-muted-foreground py-12">No data yet</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Answering Machine Detection</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {amdData.length > 0 ? (
+                <ResponsiveContainer width="100%" height={250}>
+                  <PieChart>
+                    <Pie data={amdData} cx="50%" cy="50%" innerRadius={50} outerRadius={90} dataKey="value" label>
+                      {amdData.map((_, i) => (
+                        <Cell key={i} fill={i === 0 ? "hsl(145 63% 42%)" : "hsl(0 84% 60%)"} />
+                      ))}
+                    </Pie>
+                    <Legend />
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <p className="text-center text-muted-foreground py-12">No call data yet</p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Disposition Breakdown</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {dispositionData.length > 0 ? (
+                <ResponsiveContainer width="100%" height={250}>
+                  <BarChart data={dispositionData} layout="vertical">
+                    <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                    <XAxis type="number" tick={{ fontSize: 12 }} />
+                    <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={120} />
+                    <Tooltip />
+                    <Bar dataKey="value" fill="hsl(220 70% 55%)" name="Count" radius={[0, 4, 4, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <p className="text-center text-muted-foreground py-12">No dispositions recorded yet</p>
               )}
             </CardContent>
           </Card>
