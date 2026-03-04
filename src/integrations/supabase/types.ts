@@ -289,6 +289,7 @@ export type Database = {
       }
       calls: {
         Row: {
+          answered_by_machine: boolean | null
           call_quality_score: number | null
           call_status: string | null
           created_at: string
@@ -307,6 +308,7 @@ export type Database = {
           transcript: string | null
         }
         Insert: {
+          answered_by_machine?: boolean | null
           call_quality_score?: number | null
           call_status?: string | null
           created_at?: string
@@ -325,6 +327,7 @@ export type Database = {
           transcript?: string | null
         }
         Update: {
+          answered_by_machine?: boolean | null
           call_quality_score?: number | null
           call_status?: string | null
           created_at?: string

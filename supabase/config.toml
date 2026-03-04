@@ -29,3 +29,12 @@ verify_jwt = false
 
 [functions.retell-list-agents]
 verify_jwt = false
+
+[functions.retell-transfer]
+verify_jwt = false
+
+[functions.retell-cancel-call]
+verify_jwt = false
+
+[functions.retell-inbound-webhook]
+verify_jwt = false

@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Lead } from "@/components/LeadsTable";
 import { toast } from "sonner";
 
+export type DialerMode = "sequential" | "power";
+
 export interface DialerStatus {
   isDialing: boolean;
   currentIndex: number;
@@ -10,6 +12,7 @@ export interface DialerStatus {
   currentLead: Lead | null;
   callsCompleted: number;
   callsFailed: number;
+  mode: DialerMode;
 }
 
 export const useAutoDialer = (
@@ -22,15 +25,15 @@ export const useAutoDialer = (
     currentLead: null,
     callsCompleted: 0,
     callsFailed: 0,
+    mode: "sequential",
   });
 
   const abortRef = useRef(false);
 
-  const dialLead = async (lead: Lead): Promise<boolean> => {
-    if (!lead.phone) return false;
+  const dialLead = async (lead: Lead): Promise<{ success: boolean; callId?: string }> => {
+    if (!lead.phone) return { success: false };
 
     try {
-      // Call returns immediately now — no 5-minute blocking
       const { data, error } = await supabase.functions.invoke("retell-call", {
         body: {
           phone_number: lead.phone,
@@ -43,12 +46,11 @@ export const useAutoDialer = (
 
       if (error || data?.error) {
         console.error("Call failed for", lead.phone, error || data?.error);
-        return false;
+        return { success: false };
       }
 
       const call = data?.call;
       if (call) {
-        // Save initial call record with retell_call_id for webhook matching
         await supabase.from("calls").insert({
           lead_id: lead.id,
           transcript: "",
@@ -63,14 +65,24 @@ export const useAutoDialer = (
         onLeadStatusUpdate?.(lead.id, "status", "Called");
       }
 
-      return true;
+      return { success: true, callId: call?.call_id };
     } catch (err) {
       console.error("Dial error:", err);
-      return false;
+      return { success: false };
     }
   };
 
-  const startDialing = useCallback(async (leads: Lead[]) => {
+  const cancelCall = async (callId: string) => {
+    try {
+      await supabase.functions.invoke("retell-cancel-call", {
+        body: { call_id: callId },
+      });
+    } catch (err) {
+      console.error("Cancel call error:", err);
+    }
+  };
+
+  const startDialing = useCallback(async (leads: Lead[], mode: DialerMode = "sequential", concurrency = 3) => {
     const callable = leads.filter(
       (l) => l.phone && l.consent && l.status !== "Called" && l.status !== "Do Not Call"
     );
@@ -81,7 +93,7 @@ export const useAutoDialer = (
     }
 
     abortRef.current = false;
-    toast.success(`Auto-dialer started — ${callable.length} contacts to call`);
+    toast.success(`Auto-dialer started (${mode}) — ${callable.length} contacts`);
 
     setStatus({
       isDialing: true,
@@ -90,46 +102,66 @@ export const useAutoDialer = (
       currentLead: callable[0],
       callsCompleted: 0,
       callsFailed: 0,
+      mode,
     });
 
     let completed = 0;
     let failed = 0;
 
-    for (let i = 0; i < callable.length; i++) {
-      if (abortRef.current) {
-        toast.info(`Auto-dialer stopped after ${completed} calls`);
-        break;
+    if (mode === "sequential") {
+      for (let i = 0; i < callable.length; i++) {
+        if (abortRef.current) break;
+        const lead = callable[i];
+        setStatus((prev) => ({ ...prev, currentIndex: i, currentLead: lead }));
+        const result = await dialLead(lead);
+        if (result.success) completed++;
+        else failed++;
+        setStatus((prev) => ({ ...prev, callsCompleted: completed, callsFailed: failed }));
       }
+    } else {
+      // Power dialer: dial N leads simultaneously, first answered wins, cancel the rest
+      for (let i = 0; i < callable.length; i += concurrency) {
+        if (abortRef.current) break;
 
-      const lead = callable[i];
-      setStatus((prev) => ({
-        ...prev,
-        currentIndex: i,
-        currentLead: lead,
-      }));
+        const batch = callable.slice(i, i + concurrency);
+        setStatus((prev) => ({ ...prev, currentIndex: i, currentLead: batch[0] }));
 
-      const success = await dialLead(lead);
-      if (success) {
-        completed++;
-      } else {
-        failed++;
+        // Dial all in batch simultaneously
+        const results = await Promise.all(batch.map((lead) => dialLead(lead)));
+
+        // Find first successful call and cancel the rest
+        const successIndices = results
+          .map((r, idx) => (r.success ? idx : -1))
+          .filter((idx) => idx >= 0);
+
+        if (successIndices.length > 1) {
+          // Keep the first, cancel the rest
+          const toCancel = successIndices.slice(1);
+          await Promise.all(
+            toCancel
+              .filter((idx) => results[idx].callId)
+              .map((idx) => cancelCall(results[idx].callId!))
+          );
+        }
+
+        completed += successIndices.length > 0 ? 1 : 0;
+        failed += successIndices.length === 0 ? batch.length : batch.length - 1;
+
+        setStatus((prev) => ({ ...prev, callsCompleted: completed, callsFailed: failed }));
+
+        // Brief pause between batches in power mode
+        if (i + concurrency < callable.length && !abortRef.current) {
+          await new Promise((r) => setTimeout(r, 2000));
+        }
       }
-
-      setStatus((prev) => ({
-        ...prev,
-        callsCompleted: completed,
-        callsFailed: failed,
-      }));
     }
 
-    setStatus((prev) => ({
-      ...prev,
-      isDialing: false,
-      currentLead: null,
-    }));
+    setStatus((prev) => ({ ...prev, isDialing: false, currentLead: null }));
 
     if (!abortRef.current) {
       toast.success(`Auto-dialer finished — ${completed} completed, ${failed} failed`);
+    } else {
+      toast.info(`Auto-dialer stopped after ${completed} calls`);
     }
   }, [onLeadStatusUpdate]);
 

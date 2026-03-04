@@ -31,7 +31,6 @@ serve(async (req) => {
     }
 
     if (event === 'call_started') {
-      // Update active_calls status
       await supabase
         .from('active_calls')
         .update({ status: 'in-progress' })
@@ -49,9 +48,18 @@ serve(async (req) => {
       const durationMs = callData.end_timestamp && callData.start_timestamp
         ? callData.end_timestamp - callData.start_timestamp
         : 0;
-      const durationSeconds = Math.round(durationMs / 1000) || callData.duration_seconds || callData.duration_ms ? Math.round((callData.duration_ms || 0) / 1000) : 0;
+      const durationSeconds = Math.round(durationMs / 1000) || callData.duration_seconds || (callData.duration_ms ? Math.round(callData.duration_ms / 1000) : 0);
       const callStatus = callData.call_status || callData.status || 'completed';
       const disconnectReason = callData.disconnection_reason || '';
+
+      // AMD detection
+      const answeredByMachine =
+        callData.answering_machine_detected === true ||
+        disconnectReason === 'voicemail_reached' ||
+        disconnectReason === 'answering_machine_detected';
+
+      // Auto-set disposition for voicemail
+      const autoDisposition = answeredByMachine ? 'voicemail' : null;
 
       // Format transcript if it's an array of objects
       let transcriptText = transcript;
@@ -61,10 +69,19 @@ serve(async (req) => {
           .join('\n');
       }
 
-      // Extract lead_id from metadata
       const leadId = callData.metadata?.lead_id;
 
-      // Update the call record that matches this retell_call_id
+      const updatePayload: Record<string, any> = {
+        transcript: transcriptText,
+        recording_url: recordingUrl,
+        duration_seconds: durationSeconds,
+        call_status: callStatus,
+        answered_by_machine: answeredByMachine,
+      };
+      if (autoDisposition) {
+        updatePayload.disposition = autoDisposition;
+      }
+
       const { data: existingCall } = await supabase
         .from('calls')
         .select('id')
@@ -72,18 +89,11 @@ serve(async (req) => {
         .maybeSingle();
 
       if (existingCall) {
-        // Update existing call record
         await supabase
           .from('calls')
-          .update({
-            transcript: transcriptText,
-            recording_url: recordingUrl,
-            duration_seconds: durationSeconds,
-            call_status: callStatus,
-          })
+          .update(updatePayload)
           .eq('id', existingCall.id);
       } else if (leadId) {
-        // Try to find by lead_id + recent timestamp (fallback for calls without retell_call_id)
         const { data: recentCall } = await supabase
           .from('calls')
           .select('id')
@@ -96,13 +106,7 @@ serve(async (req) => {
         if (recentCall) {
           await supabase
             .from('calls')
-            .update({
-              retell_call_id: retellCallId,
-              transcript: transcriptText,
-              recording_url: recordingUrl,
-              duration_seconds: durationSeconds,
-              call_status: callStatus,
-            })
+            .update({ retell_call_id: retellCallId, ...updatePayload })
             .eq('id', recentCall.id);
         }
       }
@@ -113,7 +117,15 @@ serve(async (req) => {
         .delete()
         .eq('retell_call_id', retellCallId);
 
-      console.log(`Call ${retellCallId} ended: status=${callStatus}, duration=${durationSeconds}s, reason=${disconnectReason}`);
+      // If AMD detected, update lead status
+      if (answeredByMachine && leadId) {
+        await supabase
+          .from('leads')
+          .update({ status: 'Voicemail' })
+          .eq('id', leadId);
+      }
+
+      console.log(`Call ${retellCallId} ended: status=${callStatus}, duration=${durationSeconds}s, amd=${answeredByMachine}, reason=${disconnectReason}`);
 
       return new Response(
         JSON.stringify({ success: true, event }),
@@ -121,7 +133,6 @@ serve(async (req) => {
       );
     }
 
-    // Unknown event — acknowledge
     return new Response(
       JSON.stringify({ success: true, event: event || 'unknown' }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

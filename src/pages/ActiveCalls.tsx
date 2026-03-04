@@ -4,10 +4,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Phone, PhoneOff, Activity, Clock, Users } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Phone, PhoneOff, Activity, Clock, Users, PhoneForwarded, Loader2 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDistanceToNow } from "date-fns";
+import { toast } from "sonner";
 
 const LiveTimer = ({ startedAt }: { startedAt: string }) => {
   const [elapsed, setElapsed] = useState("");
@@ -35,6 +38,10 @@ const statusColor: Record<string, string> = {
 
 const ActiveCalls = () => {
   const queryClient = useQueryClient();
+  const [transferDialogOpen, setTransferDialogOpen] = useState(false);
+  const [transferCallId, setTransferCallId] = useState<string | null>(null);
+  const [transferNumber, setTransferNumber] = useState("");
+  const [transferring, setTransferring] = useState(false);
 
   const { data: activeCalls, isLoading } = useQuery({
     queryKey: ["active-calls"],
@@ -46,10 +53,9 @@ const ActiveCalls = () => {
       if (error) throw error;
       return data || [];
     },
-    refetchInterval: 5000, // Poll every 5s as backup
+    refetchInterval: 5000,
   });
 
-  // Realtime subscription
   useEffect(() => {
     const channel = supabase
       .channel("active-calls-realtime")
@@ -62,6 +68,25 @@ const ActiveCalls = () => {
 
   const calls = activeCalls || [];
   const inProgress = calls.filter((c) => c.status === "in-progress").length;
+
+  const handleTransfer = async () => {
+    if (!transferCallId || !transferNumber) return;
+    setTransferring(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("retell-transfer", {
+        body: { call_id: transferCallId, transfer_number: transferNumber },
+      });
+      if (error || data?.error) throw new Error(data?.error || error?.message);
+      toast.success("Call transferred successfully");
+      setTransferDialogOpen(false);
+      setTransferNumber("");
+      queryClient.invalidateQueries({ queryKey: ["active-calls"] });
+    } catch (err: any) {
+      toast.error(`Transfer failed: ${err.message}`);
+    } finally {
+      setTransferring(false);
+    }
+  };
 
   return (
     <DashboardLayout title="Active Calls" subtitle="Real-time call monitoring">
@@ -113,6 +138,7 @@ const ActiveCalls = () => {
                     <TableHead>Status</TableHead>
                     <TableHead>Duration</TableHead>
                     <TableHead>Started</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -137,6 +163,21 @@ const ActiveCalls = () => {
                         <TableCell className="text-xs text-muted-foreground">
                           {formatDistanceToNow(new Date(call.started_at), { addSuffix: true })}
                         </TableCell>
+                        <TableCell>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="gap-1"
+                            onClick={() => {
+                              setTransferCallId(call.retell_call_id);
+                              setTransferDialogOpen(true);
+                            }}
+                            disabled={call.status !== "in-progress"}
+                          >
+                            <PhoneForwarded className="h-3.5 w-3.5" />
+                            Transfer
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     );
                   })}
@@ -154,6 +195,33 @@ const ActiveCalls = () => {
           </CardContent>
         </Card>
       </div>
+
+      <Dialog open={transferDialogOpen} onOpenChange={setTransferDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Transfer Call to Agent</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Enter the phone number to transfer this live call to a human agent.
+            </p>
+            <Input
+              placeholder="+1 (555) 123-4567"
+              value={transferNumber}
+              onChange={(e) => setTransferNumber(e.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTransferDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleTransfer} disabled={!transferNumber || transferring}>
+              {transferring ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <PhoneForwarded className="h-4 w-4 mr-1" />}
+              Transfer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };

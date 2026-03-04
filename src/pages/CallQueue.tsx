@@ -4,10 +4,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Play, Square, SkipForward, Trash2, Loader2, Phone } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Play, Square, SkipForward, Trash2, Loader2, Zap } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import type { DialerMode } from "@/hooks/useAutoDialer";
 
 const CallQueue = () => {
   const queryClient = useQueryClient();
@@ -15,6 +17,8 @@ const CallQueue = () => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [skipping, setSkipping] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [dialerMode, setDialerMode] = useState<DialerMode>("sequential");
+  const [concurrency, setConcurrency] = useState(3);
 
   const { data: leads } = useQuery({
     queryKey: ["call-queue"],
@@ -44,7 +48,6 @@ const CallQueue = () => {
 
       const retellCallId = data?.call?.call_id || null;
 
-      // Save call record
       await supabase.from("calls").insert({
         lead_id: lead.id,
         transcript: "",
@@ -54,13 +57,20 @@ const CallQueue = () => {
         call_status: "initiated",
       });
 
-      // Update lead status
       await supabase.from("leads").update({ status: "Called" }).eq("id", lead.id);
-      return true;
+      return { success: true, callId: retellCallId };
     } catch (err: any) {
       console.error("Dial error:", err);
       toast.error(`Failed to call ${lead.first_name}: ${err.message}`);
-      return false;
+      return { success: false, callId: null };
+    }
+  };
+
+  const cancelCall = async (callId: string) => {
+    try {
+      await supabase.functions.invoke("retell-cancel-call", { body: { call_id: callId } });
+    } catch (err) {
+      console.error("Cancel error:", err);
     }
   };
 
@@ -71,17 +81,43 @@ const CallQueue = () => {
     }
     setDialing(true);
     setCurrentIndex(0);
-    toast.success(`Auto-dialer started — ${queue.length} contacts`);
+    toast.success(`Auto-dialer started (${dialerMode}) — ${queue.length} contacts`);
 
     let completed = 0;
     let failed = 0;
 
-    for (let i = 0; i < queue.length; i++) {
-      if (!dialing && i > 0) break; // check abort via ref would be better, but state works for simple case
-      setCurrentIndex(i);
-      const success = await dialLead(queue[i]);
-      if (success) completed++;
-      else failed++;
+    if (dialerMode === "sequential") {
+      for (let i = 0; i < queue.length; i++) {
+        if (!dialing && i > 0) break;
+        setCurrentIndex(i);
+        const result = await dialLead(queue[i]);
+        if (result.success) completed++;
+        else failed++;
+      }
+    } else {
+      // Power dialer mode
+      for (let i = 0; i < queue.length; i += concurrency) {
+        if (!dialing && i > 0) break;
+        setCurrentIndex(i);
+
+        const batch = queue.slice(i, i + concurrency);
+        const results = await Promise.all(batch.map((lead) => dialLead(lead)));
+
+        const successResults = results.filter((r) => r.success && r.callId);
+        if (successResults.length > 1) {
+          // Cancel all but the first successful call
+          await Promise.all(
+            successResults.slice(1).map((r) => cancelCall(r.callId!))
+          );
+        }
+
+        completed += successResults.length > 0 ? 1 : 0;
+        failed += successResults.length === 0 ? batch.length : batch.length - 1;
+
+        if (i + concurrency < queue.length) {
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+      }
     }
 
     setDialing(false);
@@ -115,17 +151,42 @@ const CallQueue = () => {
       title="Call Queue"
       subtitle="Leads queued for calling"
       actions={
-        dialing ? (
-          <Button size="sm" variant="destructive" onClick={stopDialing}>
-            <Square className="h-4 w-4 mr-1" />
-            Stop Dialing
-          </Button>
-        ) : (
-          <Button size="sm" onClick={startDialing} disabled={queue.length === 0}>
-            <Play className="h-4 w-4 mr-1" />
-            Start Dialing
-          </Button>
-        )
+        <div className="flex items-center gap-2">
+          <Select value={dialerMode} onValueChange={(v) => setDialerMode(v as DialerMode)}>
+            <SelectTrigger className="w-[140px] h-8 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="sequential">Sequential</SelectItem>
+              <SelectItem value="power">
+                <span className="flex items-center gap-1"><Zap className="h-3 w-3" /> Power</span>
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          {dialerMode === "power" && (
+            <Select value={String(concurrency)} onValueChange={(v) => setConcurrency(Number(v))}>
+              <SelectTrigger className="w-[80px] h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[2, 3, 4, 5].map((n) => (
+                  <SelectItem key={n} value={String(n)}>{n}x</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {dialing ? (
+            <Button size="sm" variant="destructive" onClick={stopDialing}>
+              <Square className="h-4 w-4 mr-1" />
+              Stop
+            </Button>
+          ) : (
+            <Button size="sm" onClick={startDialing} disabled={queue.length === 0}>
+              <Play className="h-4 w-4 mr-1" />
+              Start Dialing
+            </Button>
+          )}
+        </div>
       }
     >
       <div className="flex-1 overflow-auto p-4 space-y-4">
@@ -133,7 +194,7 @@ const CallQueue = () => {
           {[
             { l: "In Queue", v: String(queue.length) },
             { l: "With Consent", v: String(queue.filter((q) => q.consent).length) },
-            { l: "With Time Pref", v: String(queue.filter((q) => q.time_preference).length) },
+            { l: "Mode", v: dialerMode === "power" ? `Power (${concurrency}x)` : "Sequential" },
           ].map((s) => (
             <Card key={s.l}>
               <CardContent className="p-4">
