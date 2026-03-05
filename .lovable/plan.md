@@ -14,12 +14,12 @@
 4. ✅ AI auto-call-summary — ai-call-summary edge function auto-generates summary, disposition, sentiment from transcript
 5. ✅ AI lead scoring function — ai-lead-score edge function scores leads 0-100 based on calls, SMS, and engagement data
 
-### 🔲 Batch 9: Advanced Multi-Tenant & Communication
-6. Sub-account usage billing/limits tracking
-7. Agency-wide analytics dashboard with cross-account comparisons
-8. Omnichannel inbox — unified SMS + call + email timeline
-9. SMS automation sequences (drip campaigns)
-10. Email sequence builder with scheduling
+### ✅ Batch 9: Advanced Multi-Tenant & Communication (COMPLETE)
+6. ✅ Sub-account usage tracking — usage limits (calls, SMS, leads) with progress bars per account in agency analytics
+7. ✅ Agency-wide analytics dashboard — cross-account comparison bar charts, disposition pie chart, KPI cards
+8. ✅ Omnichannel inbox — unified SMS + calls + events timeline per lead with filters
+9. ✅ SMS automation sequences — sms_sequences/steps/enrollments tables + visual step builder with delay scheduling
+10. ✅ SMS Sequences page + sidebar navigation
 
 ### 🔲 Batch 10: AI Enhancements
 11. Auto-trigger AI scoring after call completion

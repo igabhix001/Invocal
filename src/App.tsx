@@ -36,6 +36,7 @@ const Tags = lazy(() => import("./pages/Tags"));
 const DncList = lazy(() => import("./pages/DncList"));
 const LeadScoring = lazy(() => import("./pages/LeadScoring"));
 const SmsTexting = lazy(() => import("./pages/SmsTexting"));
+const SmsSequences = lazy(() => import("./pages/SmsSequences"));
 const EmailTemplates = lazy(() => import("./pages/EmailTemplates"));
 const CalendarPage = lazy(() => import("./pages/CalendarPage"));
 const FollowUps = lazy(() => import("./pages/FollowUps"));
@@ -156,6 +157,7 @@ const App = () => (
                 <Route path="/lead-scoring" element={<P><LeadScoring /></P>} />
                 {/* Communication & AI */}
                 <Route path="/sms" element={<P><SmsTexting /></P>} />
+                <Route path="/sms/sequences" element={<P><SmsSequences /></P>} />
                 <Route path="/email-templates" element={<P><EmailTemplates /></P>} />
                 <Route path="/calendar" element={<P><CalendarPage /></P>} />
                 <Route path="/follow-ups" element={<P><FollowUps /></P>} />

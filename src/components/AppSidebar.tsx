@@ -92,6 +92,7 @@ const leadMgmt = [
 
 const commAi = [
   { title: "SMS / Texting", url: "/sms", icon: MessageSquare },
+  { title: "SMS Sequences", url: "/sms/sequences", icon: ListOrdered },
   { title: "Email Templates", url: "/email-templates", icon: Mail },
   { title: "Calendar", url: "/calendar", icon: Calendar },
   { title: "Follow-Ups", url: "/follow-ups", icon: Clock },

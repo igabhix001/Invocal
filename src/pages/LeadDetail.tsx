@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Phone, MessageSquare, Calendar, Activity, Sparkles } from "lucide-react";
+import { Phone, MessageSquare, Calendar, Activity, Sparkles, Inbox } from "lucide-react";
 import type { CallRecord } from "@/hooks/useCalls";
 
 import LeadSidebar from "@/components/lead-detail/LeadSidebar";
@@ -13,6 +13,7 @@ import CallsTab from "@/components/lead-detail/CallsTab";
 import SmsTab from "@/components/lead-detail/SmsTab";
 import CalendarTab from "@/components/lead-detail/CalendarTab";
 import AiTab from "@/components/lead-detail/AiTab";
+import { OmnichannelInbox } from "@/components/lead-detail/OmnichannelInbox";
 
 const LeadDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -125,6 +126,9 @@ const LeadDetail = () => {
                 <TabsTrigger value="ai" className="gap-1.5 data-[state=active]:bg-muted">
                   <Sparkles className="h-3.5 w-3.5" /> AI
                 </TabsTrigger>
+                <TabsTrigger value="inbox" className="gap-1.5 data-[state=active]:bg-muted">
+                  <Inbox className="h-3.5 w-3.5" /> Inbox
+                </TabsTrigger>
               </TabsList>
             </div>
 
@@ -142,6 +146,9 @@ const LeadDetail = () => {
             </TabsContent>
             <TabsContent value="ai" className="flex-1 overflow-y-auto p-4 mt-0">
               <AiTab lead={lead} setLead={setLead} />
+            </TabsContent>
+            <TabsContent value="inbox" className="flex-1 overflow-y-auto p-4 mt-0">
+              <OmnichannelInbox leadId={lead.id} />
             </TabsContent>
           </Tabs>
         </div>
