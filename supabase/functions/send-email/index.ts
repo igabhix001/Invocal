@@ -12,6 +12,14 @@ serve(async (req) => {
   }
 
   try {
+    const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+    if (await isRateLimited('send-email', clientIp, 20, 60)) {
+      return new Response(
+        JSON.stringify({ error: 'Too many requests. Please try again later.' }),
+        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     const { to_email, to_name, subject, body, template_id } = await req.json();
 
     if (!to_email || !subject || !body) {
