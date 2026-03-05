@@ -313,9 +313,13 @@ const CallQueue = () => {
         if (result.success) comp++; else fail++;
         setCompleted(comp);
         setFailed(fail);
-        // Call spacing
-        if (i < queue.length - 1 && callSpacingMs > 0 && !abortRef.current) {
-          await new Promise((r) => setTimeout(r, callSpacingMs));
+        // Wait for the active call to finish before dialing next
+        if (i < queue.length - 1 && !abortRef.current) {
+          await waitForCallToFinish();
+          // Additional spacing between calls
+          if (callSpacingMs > 0 && !abortRef.current) {
+            await new Promise((r) => setTimeout(r, callSpacingMs));
+          }
         }
       }
     } else {
