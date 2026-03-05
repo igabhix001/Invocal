@@ -73,6 +73,7 @@ const ConfigTab = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["retell-agent-id"] });
       queryClient.invalidateQueries({ queryKey: ["retell-from-number"] });
+      queryClient.invalidateQueries({ queryKey: ["retell-inbound-agent-id"] });
       toast.success("Configuration saved");
     },
     onError: (e: any) => toast.error(e.message),
