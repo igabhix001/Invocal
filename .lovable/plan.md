@@ -1,37 +1,43 @@
 
 
-## Plan: Backfill Historical Retell Call Data
+## Plan: Twilio Inbound Call Routing to ElevenLabs AI
 
-### Problem
-Your database only has call data from when the webhook was configured. All previous Retell calls are missing. Retell provides a `POST /v2/list-calls` API that returns all historical call data including transcripts, recordings, costs, sentiment, etc.
-
-### Approach
-Create a backend function that fetches all historical calls from Retell's API and upserts them into the `calls` table. Add a "Sync Retell History" button in the Call History UI to trigger it.
+### What We're Building
+When someone calls your Twilio phone number, Twilio will route the call to the ElevenLabs AI agent via the existing media stream bridge. The system will also create an `active_calls` record so the softphone shows the inbound call ringing, and create a `calls` record for history.
 
 ### Changes
 
-**1. New backend function: `supabase/functions/retell-sync-history/index.ts`**
-- Calls Retell `POST https://api.retellai.com/v2/list-calls` with pagination (using `pagination_key`)
-- For each call returned, maps all fields (transcript, recording_url, duration, cost, sentiment, agent_id, agent_name, from_number, to_number, e2e_latency, disconnection_reason, call_status, call_successful, batch_call_id, channel_type, public_log_url, scrubbed_recording_url, agent_version, user_sentiment)
-- Tries to match each call to an existing lead by phone number (`from_number` or `to_number`)
-- Upserts into `calls` table using `retell_call_id` as the unique key (skip duplicates)
-- Uses `RETELL_API_KEY` secret (already configured)
-- Returns count of synced calls
+**1. New Edge Function: `supabase/functions/twilio-inbound/index.ts`**
+- Twilio sends an HTTP POST when a call comes in to your number
+- This function returns TwiML that connects the caller to the `twilio-media-stream` WebSocket bridge (same one used for outbound)
+- Before returning TwiML, it looks up the caller's phone number against `leads` to find a matching lead
+- If no lead found, auto-creates one (same logic as `retell-inbound-webhook`)
+- Inserts an `active_calls` record with `direction: 'inbound'` and `status: 'ringing'` so the softphone sees it
+- Inserts a `calls` record for call history
+- Uses service role key (no JWT needed — Twilio calls this endpoint directly)
 
-**2. UI: Add sync button to `src/pages/CallHistory.tsx`**
-- Add a "Sync Retell History" button in the header area
-- On click, calls `supabase.functions.invoke('retell-sync-history')`
-- Shows loading spinner during sync, toast on completion with count
-- Refreshes the call list query after sync
+**2. Update `supabase/functions/twilio-webhook/index.ts`**
+- Already handles status callbacks for outbound calls
+- Extend it to also handle inbound call completion (update `calls` record, remove `active_calls`)
+- The `CallSid` from inbound calls will be stored in `retell_call_id` field (reusing existing column)
 
-**3. Database: No schema changes needed**
-- All required columns already exist in the `calls` table
-- The function will need a fallback `user_id` for leads (will use the authenticated user or first admin)
+**3. Update `supabase/config.toml`**
+- Register `twilio-inbound` with `verify_jwt = false`
 
-### How it works
-1. User clicks "Sync Retell History" button on Call History page
-2. Backend function pages through all Retell calls via their API
-3. Each call is matched to a lead by phone number if possible
-4. Data is inserted/updated in the `calls` table, skipping existing records
-5. UI refreshes to show all historical data
+**4. Update `src/components/retell/ConfigTab.tsx`**
+- Display the Twilio inbound webhook URL so the user can paste it into their Twilio phone number's "A Call Comes In" webhook setting
+- Format: `https://<project>.supabase.co/functions/v1/twilio-inbound`
+
+### How to Configure
+After deployment, copy the displayed webhook URL and paste it into Twilio Console → Phone Numbers → your number → "A Call Comes In" → Webhook → HTTP POST.
+
+### Call Flow
+```text
+Caller dials your Twilio number
+  → Twilio POSTs to twilio-inbound
+  → Function creates active_call + call record
+  → Returns TwiML <Connect><Stream> to media bridge
+  → Media bridge pipes audio to ElevenLabs AI
+  → Twilio status callbacks update call records on completion
+```
 
