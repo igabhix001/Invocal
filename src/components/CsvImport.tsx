@@ -326,6 +326,23 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
           <DialogHeader><DialogTitle>Map CSV Columns</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">{csvRows.length} rows detected. Match your CSV columns to contact fields.</p>
 
+          {/* Validation warnings */}
+          {(validationWarnings.duplicates > 0 || validationWarnings.invalidPhones > 0) && (
+            <div className="rounded-lg border border-[hsl(var(--status-warning,45_93%_47%))]/30 bg-[hsl(var(--status-warning,45_93%_47%))]/5 p-3 space-y-1">
+              <p className="text-sm font-medium text-[hsl(var(--status-warning,45_93%_47%))]">⚠️ Validation Warnings</p>
+              {validationWarnings.duplicates > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  <strong>{validationWarnings.duplicates}</strong> duplicate phone numbers found (will be skipped on import).
+                </p>
+              )}
+              {validationWarnings.invalidPhones > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  <strong>{validationWarnings.invalidPhones}</strong> rows have invalid phone numbers. Phones will be auto-formatted to E.164 where possible.
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="space-y-3">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Standard Fields</p>
             {LEAD_FIELDS.map((f) => (
