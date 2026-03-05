@@ -331,21 +331,95 @@ serve(async (req) => {
           });
           console.log(`Created inbound call record for ${retellCallId} at call_ended`);
         }
-      } else if (leadId) {
-        const { data: recentCall } = await supabase
-          .from('calls')
-          .select('id')
-          .eq('lead_id', leadId)
-          .is('retell_call_id', null)
-          .order('created_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
+      } else {
+        // Outbound call with no existing record — resolve lead by phone or metadata
+        let outboundLeadId = leadId;
+        let outboundUserId: string | null = null;
+        const toNumber = callData.to_number || '';
 
-        if (recentCall) {
-          await supabase
+        // Try to find lead from active_calls record first
+        if (!outboundLeadId) {
+          const { data: activeCall } = await supabase
+            .from('active_calls')
+            .select('lead_id, user_id')
+            .eq('retell_call_id', retellCallId)
+            .maybeSingle();
+          if (activeCall) {
+            outboundLeadId = activeCall.lead_id;
+            outboundUserId = activeCall.user_id;
+          }
+        }
+
+        // Try to find lead by phone number
+        if (!outboundLeadId && toNumber) {
+          const cleanPhone = toNumber.replace(/\D/g, '');
+          const { data: lead } = await supabase
+            .from('leads')
+            .select('id, user_id')
+            .or(`phone.eq.${toNumber},phone.eq.+${cleanPhone},phone.eq.${cleanPhone}`)
+            .limit(1)
+            .maybeSingle();
+          if (lead) {
+            outboundLeadId = lead.id;
+            outboundUserId = lead.user_id;
+          }
+        }
+
+        // If still no user, fall back to admin
+        if (!outboundUserId) {
+          const { data: adminRole } = await supabase
+            .from('user_roles')
+            .select('user_id')
+            .eq('role', 'admin')
+            .limit(1)
+            .maybeSingle();
+          outboundUserId = adminRole?.user_id || null;
+        }
+
+        // Auto-create lead if we have a phone number and user
+        if (!outboundLeadId && toNumber && outboundUserId) {
+          const { data: newLead } = await supabase
+            .from('leads')
+            .insert({
+              first_name: toNumber,
+              phone: toNumber,
+              source: 'softphone',
+              status: 'Called',
+              user_id: outboundUserId,
+            })
+            .select('id')
+            .single();
+          if (newLead) {
+            outboundLeadId = newLead.id;
+            console.log(`Auto-created lead ${outboundLeadId} for outbound softphone call to ${toNumber}`);
+          }
+        }
+
+        if (outboundLeadId) {
+          // Check for a placeholder call record without retell_call_id
+          const { data: recentCall } = await supabase
             .from('calls')
-            .update({ retell_call_id: retellCallId, ...updatePayload })
-            .eq('id', recentCall.id);
+            .select('id')
+            .eq('lead_id', outboundLeadId)
+            .is('retell_call_id', null)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+          if (recentCall) {
+            await supabase
+              .from('calls')
+              .update({ retell_call_id: retellCallId, ...updatePayload })
+              .eq('id', recentCall.id);
+          } else {
+            await supabase.from('calls').insert({
+              lead_id: outboundLeadId,
+              retell_call_id: retellCallId,
+              ...updatePayload,
+              direction: 'outbound',
+            });
+          }
+          console.log(`Created/updated outbound call record for ${retellCallId}, lead=${outboundLeadId}`);
         }
       }
 
