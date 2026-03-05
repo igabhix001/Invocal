@@ -154,6 +154,11 @@ const ActiveCalls = () => {
   const [mutedCalls, setMutedCalls] = useState<Record<string, boolean>>({});
   const [mutingCallId, setMutingCallId] = useState<string | null>(null);
 
+  /* Voicemail drop state */
+  const [vmDropDialogOpen, setVmDropDialogOpen] = useState(false);
+  const [vmDropCallId, setVmDropCallId] = useState<string | null>(null);
+  const [vmDropping, setVmDropping] = useState(false);
+
   /* Monitor / Live View state */
   const [monitorDialogOpen, setMonitorDialogOpen] = useState(false);
   const [monitorCallId, setMonitorCallId] = useState<string | null>(null);
