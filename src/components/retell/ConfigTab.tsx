@@ -29,13 +29,23 @@ const ConfigTab = () => {
     },
   });
 
+  const { data: inboundAgentId } = useQuery({
+    queryKey: ["retell-inbound-agent-id"],
+    queryFn: async () => {
+      const { data } = await supabase.from("app_settings").select("value").eq("key", "retell_inbound_agent_id").maybeSingle();
+      return data?.value || "";
+    },
+  });
+
   const [editAgentId, setEditAgentId] = useState("");
   const [editFromNumber, setEditFromNumber] = useState("");
+  const [editInboundAgentId, setEditInboundAgentId] = useState("");
   const [initialized, setInitialized] = useState(false);
 
   if (!initialized && !isLoading) {
     setEditAgentId(agentId || "");
     setEditFromNumber(fromNumber || "");
+    setEditInboundAgentId(inboundAgentId || "");
     setInitialized(true);
   }
 
