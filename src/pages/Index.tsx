@@ -334,10 +334,19 @@ const Index = () => {
         <Sparkles className="h-4 w-4" />
         {showAI ? "Hide AI" : "AI Assistant"}
       </Button>
-      {leads.length > 0 && (
+      {filteredLeads.length > 0 && (
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={handleSelectAll}>
+          <Checkbox
+            checked={selectedLeadIds.size === filteredLeads.length && filteredLeads.length > 0}
+            className="pointer-events-none"
+          />
+          {selectedLeadIds.size === filteredLeads.length && filteredLeads.length > 0 ? "Deselect All" : "Select All"}
+        </Button>
+      )}
+      {selectedLeadIds.size > 0 && (
         <Button variant="destructive" size="sm" className="gap-1.5" onClick={() => setShowDeleteAllConfirm(true)}>
           <Trash2 className="h-4 w-4" />
-          Delete All
+          Delete ({selectedLeadIds.size})
         </Button>
       )}
     </div>
