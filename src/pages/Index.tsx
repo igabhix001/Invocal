@@ -529,11 +529,11 @@ const Index = () => {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deletingAll}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDeleteAll}
+              onClick={handleDeleteSelected}
               disabled={deletingAll}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deletingAll ? "Deleting…" : `Delete ${leads.length} contacts`}
+              {deletingAll ? "Deleting…" : `Delete ${selectedLeadIds.size} contact${selectedLeadIds.size !== 1 ? "s" : ""}`}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
