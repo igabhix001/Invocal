@@ -183,6 +183,7 @@ const App = () => (
         </SubAccountProvider>
       </AuthProvider>
     </QueryClientProvider>
+  </ThemeProvider>
   </ErrorBoundary>
 );
 
