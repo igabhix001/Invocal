@@ -170,6 +170,9 @@ const SubAccountDetail = () => {
             </Table>
           </CardContent>
         </Card>
+
+        {/* White-label Branding */}
+        <WhiteLabelSettings />
       </div>
 
       <Dialog open={addMemberOpen} onOpenChange={setAddMemberOpen}>

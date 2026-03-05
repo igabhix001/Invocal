@@ -261,6 +261,7 @@ const SmsTexting = () => {
               <div ref={bottomRef} />
             </CardContent>
             <div className="p-3 border-t flex gap-2">
+              <SmsTemplatesPicker onSelect={(text) => setBody(text)} />
               <Textarea
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
