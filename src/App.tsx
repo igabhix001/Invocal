@@ -64,6 +64,7 @@ const VoicemailInbox = lazy(() => import("./pages/VoicemailInbox"));
 const MissedCalls = lazy(() => import("./pages/MissedCalls"));
 const RingGroups = lazy(() => import("./pages/RingGroups"));
 const AgentAvailability = lazy(() => import("./pages/AgentAvailability"));
+const ConversationIntelligence = lazy(() => import("./pages/ConversationIntelligence"));
 
 // Lazy-loaded non-critical global components
 const CommandPalette = lazy(() => import("@/components/CommandPalette"));
