@@ -392,6 +392,64 @@ serve(async (req) => {
         console.warn("Trigger engine error (non-fatal):", trigErr);
       }
 
+      // ─── Auto-trigger AI Lead Scoring after call completion ───
+      if (leadId && !answeredByMachine && durationSeconds > 10) {
+        try {
+          const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+          if (LOVABLE_API_KEY) {
+            // Gather lead + call history for scoring
+            const { data: scoreLead } = await supabase.from('leads').select('*').eq('id', leadId).maybeSingle();
+            const { data: scoreCalls } = await supabase.from('calls').select('duration_seconds, sentiment_score, detected_intent, call_successful, disposition').eq('lead_id', leadId).limit(20);
+            const { data: scoreSms } = await supabase.from('sms_messages').select('direction').eq('lead_id', leadId).limit(50);
+
+            if (scoreLead) {
+              const scorePrompt = `Score this lead 0-100 for conversion likelihood:\nName: ${scoreLead.first_name} ${scoreLead.last_name}\nStatus: ${scoreLead.status}\nReached: ${scoreLead.reached}\nInterested: ${scoreLead.interested}\nTotal calls: ${(scoreCalls || []).length}\nAvg sentiment: ${(scoreCalls || []).filter(c => c.sentiment_score).reduce((s, c) => s + c.sentiment_score, 0) / Math.max(1, (scoreCalls || []).filter(c => c.sentiment_score).length)}\nSMS count: ${(scoreSms || []).length}\nNotes: ${scoreLead.note || 'None'}`;
+
+              const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+                method: "POST",
+                headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  model: "google/gemini-2.5-flash-lite",
+                  messages: [
+                    { role: "system", content: "You are a lead scoring expert. Return ONLY a JSON object with score (0-100) and reasoning (1 sentence)." },
+                    { role: "user", content: scorePrompt },
+                  ],
+                  tools: [{
+                    type: "function",
+                    function: {
+                      name: "set_lead_score",
+                      description: "Set lead conversion score",
+                      parameters: {
+                        type: "object",
+                        properties: {
+                          score: { type: "integer", description: "Score 0-100" },
+                          reasoning: { type: "string", description: "Brief explanation" },
+                        },
+                        required: ["score", "reasoning"],
+                        additionalProperties: false,
+                      },
+                    },
+                  }],
+                  tool_choice: { type: "function", function: { name: "set_lead_score" } },
+                }),
+              });
+
+              if (aiRes.ok) {
+                const aiData = await aiRes.json();
+                const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
+                if (toolCall) {
+                  const args = JSON.parse(toolCall.function.arguments);
+                  await supabase.from('leads').update({ ai_score: args.score }).eq('id', leadId);
+                  console.log(`Auto AI score: ${args.score} for lead ${leadId}`);
+                }
+              }
+            }
+          }
+        } catch (scoreErr) {
+          console.warn("Auto AI scoring error (non-fatal):", scoreErr);
+        }
+      }
+
       console.log(`Call ${retellCallId} ended: status=${callStatus}, duration=${durationSeconds}s, cost=${cost}, amd=${answeredByMachine}, reason=${disconnectReason}, sentiment=${userSentiment}, inbound=${isInbound}`);
 
       return new Response(

@@ -64,6 +64,7 @@ const VoicemailInbox = lazy(() => import("./pages/VoicemailInbox"));
 const MissedCalls = lazy(() => import("./pages/MissedCalls"));
 const RingGroups = lazy(() => import("./pages/RingGroups"));
 const AgentAvailability = lazy(() => import("./pages/AgentAvailability"));
+const ConversationIntelligence = lazy(() => import("./pages/ConversationIntelligence"));
 
 // Lazy-loaded non-critical global components
 const CommandPalette = lazy(() => import("@/components/CommandPalette"));
@@ -171,6 +172,7 @@ const App = () => (
                 <Route path="/reports" element={<P><Reports /></P>} />
                 <Route path="/leaderboard" element={<P><Leaderboard /></P>} />
                 <Route path="/conversions" element={<P><ConversionTracking /></P>} />
+                <Route path="/conversation-intelligence" element={<P><ConversationIntelligence /></P>} />
                 <Route path="/settings" element={<P><Settings /></P>} />
                 {/* Administration — admin only */}
                 <Route path="/admin" element={<A><AdminDashboard /></A>} />

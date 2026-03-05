@@ -21,9 +21,9 @@
 9. ✅ SMS automation sequences — sms_sequences/steps/enrollments tables + visual step builder with delay scheduling
 10. ✅ SMS Sequences page + sidebar navigation
 
-### 🔲 Batch 10: AI Enhancements
-11. Auto-trigger AI scoring after call completion
-12. AI-powered call coaching suggestions
-13. Predictive best-time-to-call
-14. AI smart lead routing based on agent skills
-15. Conversation intelligence dashboard
+### ✅ Batch 10: AI Enhancements (COMPLETE)
+11. ✅ Auto-trigger AI scoring after call completion — retell-webhook auto-invokes scoring for calls >10s
+12. ✅ AI-powered call coaching suggestions — ai-coaching edge function returns grade, strengths, improvements, suggested phrases
+13. ✅ Predictive best-time-to-call — ai-best-time edge function analyzes historical patterns for optimal contact windows
+14. ✅ AI smart lead routing based on agent skills — ai-lead-router matches leads to best-fit agents and auto-assigns
+15. ✅ Conversation intelligence dashboard — new page with sentiment trends, intent distribution, keyword extraction, disconnect analysis

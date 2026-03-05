@@ -53,3 +53,12 @@ verify_jwt = false
 
 [functions.ai-lead-score]
 verify_jwt = false
+
+[functions.ai-coaching]
+verify_jwt = false
+
+[functions.ai-best-time]
+verify_jwt = false
+
+[functions.ai-lead-router]
+verify_jwt = false
