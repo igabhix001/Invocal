@@ -190,7 +190,7 @@ const Dashboard = () => {
         </div>
 
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {isLoading ? <KpiSkeleton /> : <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           {kpis.map((kpi) => (
             <Card key={kpi.title} className={kpi.highlight ? "border-primary/50 bg-primary/5" : ""}>
               <CardContent className="p-3">
