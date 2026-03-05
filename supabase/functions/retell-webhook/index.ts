@@ -154,7 +154,10 @@ serve(async (req) => {
       );
     }
 
-    if (event === 'call_ended' || event === 'call_analyzed') {
+    const isTerminalEvent = event === 'call_ended' || event === 'call_analyzed';
+    const isProgressEvent = event === 'transcript_updated';
+
+    if (isTerminalEvent || isProgressEvent) {
       let transcriptText = callData.transcript || callData.transcript_text || '';
       if (Array.isArray(transcriptText)) {
         transcriptText = transcriptText
