@@ -126,6 +126,9 @@ const LeadDetail = () => {
                 <TabsTrigger value="ai" className="gap-1.5 data-[state=active]:bg-muted">
                   <Sparkles className="h-3.5 w-3.5" /> AI
                 </TabsTrigger>
+                <TabsTrigger value="inbox" className="gap-1.5 data-[state=active]:bg-muted">
+                  <Inbox className="h-3.5 w-3.5" /> Inbox
+                </TabsTrigger>
               </TabsList>
             </div>
 
