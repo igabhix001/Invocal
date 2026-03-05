@@ -273,20 +273,49 @@ const Index = () => {
     toast.success(`Exported ${filteredLeads.length} contacts`);
   }, [filteredLeads]);
 
-  const handleDeleteSelected = useCallback(async () => {
-    if (selectedLeadIds.size === 0) return;
+  const executeDelete = useCallback(async (ids: string[]) => {
     setDeletingAll(true);
     try {
-      await deleteLeads(Array.from(selectedLeadIds));
-      toast.success(`Deleted ${selectedLeadIds.size} contact${selectedLeadIds.size !== 1 ? "s" : ""}`);
+      await deleteLeads(ids);
+      toast.success(`Deleted ${ids.length} contact${ids.length !== 1 ? "s" : ""}`);
       setSelectedLeadIds(new Set());
     } catch {
       toast.error("Failed to delete contacts");
     } finally {
       setDeletingAll(false);
-      setShowDeleteAllConfirm(false);
     }
-  }, [selectedLeadIds, deleteLeads]);
+  }, [deleteLeads]);
+
+  const handleDeleteSelected = useCallback(() => {
+    if (selectedLeadIds.size === 0) return;
+    const ids = Array.from(selectedLeadIds);
+    setShowDeleteAllConfirm(false);
+    setDeleteConfirmText("");
+    setPendingDeleteIds(ids);
+
+    // Show undo toast with 5-second grace period
+    const toastId = toast("Contacts will be deleted in 5 seconds", {
+      description: `${ids.length} contact${ids.length !== 1 ? "s" : ""} scheduled for deletion.`,
+      duration: 5500,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          if (undoTimerRef.current) {
+            clearTimeout(undoTimerRef.current);
+            undoTimerRef.current = null;
+          }
+          setPendingDeleteIds(null);
+          toast.info("Deletion cancelled");
+        },
+      },
+    });
+
+    undoTimerRef.current = setTimeout(() => {
+      undoTimerRef.current = null;
+      setPendingDeleteIds(null);
+      executeDelete(ids);
+    }, 5000);
+  }, [selectedLeadIds, executeDelete]);
 
   const handleSelectAll = useCallback(() => {
     if (selectedLeadIds.size === filteredLeads.length) {
