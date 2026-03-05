@@ -3,8 +3,16 @@ import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Bot, Mail, Lock, User } from "lucide-react";
+import { Bot, Mail, Lock, User, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
+import { z } from "zod";
+
+const passwordSchema = z
+  .string()
+  .min(8, "At least 8 characters")
+  .regex(/[A-Z]/, "At least 1 uppercase letter")
+  .regex(/[0-9]/, "At least 1 number")
+  .regex(/[^A-Za-z0-9]/, "At least 1 special character");
 
 const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -12,6 +20,13 @@ const Auth = () => {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [signupSuccess, setSignupSuccess] = useState(false);
+  const [passwordErrors, setPasswordErrors] = useState<string[]>([]);
+
+  const validatePassword = (val: string) => {
+    const result = passwordSchema.safeParse(val);
+    setPasswordErrors(result.success ? [] : result.error.issues.map((i) => i.message));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,6 +38,12 @@ const Auth = () => {
         if (error) throw error;
         toast.success("Welcome back!");
       } else {
+        const result = passwordSchema.safeParse(password);
+        if (!result.success) {
+          toast.error("Password doesn't meet requirements");
+          setLoading(false);
+          return;
+        }
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -32,7 +53,7 @@ const Auth = () => {
           },
         });
         if (error) throw error;
-        toast.success("Account created! Check your email to verify.");
+        setSignupSuccess(true);
       }
     } catch (error: any) {
       toast.error(error.message);
@@ -40,6 +61,24 @@ const Auth = () => {
       setLoading(false);
     }
   };
+
+  if (signupSuccess) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="w-full max-w-md text-center space-y-4">
+          <CheckCircle2 className="h-16 w-16 text-primary mx-auto" />
+          <h1 className="text-2xl font-bold font-display">Check Your Email</h1>
+          <p className="text-muted-foreground">
+            We've sent a verification link to <span className="font-medium text-foreground">{email}</span>.
+            Click the link to verify your account and sign in.
+          </p>
+          <Button variant="outline" onClick={() => { setSignupSuccess(false); setIsLogin(true); }}>
+            Back to Sign In
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
@@ -82,19 +121,31 @@ const Auth = () => {
               className="pl-10"
             />
           </div>
-          <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-              className="pl-10"
-            />
+          <div className="space-y-2">
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="password"
+                placeholder="Password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (!isLogin) validatePassword(e.target.value);
+                }}
+                required
+                minLength={isLogin ? 6 : 8}
+                className="pl-10"
+              />
+            </div>
+            {!isLogin && password.length > 0 && passwordErrors.length > 0 && (
+              <ul className="text-xs space-y-0.5 pl-2">
+                {passwordErrors.map((err) => (
+                  <li key={err} className="text-destructive">• {err}</li>
+                ))}
+              </ul>
+            )}
           </div>
-          <Button variant="cta" className="w-full h-12 rounded-xl" disabled={loading}>
+          <Button variant="cta" className="w-full h-12 rounded-xl" disabled={loading || (!isLogin && passwordErrors.length > 0 && password.length > 0)}>
             {loading ? "Loading..." : isLogin ? "Sign In" : "Create Account"}
           </Button>
         </form>
@@ -110,7 +161,7 @@ const Auth = () => {
         <p className="text-center text-sm text-muted-foreground mt-3">
           {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
           <button
-            onClick={() => setIsLogin(!isLogin)}
+            onClick={() => { setIsLogin(!isLogin); setPasswordErrors([]); }}
             className="text-primary font-medium hover:underline"
           >
             {isLogin ? "Sign up" : "Sign in"}
