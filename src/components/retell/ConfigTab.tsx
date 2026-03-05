@@ -37,15 +37,25 @@ const ConfigTab = () => {
     },
   });
 
+  const { data: elevenlabsAgentId } = useQuery({
+    queryKey: ["elevenlabs-agent-id"],
+    queryFn: async () => {
+      const { data } = await supabase.from("app_settings").select("value").eq("key", "elevenlabs_agent_id").maybeSingle();
+      return data?.value || "";
+    },
+  });
+
   const [editAgentId, setEditAgentId] = useState("");
   const [editFromNumber, setEditFromNumber] = useState("");
   const [editInboundAgentId, setEditInboundAgentId] = useState("");
+  const [editElevenlabsAgentId, setEditElevenlabsAgentId] = useState("");
   const [initialized, setInitialized] = useState(false);
 
   if (!initialized && !isLoading) {
     setEditAgentId(agentId || "");
     setEditFromNumber(fromNumber || "");
     setEditInboundAgentId(inboundAgentId || "");
+    setEditElevenlabsAgentId(elevenlabsAgentId || "");
     setInitialized(true);
   }
 
