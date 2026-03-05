@@ -224,10 +224,17 @@ const InboundCallAlert = () => {
   useEffect(() => {
     if (!expanded || (view !== "dialpad" && view !== "dtmf")) return;
     const handler = (e: KeyboardEvent) => {
-      // Ignore if user is typing in another input/textarea
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "TEXTAREA") return;
-      // Allow input field typing naturally — only intercept keys not already in the input
+
+      // Allow Enter to place call from anywhere in the softphone
+      if (e.key === "Enter" && view === "dialpad" && !activeWebCall && dialInput.trim()) {
+        e.preventDefault();
+        handleDial();
+        return;
+      }
+
+      // Don't intercept other keys when typing in input
       if (tag === "INPUT") return;
 
       if (DIAL_KEYS.includes(e.key)) {
@@ -236,9 +243,6 @@ const InboundCallAlert = () => {
       } else if (e.key === "Backspace") {
         e.preventDefault();
         setDialInput(prev => prev.slice(0, -1));
-      } else if (e.key === "Enter" && view === "dialpad" && !activeWebCall && dialInput.trim()) {
-        e.preventDefault();
-        handleDial();
       }
     };
     window.addEventListener("keydown", handler);
