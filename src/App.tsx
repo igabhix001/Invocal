@@ -55,6 +55,8 @@ import WarmLeads from "./pages/WarmLeads";
 import VoicemailInbox from "./pages/VoicemailInbox";
 import MissedCalls from "./pages/MissedCalls";
 import InboundCallAlert from "./components/InboundCallAlert";
+import RingGroups from "./pages/RingGroups";
+import AgentAvailability from "./pages/AgentAvailability";
 
 const queryClient = new QueryClient();
 
