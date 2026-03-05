@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Phone, MessageSquare, Calendar, Trash2, User } from "lucide-react";
+import { Phone, MessageSquare, Calendar, Trash2, User, UserCheck } from "lucide-react";
 
 interface LeadSidebarProps {
   lead: any;

@@ -948,6 +948,20 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Lead merge dialog */}
+      {mergeOpen && (
+        <LeadMergeDialog
+          open={mergeOpen}
+          onOpenChange={setMergeOpen}
+          leads={leads.filter((l) => selectedIds.has(l.id))}
+          onMerged={() => {
+            setSelectedIds(new Set());
+            // Trigger a refresh - parent should re-fetch
+            window.location.reload();
+          }}
+        />
+      )}
     </div>
   );
 };
