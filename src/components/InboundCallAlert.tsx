@@ -407,7 +407,7 @@ const InboundCallAlert = () => {
                       <button
                         key={call.id}
                         className="w-full text-left p-2 rounded-md hover:bg-muted flex items-center gap-2"
-                        onClick={() => { setDialInput(number || ""); setView("dialpad"); }}
+                        onClick={() => { if (number) { handleDial(number); } setView("dialpad"); }}
                       >
                         {call.direction === "inbound" ? (
                           <PhoneIncoming className="h-3.5 w-3.5 text-blue-500 shrink-0" />
