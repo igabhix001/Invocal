@@ -1343,6 +1343,152 @@ export type Database = {
           },
         ]
       }
+      sms_sequence_enrollments: {
+        Row: {
+          completed_at: string | null
+          current_step: number | null
+          enrolled_at: string
+          id: string
+          lead_id: string
+          next_send_at: string | null
+          sequence_id: string
+          status: string | null
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          current_step?: number | null
+          enrolled_at?: string
+          id?: string
+          lead_id: string
+          next_send_at?: string | null
+          sequence_id: string
+          status?: string | null
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          current_step?: number | null
+          enrolled_at?: string
+          id?: string
+          lead_id?: string
+          next_send_at?: string | null
+          sequence_id?: string
+          status?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sms_sequence_enrollments_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sms_sequence_enrollments_sequence_id_fkey"
+            columns: ["sequence_id"]
+            isOneToOne: false
+            referencedRelation: "sms_sequences"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sms_sequence_steps: {
+        Row: {
+          created_at: string
+          delay_minutes: number
+          id: string
+          message_body: string
+          sequence_id: string
+          step_order: number
+          template_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          delay_minutes?: number
+          id?: string
+          message_body: string
+          sequence_id: string
+          step_order?: number
+          template_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          delay_minutes?: number
+          id?: string
+          message_body?: string
+          sequence_id?: string
+          step_order?: number
+          template_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sms_sequence_steps_sequence_id_fkey"
+            columns: ["sequence_id"]
+            isOneToOne: false
+            referencedRelation: "sms_sequences"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sms_sequence_steps_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "sms_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sms_sequences: {
+        Row: {
+          completed_count: number | null
+          created_at: string
+          description: string | null
+          enrolled_count: number | null
+          id: string
+          is_active: boolean | null
+          name: string
+          sub_account_id: string | null
+          trigger_event: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          completed_count?: number | null
+          created_at?: string
+          description?: string | null
+          enrolled_count?: number | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+          sub_account_id?: string | null
+          trigger_event?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          completed_count?: number | null
+          created_at?: string
+          description?: string | null
+          enrolled_count?: number | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          sub_account_id?: string | null
+          trigger_event?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sms_sequences_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sms_templates: {
         Row: {
           body: string
