@@ -709,6 +709,11 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
               <Tag className="h-3.5 w-3.5" /> Assign Tag
             </Button>
           )}
+          {selectedIds.size >= 2 && (
+            <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => setMergeOpen(true)}>
+              <GitMerge className="h-3.5 w-3.5" /> Merge
+            </Button>
+          )}
           {onDeleteLeads && (
             <Button variant="destructive" size="sm" className="h-7 gap-1 text-xs" onClick={handleBulkDelete}>
               <Trash2 className="h-3.5 w-3.5" /> Delete
