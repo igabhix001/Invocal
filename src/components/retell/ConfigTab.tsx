@@ -128,6 +128,11 @@ const ConfigTab = () => {
             <Input placeholder="agent_xxxxxxxxxxxx" value={editInboundAgentId} onChange={e => setEditInboundAgentId(e.target.value)} />
             <p className="text-xs text-muted-foreground">AI agent that handles incoming calls. If not set, the default agent is used.</p>
           </div>
+          <div className="space-y-2">
+            <Label>ElevenLabs Agent ID</Label>
+            <Input placeholder="your-elevenlabs-agent-id" value={editElevenlabsAgentId} onChange={e => setEditElevenlabsAgentId(e.target.value)} />
+            <p className="text-xs text-muted-foreground">Agent ID from ElevenLabs Conversational AI. Used for browser-based voice calls without Retell.</p>
+          </div>
           <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
             {saveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             Save Configuration
