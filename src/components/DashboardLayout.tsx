@@ -1,6 +1,7 @@
 import * as React from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
+import NotificationCenter from "@/components/NotificationCenter";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
