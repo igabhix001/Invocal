@@ -170,16 +170,17 @@ const InboundCallAlert = () => {
     setDismissed(prev => new Set(prev).add(callId));
   }, []);
 
-  // Dial outbound
+  // Dial outbound via Twilio (replaces Retell for PSTN calls)
   const handleDial = useCallback(async () => {
     if (!dialInput.trim()) return;
     setDialing(true);
     try {
-      const { data, error } = await supabase.functions.invoke("retell-call", {
+      const { data, error } = await supabase.functions.invoke("twilio-call", {
         body: { phone_number: dialInput.trim() },
       });
       if (error) throw new Error(error.message);
-      toast.success(`Calling ${dialInput}...`);
+      if (data?.error) throw new Error(data.error);
+      toast.success(`Calling ${dialInput} via Twilio...`);
       setDialInput("");
     } catch (e: any) {
       toast.error(e.message || "Failed to place call");
