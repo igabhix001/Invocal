@@ -17,10 +17,14 @@ import type { CallRecord } from "@/hooks/useCalls";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Sparkles, Upload, Phone, Download, Save, BookmarkCheck } from "lucide-react";
+import { Sparkles, Upload, Phone, Download, Save, BookmarkCheck, Trash2 } from "lucide-react";
 
 const Index = () => {
   const { leads, loading, addLead, importLeads, updateLead, updateLeadLocal, deleteLeads } = useLeads();
@@ -47,6 +51,8 @@ const Index = () => {
   const [presetName, setPresetName] = useState("");
   const [presets, setPresets] = useState<any[]>([]);
   const [savePresetOpen, setSavePresetOpen] = useState(false);
+  const [showDeleteAllConfirm, setShowDeleteAllConfirm] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
 
   const autoDialer = useAutoDialer((id, field, value) => updateLead(id, field as keyof Lead, value));
 
@@ -262,6 +268,20 @@ const Index = () => {
     toast.success(`Exported ${filteredLeads.length} contacts`);
   }, [filteredLeads]);
 
+  const handleDeleteAll = useCallback(async () => {
+    if (leads.length === 0) return;
+    setDeletingAll(true);
+    try {
+      await deleteLeads(leads.map(l => l.id));
+      toast.success(`Deleted all ${leads.length} contacts`);
+    } catch {
+      toast.error("Failed to delete contacts");
+    } finally {
+      setDeletingAll(false);
+      setShowDeleteAllConfirm(false);
+    }
+  }, [leads, deleteLeads]);
+
   const headerActions = (
     <div className="flex items-center gap-2">
       <Button
@@ -304,6 +324,12 @@ const Index = () => {
         <Sparkles className="h-4 w-4" />
         {showAI ? "Hide AI" : "AI Assistant"}
       </Button>
+      {leads.length > 0 && (
+        <Button variant="destructive" size="sm" className="gap-1.5" onClick={() => setShowDeleteAllConfirm(true)}>
+          <Trash2 className="h-4 w-4" />
+          Delete All
+        </Button>
+      )}
     </div>
   );
 
@@ -472,6 +498,27 @@ const Index = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={showDeleteAllConfirm} onOpenChange={setShowDeleteAllConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete all contacts?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete <strong>{leads.length}</strong> contact{leads.length !== 1 ? "s" : ""} and all associated data (calls, SMS, tags). This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingAll}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteAll}
+              disabled={deletingAll}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deletingAll ? "Deleting…" : `Delete ${leads.length} contacts`}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 };
