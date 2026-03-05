@@ -183,6 +183,16 @@ const ConfigTab = () => {
                 {inboundAgentId ? "Set" : "Using Default"}
               </Badge>
             </div>
+            <div className="flex items-center justify-between">
+              <span>ELEVENLABS_API_KEY</span>
+              <Badge variant="outline" className="text-xs">Configured via Connector</Badge>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>ElevenLabs Agent ID</span>
+              <Badge variant={elevenlabsAgentId ? "default" : "destructive"} className="text-xs">
+                {elevenlabsAgentId ? "Set" : "Not Set"}
+              </Badge>
+            </div>
           </div>
         </CardContent>
       </Card>
