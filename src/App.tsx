@@ -8,6 +8,7 @@ import { SubAccountProvider } from "@/hooks/useSubAccount";
 import { AdminRoute } from "@/components/AdminRoute";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import OfflineBanner from "@/components/OfflineBanner";
+import GlobalListeners from "@/components/GlobalListeners";
 import { toast } from "sonner";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
@@ -110,6 +111,7 @@ const App = () => (
           <Toaster />
           <Sonner />
           <OfflineBanner />
+          <GlobalListeners />
           <InboundCallAlert />
           <BrowserRouter>
             <Routes>

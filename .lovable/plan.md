@@ -16,4 +16,10 @@
 9. ✅ Error boundary — ErrorBoundary.tsx wrapping entire App
 10. ✅ Offline/network error handling — OfflineBanner component, QueryClient retry with exponential backoff, global mutation error toasts
 
-### Batch 3–7: Remaining items pending
+### ✅ Batch 4: Notifications & Realtime (COMPLETE)
+16. ✅ Realtime call updates — active_calls + calls already in supabase_realtime; useRealtimeCalls hook auto-invalidates queries
+17. ✅ Browser push notifications — usePushNotifications requests permission; fires on new notification insert
+18. ✅ In-app notification center — notifications table + NotificationCenter bell icon in DashboardLayout header with unread badge, mark-as-read
+19. ✅ Sound alerts — useInboundSoundAlert plays Web Audio tone on inbound call, respects notification_preferences
+
+### Batch 3, 5–7: Remaining items pending
