@@ -178,7 +178,8 @@ serve(async (req) => {
         disconnectReason === 'answering_machine_detected';
       const autoDisposition = answeredByMachine ? 'voicemail' : null;
 
-      const cost = callData.call_cost?.combined_cost ?? null;
+      const rawCost = callData.call_cost?.combined_cost ?? null;
+      const cost = rawCost != null ? rawCost / 100 : null;
       const e2eLatency = callData.latency?.e2e_latency?.avg ?? callData.e2e_latency ?? null;
       const userSentiment = callData.user_sentiment ?? null;
 

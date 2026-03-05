@@ -170,8 +170,9 @@ serve(async (req) => {
         const durationSeconds = Math.round(durationMs / 1000)
           || (call.duration_ms ? Math.round(call.duration_ms / 1000) : 0);
 
-        // Cost
-        const cost = call.call_cost?.combined_cost ?? null;
+        // Cost (Retell returns cost in cents, convert to dollars)
+        const rawCost = call.call_cost?.combined_cost ?? null;
+        const cost = rawCost != null ? rawCost / 100 : null;
 
         // Latency
         const e2eLatency = call.latency?.e2e_latency?.avg ?? call.e2e_latency ?? null;
