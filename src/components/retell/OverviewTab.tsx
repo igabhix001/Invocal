@@ -132,7 +132,7 @@ const OverviewTab = () => {
           {syncing ? "Syncing..." : "Sync Retell History"}
         </Button>
       </div>
-        {stats.map(s => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
           <Card key={s.label}>
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-1">
