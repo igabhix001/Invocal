@@ -30,14 +30,133 @@ serve(async (req) => {
       );
     }
 
+    // ─── Detect direction ───
+    // Retell uses "inbound" in direction or call_type fields
+    const isInbound =
+      callData.direction === 'inbound' ||
+      callData.call_type === 'inbound_phone_call' ||
+      (callData.metadata?.direction === 'inbound');
+
     if (event === 'call_started') {
-      await supabase
+      // Check if an active_call record already exists (created by inbound-webhook or outbound flow)
+      const { data: existingActive } = await supabase
         .from('active_calls')
-        .update({ status: 'in-progress' })
-        .eq('retell_call_id', retellCallId);
+        .select('id')
+        .eq('retell_call_id', retellCallId)
+        .maybeSingle();
+
+      if (existingActive) {
+        // Record exists — just update status
+        await supabase
+          .from('active_calls')
+          .update({ status: 'in-progress' })
+          .eq('retell_call_id', retellCallId);
+      } else if (isInbound) {
+        // Inbound call with no active_call record — create one now
+        console.log(`Inbound call_started with no active_call record, creating for ${retellCallId}`);
+        const fromNumber = callData.from_number || callData.caller_number || '';
+        const toNumber = callData.to_number || '';
+        const agentId = callData.agent_id || '';
+
+        // Find matching lead
+        let leadId: string | null = null;
+        let userId: string | null = null;
+
+        if (fromNumber) {
+          const cleanPhone = fromNumber.replace(/\D/g, '');
+          const { data: lead } = await supabase
+            .from('leads')
+            .select('id, user_id')
+            .or(`phone.eq.${fromNumber},phone.eq.+${cleanPhone},phone.eq.${cleanPhone}`)
+            .limit(1)
+            .maybeSingle();
+
+          if (lead) {
+            leadId = lead.id;
+            userId = lead.user_id;
+          }
+        }
+
+        // Fallback to admin user
+        if (!userId) {
+          const { data: adminRole } = await supabase
+            .from('user_roles')
+            .select('user_id')
+            .eq('role', 'admin')
+            .limit(1)
+            .maybeSingle();
+          userId = adminRole?.user_id || null;
+        }
+
+        if (userId) {
+          // Auto-create lead for unknown callers
+          if (!leadId && fromNumber) {
+            const { data: newLead } = await supabase
+              .from('leads')
+              .insert({
+                first_name: fromNumber,
+                phone: fromNumber,
+                source: 'inbound_call',
+                status: 'New',
+                user_id: userId,
+              })
+              .select('id')
+              .single();
+            if (newLead) {
+              leadId = newLead.id;
+              console.log(`Auto-created lead ${leadId} for inbound caller ${fromNumber}`);
+            }
+          }
+
+          // Insert active_call with ringing status
+          await supabase.from('active_calls').upsert({
+            retell_call_id: retellCallId,
+            lead_id: leadId,
+            agent_id: agentId,
+            phone_number: fromNumber,
+            user_id: userId,
+            status: 'ringing',
+            direction: 'inbound',
+          }, { onConflict: 'retell_call_id' });
+
+          // Create call record
+          if (leadId) {
+            // Check if call record already exists
+            const { data: existingCall } = await supabase
+              .from('calls')
+              .select('id')
+              .eq('retell_call_id', retellCallId)
+              .maybeSingle();
+
+            if (!existingCall) {
+              await supabase.from('calls').insert({
+                lead_id: leadId,
+                retell_call_id: retellCallId,
+                direction: 'inbound',
+                call_status: 'ringing',
+                transcript: '',
+                recording_url: '',
+                duration_seconds: 0,
+                from_number: fromNumber,
+                to_number: toNumber,
+                agent_id: agentId,
+                agent_name: callData.agent_name || null,
+              });
+            }
+          }
+
+          console.log(`Inbound call ${retellCallId} tracked: lead=${leadId}, user=${userId}`);
+        }
+      } else {
+        // Outbound call with no active_call — just update if somehow missed
+        await supabase
+          .from('active_calls')
+          .update({ status: 'in-progress' })
+          .eq('retell_call_id', retellCallId);
+      }
 
       return new Response(
-        JSON.stringify({ success: true, event: 'call_started' }),
+        JSON.stringify({ success: true, event: 'call_started', inbound: isInbound }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -81,7 +200,7 @@ serve(async (req) => {
       // ─── User sentiment ───
       const userSentiment = callData.user_sentiment ?? null;
 
-      // ─── Build update payload with all Retell fields ───
+      // ─── Build update payload ───
       const leadId = callData.metadata?.lead_id;
 
       const updatePayload: Record<string, any> = {
@@ -90,7 +209,6 @@ serve(async (req) => {
         duration_seconds: durationSeconds,
         call_status: callStatus,
         answered_by_machine: answeredByMachine,
-        // New Retell fields
         channel_type: callData.call_type || null,
         cost: cost,
         end_reason: disconnectReason || null,
@@ -107,6 +225,11 @@ serve(async (req) => {
         batch_call_id: callData.batch_call_id || null,
         call_successful: callData.call_analysis?.call_successful ?? callData.call_successful ?? null,
       };
+
+      // Set direction on update if inbound
+      if (isInbound) {
+        updatePayload.direction = 'inbound';
+      }
 
       // Sentiment score from call_analysis
       if (callData.call_analysis?.user_sentiment) {
@@ -140,7 +263,62 @@ serve(async (req) => {
           .from('calls')
           .update(updatePayload)
           .eq('id', existingCall.id);
+      } else if (isInbound) {
+        // Inbound call ended but no call record exists — create one now
+        const fromNumber = callData.from_number || '';
+        let inboundLeadId = leadId;
+        let inboundUserId: string | null = null;
+
+        if (!inboundLeadId && fromNumber) {
+          const cleanPhone = fromNumber.replace(/\D/g, '');
+          const { data: lead } = await supabase
+            .from('leads')
+            .select('id, user_id')
+            .or(`phone.eq.${fromNumber},phone.eq.+${cleanPhone},phone.eq.${cleanPhone}`)
+            .limit(1)
+            .maybeSingle();
+          if (lead) {
+            inboundLeadId = lead.id;
+            inboundUserId = lead.user_id;
+          }
+        }
+
+        if (!inboundUserId) {
+          const { data: adminRole } = await supabase
+            .from('user_roles')
+            .select('user_id')
+            .eq('role', 'admin')
+            .limit(1)
+            .maybeSingle();
+          inboundUserId = adminRole?.user_id || null;
+        }
+
+        if (!inboundLeadId && fromNumber && inboundUserId) {
+          const { data: newLead } = await supabase
+            .from('leads')
+            .insert({
+              first_name: fromNumber,
+              phone: fromNumber,
+              source: 'inbound_call',
+              status: 'New',
+              user_id: inboundUserId,
+            })
+            .select('id')
+            .single();
+          if (newLead) inboundLeadId = newLead.id;
+        }
+
+        if (inboundLeadId) {
+          await supabase.from('calls').insert({
+            lead_id: inboundLeadId,
+            retell_call_id: retellCallId,
+            ...updatePayload,
+            direction: 'inbound',
+          });
+          console.log(`Created inbound call record for ${retellCallId} at call_ended`);
+        }
       } else if (leadId) {
+        // Outbound fallback — find recent call without retell_call_id
         const { data: recentCall } = await supabase
           .from('calls')
           .select('id')
@@ -172,7 +350,7 @@ serve(async (req) => {
           .eq('id', leadId);
       }
 
-      console.log(`Call ${retellCallId} ended: status=${callStatus}, duration=${durationSeconds}s, cost=${cost}, amd=${answeredByMachine}, reason=${disconnectReason}, sentiment=${userSentiment}`);
+      console.log(`Call ${retellCallId} ended: status=${callStatus}, duration=${durationSeconds}s, cost=${cost}, amd=${answeredByMachine}, reason=${disconnectReason}, sentiment=${userSentiment}, inbound=${isInbound}`);
 
       return new Response(
         JSON.stringify({ success: true, event }),
