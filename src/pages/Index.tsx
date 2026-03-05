@@ -551,19 +551,31 @@ const Index = () => {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={showDeleteAllConfirm} onOpenChange={setShowDeleteAllConfirm}>
+      <AlertDialog open={showDeleteAllConfirm} onOpenChange={(open) => { setShowDeleteAllConfirm(open); if (!open) setDeleteConfirmText(""); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {selectedLeadIds.size} contact{selectedLeadIds.size !== 1 ? "s" : ""}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete <strong>{selectedLeadIds.size}</strong> contact{selectedLeadIds.size !== 1 ? "s" : ""} and all associated data (calls, SMS, tags). This action cannot be undone.
+            <AlertDialogDescription className="space-y-3">
+              <span className="block">
+                This will permanently delete <strong>{selectedLeadIds.size}</strong> contact{selectedLeadIds.size !== 1 ? "s" : ""} and all associated data (calls, SMS, tags). This action cannot be undone.
+              </span>
+              <span className="block text-sm">
+                Type <strong className="text-destructive font-mono">DELETE</strong> to confirm:
+              </span>
+              <Input
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                placeholder="Type DELETE"
+                className="font-mono"
+                autoFocus
+              />
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deletingAll}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deletingAll} onClick={() => setDeleteConfirmText("")}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteSelected}
-              disabled={deletingAll}
+              disabled={deletingAll || deleteConfirmText !== "DELETE"}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {deletingAll ? "Deleting…" : `Delete ${selectedLeadIds.size} contact${selectedLeadIds.size !== 1 ? "s" : ""}`}
