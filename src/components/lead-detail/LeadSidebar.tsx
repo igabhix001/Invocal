@@ -30,16 +30,19 @@ const LeadSidebar = ({ lead, setLead, onCall, onText, onSchedule, onDelete }: Le
   const [followUp, setFollowUp] = useState(lead.follow_up || "");
   const [timePreference, setTimePreference] = useState(lead.time_preference || "");
   const [tags, setTags] = useState<any[]>([]);
+  const [teamMembers, setTeamMembers] = useState<{ id: string; full_name: string }[]>([]);
+  const [assignedTo, setAssignedTo] = useState(lead.assigned_to || "");
 
   useEffect(() => {
-    const fetchTags = async () => {
-      const { data } = await supabase
-        .from("lead_tags")
-        .select("tag_id, tags(name, color)")
-        .eq("lead_id", lead.id);
-      setTags(data || []);
+    const fetchData = async () => {
+      const [tagsRes, membersRes] = await Promise.all([
+        supabase.from("lead_tags").select("tag_id, tags(name, color)").eq("lead_id", lead.id),
+        supabase.from("profiles").select("id, full_name"),
+      ]);
+      setTags(tagsRes.data || []);
+      setTeamMembers((membersRes.data || []).filter((m) => m.full_name));
     };
-    fetchTags();
+    fetchData();
   }, [lead.id]);
 
   const handleSave = async () => {
