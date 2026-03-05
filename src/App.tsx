@@ -36,6 +36,7 @@ const Tags = lazy(() => import("./pages/Tags"));
 const DncList = lazy(() => import("./pages/DncList"));
 const LeadScoring = lazy(() => import("./pages/LeadScoring"));
 const SmsTexting = lazy(() => import("./pages/SmsTexting"));
+const SmsSequences = lazy(() => import("./pages/SmsSequences"));
 const EmailTemplates = lazy(() => import("./pages/EmailTemplates"));
 const CalendarPage = lazy(() => import("./pages/CalendarPage"));
 const FollowUps = lazy(() => import("./pages/FollowUps"));
