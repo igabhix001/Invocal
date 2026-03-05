@@ -1,3 +1,4 @@
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import AudioWaveformPlayer from "@/components/AudioWaveformPlayer";
 import ManageFieldsDialog from "@/components/ManageFieldsDialog";
 import DashboardLayout from "@/components/DashboardLayout";
@@ -171,6 +172,7 @@ function exportToCsv(rows: any[], leadTagMap: Record<string, { name: string }[]>
 }
 
 const CallHistory = () => {
+  useDocumentTitle("Call History");
   const [selected, setSelected] = useState<any>(null);
   const [page, setPage] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");

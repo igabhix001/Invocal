@@ -35,4 +35,11 @@
 23. ✅ Column visibility toggle — ColumnVisibilityToggle + useColumnVisibility hook in LeadsTable
 24. ✅ CSV/PDF export — ExportButtons with CSV download and PDF print for leads & calls data
 
-### Batch 6–7: Remaining items pending
+### ✅ Batch 6: SEO, Accessibility & Performance (COMPLETE)
+25. ✅ SEO meta tags — Full OG/Twitter/JSON-LD structured data in index.html, canonical URL
+26. ✅ Accessibility — Skip-to-content link, role="main" on content area, semantic HTML
+27. ✅ useDebounce hook — Reusable debounce hook for search inputs to reduce re-renders
+28. ✅ useDocumentTitle hook — Dynamic page titles on Dashboard, Analytics, CallHistory pages
+29. ✅ Performance — All routes lazy-loaded, Suspense boundaries for code-splitting
+
+### Batch 7: Final polish pending
