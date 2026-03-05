@@ -264,23 +264,25 @@ const CallQueue = () => {
     return false;
   };
 
-  /* ─── Wait until no active calls remain (one-at-a-time) ─── */
-  const waitForCallToFinish = async (): Promise<boolean> => {
+  /* ─── Wait until a specific call finishes (status no longer 'initiated'/'in-progress') ─── */
+  const waitForCallToComplete = async (retellCallId: string | null): Promise<void> => {
+    if (!retellCallId) return;
     const maxWait = 10 * 60_000; // 10 min max per call
-    const poll = 3_000;
+    const poll = 4_000;
     const start = Date.now();
     while (Date.now() - start < maxWait) {
-      if (abortRef.current) return false;
+      if (abortRef.current) return;
       while (pauseRef.current && !abortRef.current) {
         await new Promise((r) => setTimeout(r, 300));
       }
+      // Check if the active_calls record still exists
       const { count } = await supabase
         .from("active_calls")
-        .select("id", { count: "exact", head: true });
-      if ((count ?? 0) === 0) return true;
+        .select("id", { count: "exact", head: true })
+        .eq("retell_call_id", retellCallId);
+      if ((count ?? 0) === 0) return; // call finished
       await new Promise((r) => setTimeout(r, poll));
     }
-    return true; // proceed anyway after timeout
   };
 
   const startDialing = async () => {
@@ -305,21 +307,18 @@ const CallQueue = () => {
           await new Promise((r) => setTimeout(r, 300));
         }
         if (abortRef.current) break;
-        // Concurrency guard
-        const hasSlot = await waitForSlot(1);
-        if (!hasSlot || abortRef.current) break;
         setCurrentIndex(i);
         const result = await dialLead(queue[i]);
         if (result.success) comp++; else fail++;
         setCompleted(comp);
         setFailed(fail);
-        // Wait for the active call to finish before dialing next
-        if (i < queue.length - 1 && !abortRef.current) {
-          await waitForCallToFinish();
-          // Additional spacing between calls
-          if (callSpacingMs > 0 && !abortRef.current) {
-            await new Promise((r) => setTimeout(r, callSpacingMs));
-          }
+        // Wait for THIS specific call to finish before dialing next
+        if (result.success && result.callId && i < queue.length - 1 && !abortRef.current) {
+          await waitForCallToComplete(result.callId);
+        }
+        // Additional spacing between calls
+        if (i < queue.length - 1 && callSpacingMs > 0 && !abortRef.current) {
+          await new Promise((r) => setTimeout(r, callSpacingMs));
         }
       }
     } else {
