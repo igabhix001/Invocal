@@ -25,7 +25,10 @@ const DashboardLayout = React.forwardRef<HTMLDivElement, DashboardLayoutProps>(
                   {subtitle && <p className="text-[10px] sm:text-xs text-muted-foreground truncate">{subtitle}</p>}
                 </div>
               )}
-              {actions && <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 overflow-x-auto">{actions}</div>}
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 overflow-x-auto">
+                {actions}
+                <NotificationCenter />
+              </div>
             </header>
             <main className="flex-1 flex flex-col overflow-hidden">
               {children}
