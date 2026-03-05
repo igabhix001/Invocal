@@ -155,6 +155,12 @@ const ConfigTab = () => {
                 {fromNumber ? "Set" : "Using Default"}
               </Badge>
             </div>
+            <div className="flex items-center justify-between">
+              <span>Inbound Agent ID</span>
+              <Badge variant={inboundAgentId ? "default" : "secondary"} className="text-xs">
+                {inboundAgentId ? "Set" : "Using Default"}
+              </Badge>
+            </div>
           </div>
         </CardContent>
       </Card>
