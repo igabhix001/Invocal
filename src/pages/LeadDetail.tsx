@@ -147,6 +147,9 @@ const LeadDetail = () => {
             <TabsContent value="ai" className="flex-1 overflow-y-auto p-4 mt-0">
               <AiTab lead={lead} setLead={setLead} />
             </TabsContent>
+            <TabsContent value="inbox" className="flex-1 overflow-y-auto p-4 mt-0">
+              <OmnichannelInbox leadId={lead.id} />
+            </TabsContent>
           </Tabs>
         </div>
       </div>
