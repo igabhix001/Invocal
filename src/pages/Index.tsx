@@ -310,6 +310,12 @@ const Index = () => {
         <Sparkles className="h-4 w-4" />
         {showAI ? "Hide AI" : "AI Assistant"}
       </Button>
+      {leads.length > 0 && (
+        <Button variant="destructive" size="sm" className="gap-1.5" onClick={() => setShowDeleteAllConfirm(true)}>
+          <Trash2 className="h-4 w-4" />
+          Delete All
+        </Button>
+      )}
     </div>
   );
 
