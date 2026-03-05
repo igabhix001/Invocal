@@ -133,6 +133,30 @@ const LeadSidebar = ({ lead, setLead, onCall, onText, onSchedule, onDelete }: Le
         </>
       )}
 
+      {/* Assignment */}
+      <Separator />
+      <div className="p-4">
+        <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Assigned To</h3>
+        <Select value={assignedTo} onValueChange={handleAssign}>
+          <SelectTrigger className="h-8 text-xs">
+            <SelectValue placeholder="Unassigned">
+              {assignedTo ? (
+                <span className="flex items-center gap-1.5">
+                  <UserCheck className="h-3 w-3 text-primary" />
+                  {teamMembers.find((m) => m.id === assignedTo)?.full_name || "Assigned"}
+                </span>
+              ) : "Unassigned"}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="">Unassigned</SelectItem>
+            {teamMembers.map((m) => (
+              <SelectItem key={m.id} value={m.id}>{m.full_name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
       <Separator />
 
       {/* Notes & Follow-up */}
