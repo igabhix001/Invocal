@@ -3,6 +3,7 @@ import { useAutoDialer } from "@/hooks/useAutoDialer";
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "@/components/DashboardLayout";
 import LeadsTable from "@/components/LeadsTable";
+import LeadsFilter from "@/components/LeadsFilter";
 import { Checkbox } from "@/components/ui/checkbox";
 import AnalyticsBar from "@/components/AnalyticsBar";
 import CallTranscriptDialog from "@/components/CallTranscriptDialog";
