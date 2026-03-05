@@ -312,6 +312,7 @@ export type Database = {
           from_number: string | null
           id: string
           intent_confidence: number | null
+          is_read: boolean
           lead_id: string
           public_log_url: string | null
           recording_url: string | null
@@ -346,6 +347,7 @@ export type Database = {
           from_number?: string | null
           id?: string
           intent_confidence?: number | null
+          is_read?: boolean
           lead_id: string
           public_log_url?: string | null
           recording_url?: string | null
@@ -380,6 +382,7 @@ export type Database = {
           from_number?: string | null
           id?: string
           intent_confidence?: number | null
+          is_read?: boolean
           lead_id?: string
           public_log_url?: string | null
           recording_url?: string | null
