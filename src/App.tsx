@@ -52,6 +52,7 @@ import CallQueue from "./pages/CallQueue";
 import ActiveCalls from "./pages/ActiveCalls";
 import WarmTransfer from "./pages/WarmTransfer";
 import WarmLeads from "./pages/WarmLeads";
+import InboundCallAlert from "./components/InboundCallAlert";
 
 const queryClient = new QueryClient();
 
@@ -86,6 +87,7 @@ const App = () => (
       <TooltipProvider>
         <Toaster />
         <Sonner />
+        <InboundCallAlert />
         <BrowserRouter>
           <Routes>
             <Route path="/auth" element={<AuthRoute><Auth /></AuthRoute>} />

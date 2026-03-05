@@ -29,13 +29,23 @@ const ConfigTab = () => {
     },
   });
 
+  const { data: inboundAgentId } = useQuery({
+    queryKey: ["retell-inbound-agent-id"],
+    queryFn: async () => {
+      const { data } = await supabase.from("app_settings").select("value").eq("key", "retell_inbound_agent_id").maybeSingle();
+      return data?.value || "";
+    },
+  });
+
   const [editAgentId, setEditAgentId] = useState("");
   const [editFromNumber, setEditFromNumber] = useState("");
+  const [editInboundAgentId, setEditInboundAgentId] = useState("");
   const [initialized, setInitialized] = useState(false);
 
   if (!initialized && !isLoading) {
     setEditAgentId(agentId || "");
     setEditFromNumber(fromNumber || "");
+    setEditInboundAgentId(inboundAgentId || "");
     setInitialized(true);
   }
 
@@ -53,10 +63,17 @@ const ConfigTab = () => {
           { onConflict: "key" }
         );
       }
+      if (editInboundAgentId) {
+        await supabase.from("app_settings").upsert(
+          { key: "retell_inbound_agent_id", value: editInboundAgentId, updated_by: userId },
+          { onConflict: "key" }
+        );
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["retell-agent-id"] });
       queryClient.invalidateQueries({ queryKey: ["retell-from-number"] });
+      queryClient.invalidateQueries({ queryKey: ["retell-inbound-agent-id"] });
       toast.success("Configuration saved");
     },
     onError: (e: any) => toast.error(e.message),
@@ -88,6 +105,11 @@ const ConfigTab = () => {
             <Label>From Phone Number</Label>
             <Input placeholder="+15551234567" value={editFromNumber} onChange={e => setEditFromNumber(e.target.value)} />
             <p className="text-xs text-muted-foreground">Caller ID for outbound PSTN calls</p>
+          </div>
+          <div className="space-y-2">
+            <Label>Inbound Agent ID</Label>
+            <Input placeholder="agent_xxxxxxxxxxxx" value={editInboundAgentId} onChange={e => setEditInboundAgentId(e.target.value)} />
+            <p className="text-xs text-muted-foreground">AI agent that handles incoming calls. If not set, the default agent is used.</p>
           </div>
           <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
             {saveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
@@ -131,6 +153,12 @@ const ConfigTab = () => {
               <span>From Number</span>
               <Badge variant={fromNumber ? "default" : "secondary"} className="text-xs">
                 {fromNumber ? "Set" : "Using Default"}
+              </Badge>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Inbound Agent ID</span>
+              <Badge variant={inboundAgentId ? "default" : "secondary"} className="text-xs">
+                {inboundAgentId ? "Set" : "Using Default"}
               </Badge>
             </div>
           </div>

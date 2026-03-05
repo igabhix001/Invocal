@@ -1,44 +1,37 @@
-## Plan: Inbound Calling Ability
 
-### What Already Exists
 
-- `retell-inbound-webhook` edge function that receives inbound calls, matches callers to leads by phone, and inserts into `active_calls` + `calls` tables
-- `active_calls` table has a `direction` column (defaults to `'outbound'`)
-- `calls` table has a `direction` column
-- Active Calls page shows all calls with real-time updates
+## Plan: Backfill Historical Retell Call Data
 
-### What's Missing
+### Problem
+Your database only has call data from when the webhook was configured. All previous Retell calls are missing. Retell provides a `POST /v2/list-calls` API that returns all historical call data including transcripts, recordings, costs, sentiment, etc.
 
-1. **Inbound webhook doesn't set direction on `active_calls**` — it inserts records but never sets `direction: 'inbound'`, so they appear as outbound
-2. **Unknown callers don't get a lead created** — if no matching phone is found, the call record is skipped entirely (no `calls` row inserted)
-3. **UI doesn't show inbound vs outbound** — Active Calls page has no direction badge or filter
-4. **No inbound agent configuration** — nowhere to set which Retell agent handles inbound calls
+### Approach
+Create a backend function that fetches all historical calls from Retell's API and upserts them into the `calls` table. Add a "Sync Retell History" button in the Call History UI to trigger it.
 
 ### Changes
 
-**1. Fix `retell-inbound-webhook` edge function**
+**1. New backend function: `supabase/functions/retell-sync-history/index.ts`**
+- Calls Retell `POST https://api.retellai.com/v2/list-calls` with pagination (using `pagination_key`)
+- For each call returned, maps all fields (transcript, recording_url, duration, cost, sentiment, agent_id, agent_name, from_number, to_number, e2e_latency, disconnection_reason, call_status, call_successful, batch_call_id, channel_type, public_log_url, scrubbed_recording_url, agent_version, user_sentiment)
+- Tries to match each call to an existing lead by phone number (`from_number` or `to_number`)
+- Upserts into `calls` table using `retell_call_id` as the unique key (skip duplicates)
+- Uses `RETELL_API_KEY` secret (already configured)
+- Returns count of synced calls
 
-- Set `direction: 'inbound'` when inserting into `active_calls`
-- Auto-create a new lead (source: `'inbound_call'`) when the caller's phone doesn't match any existing lead, so a `calls` record is always created
-- Always insert a `calls` record (even for new leads)
+**2. UI: Add sync button to `src/pages/CallHistory.tsx`**
+- Add a "Sync Retell History" button in the header area
+- On click, calls `supabase.functions.invoke('retell-sync-history')`
+- Shows loading spinner during sync, toast on completion with count
+- Refreshes the call list query after sync
 
-**2. Update Active Calls UI (`src/pages/ActiveCalls.tsx`)**
+**3. Database: No schema changes needed**
+- All required columns already exist in the `calls` table
+- The function will need a fallback `user_id` for leads (will use the authenticated user or first admin)
 
-- Add inbound/outbound direction badge (PhoneIncoming/PhoneOutgoing icons) on each call row
-- Add a filter toggle to show All / Inbound / Outbound calls
-- Update KPI cards to show inbound vs outbound counts from active calls (not just today's history)
+### How it works
+1. User clicks "Sync Retell History" button on Call History page
+2. Backend function pages through all Retell calls via their API
+3. Each call is matched to a lead by phone number if possible
+4. Data is inserted/updated in the `calls` table, skipping existing records
+5. UI refreshes to show all historical data
 
-**3. Add Inbound Agent setting to Config tab (`src/components/retell/ConfigTab.tsx`)**
-
-- Add a setting for `retell_inbound_agent_id` in `app_settings`
-- The inbound webhook will read this setting to know which agent to reference
-
-**4. Update `retell-webhook` to handle inbound call endings**
-
-- Currently relies on `metadata.lead_id` for fallback matching — for inbound calls, the `lead_id` is set via the inbound webhook, so the existing `retell_call_id` match should work. No changes needed here.
-
-### No database migration needed
-
-- All required columns (`direction` on both tables) already exist
-
-I need web app softphone and ring my system when calls come back in ability to answer live or have agent answer

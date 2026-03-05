@@ -23,6 +23,7 @@ serve(async (req) => {
     const callData = payload.call || payload.data || payload;
     const retellCallId = callData.call_id;
     const fromNumber = callData.from_number || callData.caller_number || '';
+    const toNumber = callData.to_number || '';
     const agentId = callData.agent_id || '';
 
     if (!retellCallId) {
@@ -70,27 +71,53 @@ serve(async (req) => {
       );
     }
 
+    // Auto-create lead for unknown callers
+    if (!leadId && fromNumber) {
+      const { data: newLead, error: leadError } = await supabase
+        .from('leads')
+        .insert({
+          first_name: fromNumber,
+          phone: fromNumber,
+          source: 'inbound_call',
+          status: 'New',
+          user_id: userId,
+        })
+        .select('id')
+        .single();
+
+      if (!leadError && newLead) {
+        leadId = newLead.id;
+        console.log(`Auto-created lead ${leadId} for inbound caller ${fromNumber}`);
+      } else {
+        console.error("Failed to auto-create lead:", leadError?.message);
+      }
+    }
+
     if (event === 'call_started' || !event) {
-      // Track active inbound call
+      // Track active inbound call — explicitly set direction: 'inbound'
       await supabase.from('active_calls').upsert({
         retell_call_id: retellCallId,
         lead_id: leadId,
         agent_id: agentId,
         phone_number: fromNumber,
         user_id: userId,
-        status: 'in-progress',
+        status: 'ringing',
+        direction: 'inbound',
       }, { onConflict: 'retell_call_id' });
 
-      // Create inbound call record
+      // Always create inbound call record
       if (leadId) {
         await supabase.from('calls').insert({
           lead_id: leadId,
           retell_call_id: retellCallId,
           direction: 'inbound',
-          call_status: 'in-progress',
+          call_status: 'ringing',
           transcript: '',
           recording_url: '',
           duration_seconds: 0,
+          from_number: fromNumber,
+          to_number: toNumber,
+          agent_id: agentId,
         });
       }
     }
