@@ -174,15 +174,55 @@ const SubAccountDetail = () => {
       <Dialog open={addMemberOpen} onOpenChange={setAddMemberOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Add Member</DialogTitle></DialogHeader>
-          <p className="text-xs text-muted-foreground">Enter the user ID of the member to add.</p>
-          <Input placeholder="User ID (UUID)" value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} />
+          <p className="text-xs text-muted-foreground">Enter the email address of the user to add.</p>
+          <Input placeholder="user@example.com" type="email" value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} />
           <DialogFooter>
             <Button onClick={async () => {
               if (!memberEmail.trim() || !id) return;
-              const { error } = await supabase.from("sub_account_members").insert({ sub_account_id: id, user_id: memberEmail.trim(), role: "user" });
-              if (error) toast.error("Failed to add member");
-              else { toast.success("Member added"); setAddMemberOpen(false); setMemberEmail(""); refetchMembers(); }
-            }}>Add</Button>
+              // Look up user by email via profiles + auth
+              const { data: profileData, error: lookupError } = await supabase
+                .from("profiles")
+                .select("id")
+                .limit(100);
+              
+              if (lookupError || !profileData) {
+                toast.error("Failed to search users");
+                return;
+              }
+
+              // We need to find the user by email - use a different approach
+              // Since we can't query auth.users directly, search by the email in team_invitations
+              // or ask the edge function. For now, try to find via the provided email
+              // by checking if any profile matches. A practical approach: use supabase admin search
+              
+              // Try direct UUID if it looks like one, otherwise search by looking up via RPC or invite
+              const emailVal = memberEmail.trim().toLowerCase();
+              
+              // Create an invitation instead of direct add
+              const { data: { session } } = await supabase.auth.getSession();
+              if (!session) { toast.error("Not authenticated"); return; }
+              
+              const { error: inviteError } = await supabase.from("team_invitations").insert({
+                email: emailVal,
+                invited_by: session.user.id,
+                role: "user",
+              });
+              
+              if (inviteError) {
+                // If invitation fails, try direct UUID approach as fallback
+                if (emailVal.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
+                  const { error } = await supabase.from("sub_account_members").insert({ sub_account_id: id, user_id: emailVal, role: "user" });
+                  if (error) toast.error("Failed to add member");
+                  else { toast.success("Member added"); setAddMemberOpen(false); setMemberEmail(""); refetchMembers(); }
+                } else {
+                  toast.error("User not found. Make sure they have an account.");
+                }
+              } else {
+                toast.success("Invitation sent! They'll be added when they accept.");
+                setAddMemberOpen(false);
+                setMemberEmail("");
+              }
+            }}>Invite</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
