@@ -1,16 +1,33 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
-// Simple TwiML response that greets the caller.
-// In production, you'd connect this to an AI agent via <Stream> or <Connect>.
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
+};
+
+/**
+ * TwiML endpoint for Twilio calls.
+ * Returns TwiML that connects the call to our media stream WebSocket bridge,
+ * which pipes audio to/from ElevenLabs Conversational AI.
+ */
 serve(async (req) => {
-  // TwiML that says a greeting and then records/connects
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+  
+  // Convert HTTPS URL to WSS for WebSocket connection
+  const wsUrl = supabaseUrl.replace('https://', 'wss://') + '/functions/v1/twilio-media-stream';
+
   const twiml = `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Say voice="Polly.Matthew">Hello! You've reached our AI-powered assistant. Please hold while we connect you.</Say>
-  <Pause length="60"/>
+  <Connect>
+    <Stream url="${wsUrl}" />
+  </Connect>
 </Response>`;
 
   return new Response(twiml, {
-    headers: { 'Content-Type': 'text/xml' },
+    headers: { ...corsHeaders, 'Content-Type': 'text/xml' },
   });
 });
