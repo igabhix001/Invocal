@@ -178,6 +178,8 @@ const ConfigTab = () => {
           </div>
           <p className="text-xs text-muted-foreground mt-3">Twilio status callback (auto-configured):</p>
           <Input value={twilioWebhookUrl} readOnly className="font-mono text-xs" />
+          <p className="text-xs text-muted-foreground mt-3">Twilio inbound webhook (paste into Twilio → Phone Numbers → "A Call Comes In"):</p>
+          <Input value={twilioInboundUrl} readOnly className="font-mono text-xs" />
         </CardContent>
       </Card>
 
