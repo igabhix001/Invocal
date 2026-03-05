@@ -157,6 +157,7 @@ const App = () => (
                 <Route path="/lead-scoring" element={<P><LeadScoring /></P>} />
                 {/* Communication & AI */}
                 <Route path="/sms" element={<P><SmsTexting /></P>} />
+                <Route path="/sms/sequences" element={<P><SmsSequences /></P>} />
                 <Route path="/email-templates" element={<P><EmailTemplates /></P>} />
                 <Route path="/calendar" element={<P><CalendarPage /></P>} />
                 <Route path="/follow-ups" element={<P><FollowUps /></P>} />
