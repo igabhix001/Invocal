@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSubAccount } from "@/hooks/useSubAccount";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, Users, Phone, Plus, ArrowRight } from "lucide-react";
+import { Building2, Users, Phone, Plus, ArrowRight, BarChart3 } from "lucide-react";
 import { toast } from "sonner";
+import { AgencyAnalytics } from "@/components/agency/AgencyAnalytics";
 
 const AgencyDashboard = () => {
   const { agency, subAccounts, isAgencyOwner, createAgency, createSubAccount, refreshSubAccounts, setActiveSubAccountId } = useSubAccount();
