@@ -171,15 +171,16 @@ const InboundCallAlert = () => {
   }, []);
 
   // Dial outbound
-  const handleDial = useCallback(async () => {
-    if (!dialInput.trim()) return;
+  const handleDial = useCallback(async (numberOverride?: string) => {
+    const phoneNumber = numberOverride || dialInput.trim();
+    if (!phoneNumber) return;
     setDialing(true);
     try {
       const { data, error } = await supabase.functions.invoke("retell-call", {
-        body: { phone_number: dialInput.trim() },
+        body: { phone_number: phoneNumber },
       });
       if (error) throw new Error(error.message);
-      toast.success(`Calling ${dialInput}...`);
+      toast.success(`Calling ${phoneNumber}...`);
       setDialInput("");
     } catch (e: any) {
       toast.error(e.message || "Failed to place call");
@@ -386,7 +387,7 @@ const InboundCallAlert = () => {
                 </div>
                 {/* Call button */}
                 {view === "dialpad" && !activeWebCall && (
-                  <Button className="w-full gap-2" onClick={handleDial} disabled={!dialInput.trim() || dialing}>
+                  <Button className="w-full gap-2" onClick={() => handleDial()} disabled={!dialInput.trim() || dialing}>
                     {dialing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Phone className="h-4 w-4" />}
                     Call
                   </Button>
@@ -406,7 +407,7 @@ const InboundCallAlert = () => {
                       <button
                         key={call.id}
                         className="w-full text-left p-2 rounded-md hover:bg-muted flex items-center gap-2"
-                        onClick={() => { setDialInput(number || ""); setView("dialpad"); }}
+                        onClick={() => { if (number) { handleDial(number); } setView("dialpad"); }}
                       >
                         {call.direction === "inbound" ? (
                           <PhoneIncoming className="h-3.5 w-3.5 text-blue-500 shrink-0" />
