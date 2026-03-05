@@ -9,6 +9,9 @@ import { AdminRoute } from "@/components/AdminRoute";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import OfflineBanner from "@/components/OfflineBanner";
 import GlobalListeners from "@/components/GlobalListeners"; // realtime + push + sound
+import CommandPalette from "@/components/CommandPalette";
+import OnboardingWizard from "@/components/OnboardingWizard";
+import { ThemeProvider } from "next-themes";
 import { toast } from "sonner";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
@@ -104,6 +107,7 @@ const A = ({ children }: { children: React.ReactNode }) => (
 
 const App = () => (
   <ErrorBoundary>
+  <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <SubAccountProvider>
@@ -112,6 +116,8 @@ const App = () => (
           <Sonner />
           <OfflineBanner />
           <GlobalListeners />
+          <CommandPalette />
+          <OnboardingWizard />
           <InboundCallAlert />
           <BrowserRouter>
             <Routes>
@@ -177,6 +183,7 @@ const App = () => (
         </SubAccountProvider>
       </AuthProvider>
     </QueryClientProvider>
+  </ThemeProvider>
   </ErrorBoundary>
 );
 

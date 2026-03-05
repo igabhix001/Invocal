@@ -42,12 +42,15 @@ import {
   Building2,
   CircleDot,
   Wifi,
+  Moon,
+  Sun,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAuth } from "@/hooks/useAuth";
 import { useSubAccount } from "@/hooks/useSubAccount";
 import { AccountSwitcher } from "@/components/AccountSwitcher";
+import { useTheme } from "next-themes";
 import {
   Sidebar,
   SidebarContent,
@@ -134,6 +137,22 @@ export function AppSidebar() {
     sections.push({ label: "Agency", items: agencyNav });
   }
 
+  const ThemeToggle = ({ collapsed }: { collapsed: boolean }) => {
+    const { theme, setTheme } = useTheme();
+    const isDark = theme === "dark";
+    return (
+      <Button
+        variant="ghost"
+        size={collapsed ? "icon" : "sm"}
+        className={`w-full ${collapsed ? "" : "justify-start"} text-muted-foreground hover:text-foreground`}
+        onClick={() => setTheme(isDark ? "light" : "dark")}
+      >
+        {isDark ? <Sun className={`h-4 w-4 ${collapsed ? "" : "mr-2"}`} /> : <Moon className={`h-4 w-4 ${collapsed ? "" : "mr-2"}`} />}
+        {!collapsed && <span>{isDark ? "Light Mode" : "Dark Mode"}</span>}
+      </Button>
+    );
+  };
+
   sections.push(
     { label: "Core Operations", items: coreOps },
     { label: "Lead Management", items: leadMgmt },
@@ -190,7 +209,8 @@ export function AppSidebar() {
         ))}
       </SidebarContent>
 
-      <SidebarFooter className="p-2">
+      <SidebarFooter className="p-2 space-y-1">
+        <ThemeToggle collapsed={collapsed} />
         <Button
           variant="ghost"
           size={collapsed ? "icon" : "sm"}
