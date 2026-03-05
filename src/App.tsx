@@ -55,6 +55,8 @@ import WarmLeads from "./pages/WarmLeads";
 import VoicemailInbox from "./pages/VoicemailInbox";
 import MissedCalls from "./pages/MissedCalls";
 import InboundCallAlert from "./components/InboundCallAlert";
+import RingGroups from "./pages/RingGroups";
+import AgentAvailability from "./pages/AgentAvailability";
 
 const queryClient = new QueryClient();
 
@@ -108,6 +110,8 @@ const App = () => (
             <Route path="/missed-calls" element={<P><MissedCalls /></P>} />
             <Route path="/warm-transfer" element={<P><WarmTransfer /></P>} />
             <Route path="/warm-leads" element={<P><WarmLeads /></P>} />
+            <Route path="/ring-groups" element={<P><RingGroups /></P>} />
+            <Route path="/agent-availability" element={<P><AgentAvailability /></P>} />
             {/* Lead Management */}
             <Route path="/leads/:id" element={<P><LeadDetail /></P>} />
             

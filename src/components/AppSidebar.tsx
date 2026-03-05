@@ -40,6 +40,8 @@ import {
   CreditCard,
   ScrollText,
   Building2,
+  CircleDot,
+  Wifi,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useAdmin } from "@/hooks/useAdmin";
@@ -72,6 +74,8 @@ const coreOps = [
   { title: "Voicemail Inbox", url: "/voicemail-inbox", icon: Mic },
   { title: "Missed Calls", url: "/missed-calls", icon: PhoneForwarded },
   { title: "Warm Transfer", url: "/warm-transfer", icon: PhoneForwarded },
+  { title: "Ring Groups", url: "/ring-groups", icon: CircleDot },
+  { title: "Agent Status", url: "/agent-availability", icon: Wifi },
 ];
 
 const leadMgmt = [

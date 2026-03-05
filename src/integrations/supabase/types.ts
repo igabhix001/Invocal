@@ -85,6 +85,30 @@ export type Database = {
         }
         Relationships: []
       }
+      agent_status: {
+        Row: {
+          id: string
+          last_seen_at: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          last_seen_at?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          last_seen_at?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       app_settings: {
         Row: {
           key: string
@@ -1044,6 +1068,82 @@ export type Database = {
           voice?: string | null
         }
         Relationships: []
+      }
+      ring_group_members: {
+        Row: {
+          created_at: string
+          id: string
+          member_user_id: string
+          priority: number
+          ring_group_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          member_user_id: string
+          priority?: number
+          ring_group_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          member_user_id?: string
+          priority?: number
+          ring_group_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ring_group_members_ring_group_id_fkey"
+            columns: ["ring_group_id"]
+            isOneToOne: false
+            referencedRelation: "ring_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ring_groups: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          strategy: string
+          sub_account_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          strategy?: string
+          sub_account_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          strategy?: string
+          sub_account_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ring_groups_sub_account_id_fkey"
+            columns: ["sub_account_id"]
+            isOneToOne: false
+            referencedRelation: "sub_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       sms_messages: {
         Row: {

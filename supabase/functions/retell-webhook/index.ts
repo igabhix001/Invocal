@@ -31,14 +31,13 @@ serve(async (req) => {
     }
 
     // ─── Detect direction ───
-    // Retell uses "inbound" in direction or call_type fields
     const isInbound =
       callData.direction === 'inbound' ||
       callData.call_type === 'inbound_phone_call' ||
       (callData.metadata?.direction === 'inbound');
 
     if (event === 'call_started') {
-      // Check if an active_call record already exists (created by inbound-webhook or outbound flow)
+      // Check if an active_call record already exists
       const { data: existingActive } = await supabase
         .from('active_calls')
         .select('id')
@@ -46,13 +45,11 @@ serve(async (req) => {
         .maybeSingle();
 
       if (existingActive) {
-        // Record exists — just update status
         await supabase
           .from('active_calls')
           .update({ status: 'in-progress' })
           .eq('retell_call_id', retellCallId);
       } else if (isInbound) {
-        // Inbound call with no active_call record — create one now
         console.log(`Inbound call_started with no active_call record, creating for ${retellCallId}`);
         const fromNumber = callData.from_number || callData.caller_number || '';
         const toNumber = callData.to_number || '';
@@ -75,6 +72,12 @@ serve(async (req) => {
             leadId = lead.id;
             userId = lead.user_id;
           }
+        }
+
+        // ─── Ring Group Routing ───
+        // Find an available agent from ring groups if no userId yet
+        if (!userId) {
+          userId = await findAvailableAgent(supabase);
         }
 
         // Fallback to admin user
@@ -121,7 +124,6 @@ serve(async (req) => {
 
           // Create call record
           if (leadId) {
-            // Check if call record already exists
             const { data: existingCall } = await supabase
               .from('calls')
               .select('id')
@@ -148,7 +150,6 @@ serve(async (req) => {
           console.log(`Inbound call ${retellCallId} tracked: lead=${leadId}, user=${userId}`);
         }
       } else {
-        // Outbound call with no active_call — just update if somehow missed
         await supabase
           .from('active_calls')
           .update({ status: 'in-progress' })
@@ -170,7 +171,6 @@ serve(async (req) => {
           .join('\n');
       }
 
-      // ─── Duration ───
       const durationMs = callData.end_timestamp && callData.start_timestamp
         ? callData.end_timestamp - callData.start_timestamp
         : 0;
@@ -178,29 +178,19 @@ serve(async (req) => {
         || callData.duration_seconds
         || (callData.duration_ms ? Math.round(callData.duration_ms / 1000) : 0);
 
-      // ─── Status & disconnect reason ───
       const callStatus = callData.call_status || callData.status || 'completed';
       const disconnectReason = callData.disconnection_reason || '';
 
-      // ─── AMD detection ───
       const answeredByMachine =
         callData.answering_machine_detected === true ||
         disconnectReason === 'voicemail_reached' ||
         disconnectReason === 'answering_machine_detected';
       const autoDisposition = answeredByMachine ? 'voicemail' : null;
 
-      // ─── Cost ───
       const cost = callData.call_cost?.combined_cost ?? null;
-
-      // ─── Latency ───
-      const e2eLatency = callData.latency?.e2e_latency?.avg
-        ?? callData.e2e_latency
-        ?? null;
-
-      // ─── User sentiment ───
+      const e2eLatency = callData.latency?.e2e_latency?.avg ?? callData.e2e_latency ?? null;
       const userSentiment = callData.user_sentiment ?? null;
 
-      // ─── Build update payload ───
       const leadId = callData.metadata?.lead_id;
 
       const updatePayload: Record<string, any> = {
@@ -226,12 +216,10 @@ serve(async (req) => {
         call_successful: callData.call_analysis?.call_successful ?? callData.call_successful ?? null,
       };
 
-      // Set direction on update if inbound
       if (isInbound) {
         updatePayload.direction = 'inbound';
       }
 
-      // Sentiment score from call_analysis
       if (callData.call_analysis?.user_sentiment) {
         const sentimentMap: Record<string, number> = {
           'Negative': 20, 'Somewhat Negative': 35, 'Neutral': 50,
@@ -242,7 +230,6 @@ serve(async (req) => {
         updatePayload.user_sentiment = callData.call_analysis.user_sentiment;
       }
 
-      // Detected intent from call_analysis
       if (callData.call_analysis?.custom_analysis_data?.intent) {
         updatePayload.detected_intent = callData.call_analysis.custom_analysis_data.intent;
       }
@@ -251,7 +238,6 @@ serve(async (req) => {
         updatePayload.disposition = autoDisposition;
       }
 
-      // ─── Find and update the call record ───
       const { data: existingCall } = await supabase
         .from('calls')
         .select('id')
@@ -264,7 +250,6 @@ serve(async (req) => {
           .update(updatePayload)
           .eq('id', existingCall.id);
       } else if (isInbound) {
-        // Inbound call ended but no call record exists — create one now
         const fromNumber = callData.from_number || '';
         let inboundLeadId = leadId;
         let inboundUserId: string | null = null;
@@ -318,7 +303,6 @@ serve(async (req) => {
           console.log(`Created inbound call record for ${retellCallId} at call_ended`);
         }
       } else if (leadId) {
-        // Outbound fallback — find recent call without retell_call_id
         const { data: recentCall } = await supabase
           .from('calls')
           .select('id')
@@ -371,3 +355,68 @@ serve(async (req) => {
     );
   }
 });
+
+// ─── Ring Group Routing Helper ───
+// Finds an available agent from active ring groups based on strategy
+async function findAvailableAgent(supabase: any): Promise<string | null> {
+  try {
+    // Get all active ring groups
+    const { data: groups } = await supabase
+      .from('ring_groups')
+      .select('id, strategy')
+      .eq('is_active', true)
+      .order('created_at', { ascending: true });
+
+    if (!groups || groups.length === 0) return null;
+
+    for (const group of groups) {
+      // Get members of this group
+      const { data: members } = await supabase
+        .from('ring_group_members')
+        .select('member_user_id, priority')
+        .eq('ring_group_id', group.id)
+        .order('priority', { ascending: true });
+
+      if (!members || members.length === 0) continue;
+
+      const memberIds = members.map((m: any) => m.member_user_id);
+
+      // Get online/available agents from agent_status
+      const { data: statuses } = await supabase
+        .from('agent_status')
+        .select('user_id, status')
+        .in('user_id', memberIds)
+        .eq('status', 'online');
+
+      const onlineIds = (statuses || []).map((s: any) => s.user_id);
+      if (onlineIds.length === 0) continue;
+
+      // Check who is NOT currently on a call
+      const { data: activeCalls } = await supabase
+        .from('active_calls')
+        .select('user_id')
+        .in('user_id', onlineIds)
+        .eq('status', 'in-progress');
+
+      const busyIds = new Set((activeCalls || []).map((c: any) => c.user_id));
+      const availableIds = onlineIds.filter((id: string) => !busyIds.has(id));
+
+      if (availableIds.length === 0) continue;
+
+      // Apply strategy
+      if (group.strategy === 'sequential' || group.strategy === 'round_robin') {
+        // Pick the first available by priority order
+        const sortedMembers = members.filter((m: any) => availableIds.includes(m.member_user_id));
+        if (sortedMembers.length > 0) return sortedMembers[0].member_user_id;
+      }
+
+      // Default: simultaneous — return first available
+      return availableIds[0];
+    }
+
+    return null;
+  } catch (err) {
+    console.error("Ring group routing error:", err);
+    return null;
+  }
+}
