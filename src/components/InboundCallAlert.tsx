@@ -387,7 +387,7 @@ const InboundCallAlert = () => {
                 </div>
                 {/* Call button */}
                 {view === "dialpad" && !activeWebCall && (
-                  <Button className="w-full gap-2" onClick={handleDial} disabled={!dialInput.trim() || dialing}>
+                  <Button className="w-full gap-2" onClick={() => handleDial()} disabled={!dialInput.trim() || dialing}>
                     {dialing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Phone className="h-4 w-4" />}
                     Call
                   </Button>
