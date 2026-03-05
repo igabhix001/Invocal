@@ -234,7 +234,7 @@ const Dashboard = () => {
               ) : <p className="text-sm text-muted-foreground py-16">No leads yet</p>}
             </CardContent>
           </Card>
-        </div>
+        </div>)}
 
         {/* Row: Disposition Breakdown + Sentiment Trend */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
