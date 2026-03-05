@@ -1418,6 +1418,41 @@ export type Database = {
         }
         Relationships: []
       }
+      trigger_logs: {
+        Row: {
+          event_data: Json | null
+          executed_at: string
+          id: string
+          result: string | null
+          success: boolean
+          trigger_id: string
+        }
+        Insert: {
+          event_data?: Json | null
+          executed_at?: string
+          id?: string
+          result?: string | null
+          success?: boolean
+          trigger_id: string
+        }
+        Update: {
+          event_data?: Json | null
+          executed_at?: string
+          id?: string
+          result?: string | null
+          success?: boolean
+          trigger_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trigger_logs_trigger_id_fkey"
+            columns: ["trigger_id"]
+            isOneToOne: false
+            referencedRelation: "triggers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       triggers: {
         Row: {
           action: string
@@ -1601,6 +1636,44 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      workflow_steps: {
+        Row: {
+          action_type: string
+          config: Json
+          created_at: string
+          id: string
+          step_order: number
+          step_type: string
+          workflow_id: string
+        }
+        Insert: {
+          action_type: string
+          config?: Json
+          created_at?: string
+          id?: string
+          step_order?: number
+          step_type?: string
+          workflow_id: string
+        }
+        Update: {
+          action_type?: string
+          config?: Json
+          created_at?: string
+          id?: string
+          step_order?: number
+          step_type?: string
+          workflow_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workflow_steps_workflow_id_fkey"
+            columns: ["workflow_id"]
+            isOneToOne: false
+            referencedRelation: "workflows"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       workflows: {
         Row: {
