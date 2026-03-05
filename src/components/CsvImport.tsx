@@ -60,6 +60,19 @@ const LEAD_FIELDS = [
 
 const SKIP = "__skip__";
 
+const normalizePhone = (raw: string): string => {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 10) return "+1" + digits;
+  if (digits.length === 11 && digits.startsWith("1")) return "+" + digits;
+  if (digits.length > 10 && !digits.startsWith("+")) return "+" + digits;
+  return raw.startsWith("+") ? raw : "+" + digits;
+};
+
+const isValidPhone = (phone: string): boolean => {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length >= 10 && digits.length <= 15;
+};
+
 const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
   const { user } = useAuth();
   const { activeSubAccountId } = useSubAccount();
@@ -70,13 +83,14 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [customFields, setCustomFields] = useState<{ csvIndex: number; name: string; enabled: boolean }[]>([]);
   const [importing, setImporting] = useState(false);
+  const [validationWarnings, setValidationWarnings] = useState<{ duplicates: number; invalidPhones: number; duplicateRows: Set<number> }>({ duplicates: 0, invalidPhones: 0, duplicateRows: new Set() });
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       const text = event.target?.result as string;
       const lines = text.split(/\r?\n/).filter((l) => l.trim());
       if (lines.length < 2) {
@@ -114,8 +128,57 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
         .map((h, i) => ({ csvIndex: i, name: h, enabled: true }))
         .filter((_, i) => !mappedIndices.has(i));
       setCustomFields(extras);
+      setValidationWarnings({ duplicates: 0, invalidPhones: 0, duplicateRows: new Set() });
 
       setOpen(true);
+
+      // Run validation after dialog opens
+      const phoneIdx = autoMap.phone !== SKIP ? Number(autoMap.phone) : -1;
+      if (phoneIdx >= 0) {
+        // Check for invalid phones in CSV
+        let invalidCount = 0;
+        rows.forEach((row) => {
+          const phone = row[phoneIdx] || "";
+          if (phone && !isValidPhone(phone)) invalidCount++;
+        });
+
+        // Check for duplicates against existing leads
+        const csvPhones = rows.map((row) => normalizePhone(row[phoneIdx] || "")).filter(Boolean);
+        const uniquePhones = [...new Set(csvPhones)];
+        let dupCount = 0;
+        const dupRows = new Set<number>();
+
+        if (uniquePhones.length > 0) {
+          // Query existing leads for matching phones (check in batches)
+          const BATCH = 100;
+          const existingPhones = new Set<string>();
+          for (let i = 0; i < uniquePhones.length; i += BATCH) {
+            const batch = uniquePhones.slice(i, i + BATCH);
+            const { data } = await supabase.from("leads").select("phone").in("phone", batch);
+            (data || []).forEach((d) => existingPhones.add(d.phone));
+          }
+          rows.forEach((row, idx) => {
+            const normalized = normalizePhone(row[phoneIdx] || "");
+            if (existingPhones.has(normalized)) {
+              dupCount++;
+              dupRows.add(idx);
+            }
+          });
+        }
+
+        // Also check for intra-CSV duplicates
+        const seenInCsv = new Set<string>();
+        rows.forEach((row, idx) => {
+          const normalized = normalizePhone(row[phoneIdx] || "");
+          if (seenInCsv.has(normalized)) {
+            dupCount++;
+            dupRows.add(idx);
+          }
+          seenInCsv.add(normalized);
+        });
+
+        setValidationWarnings({ duplicates: dupCount, invalidPhones: invalidCount, duplicateRows: dupRows });
+      }
     };
     reader.readAsText(file);
     if (inputRef.current) inputRef.current.value = "";
@@ -136,30 +199,36 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
         return row[Number(idx)] || "";
       };
 
-      // 1. Create leads
-      const leadsToInsert = csvRows.map((cols) => ({
-        first_name: get(cols, "firstName"),
-        last_name: get(cols, "lastName"),
-        phone: get(cols, "phone"),
-        email: get(cols, "email"),
-        company_name: get(cols, "companyName"),
-        title: get(cols, "title"),
-        website: get(cols, "website"),
-        company_type: get(cols, "companyType"),
-        company_state: get(cols, "companyState"),
-        linkedin_url: get(cols, "linkedinUrl"),
-        direct_phone_2: get(cols, "directPhone2"),
-        reason: get(cols, "reason"),
-        consent: get(cols, "consent") ? get(cols, "consent").toUpperCase() === "TRUE" : true,
-        status: get(cols, "status") || "Waiting",
-        reached: get(cols, "reached"),
-        interested: get(cols, "interested"),
-        time_preference: get(cols, "timePreference"),
-        follow_up: get(cols, "followUp"),
-        note: get(cols, "note"),
-        user_id: user.id,
-        ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
-      }));
+      // Filter out duplicate rows if user chose to skip them
+      const rowsToImport = csvRows.filter((_, idx) => !validationWarnings.duplicateRows.has(idx));
+
+      // 1. Create leads with normalized phones
+      const leadsToInsert = rowsToImport.map((cols) => {
+        const rawPhone = get(cols, "phone");
+        return {
+          first_name: get(cols, "firstName"),
+          last_name: get(cols, "lastName"),
+          phone: isValidPhone(rawPhone) ? normalizePhone(rawPhone) : rawPhone,
+          email: get(cols, "email"),
+          company_name: get(cols, "companyName"),
+          title: get(cols, "title"),
+          website: get(cols, "website"),
+          company_type: get(cols, "companyType"),
+          company_state: get(cols, "companyState"),
+          linkedin_url: get(cols, "linkedinUrl"),
+          direct_phone_2: get(cols, "directPhone2"),
+          reason: get(cols, "reason"),
+          consent: get(cols, "consent") ? get(cols, "consent").toUpperCase() === "TRUE" : true,
+          status: get(cols, "status") || "Waiting",
+          reached: get(cols, "reached"),
+          interested: get(cols, "interested"),
+          time_preference: get(cols, "timePreference"),
+          follow_up: get(cols, "followUp"),
+          note: get(cols, "note"),
+          user_id: user.id,
+          ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
+        };
+      });
 
       const { data: insertedLeads, error: leadsErr } = await supabase
         .from("leads")
@@ -256,6 +325,23 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-auto">
           <DialogHeader><DialogTitle>Map CSV Columns</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">{csvRows.length} rows detected. Match your CSV columns to contact fields.</p>
+
+          {/* Validation warnings */}
+          {(validationWarnings.duplicates > 0 || validationWarnings.invalidPhones > 0) && (
+            <div className="rounded-lg border border-[hsl(var(--status-warning,45_93%_47%))]/30 bg-[hsl(var(--status-warning,45_93%_47%))]/5 p-3 space-y-1">
+              <p className="text-sm font-medium text-[hsl(var(--status-warning,45_93%_47%))]">⚠️ Validation Warnings</p>
+              {validationWarnings.duplicates > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  <strong>{validationWarnings.duplicates}</strong> duplicate phone numbers found (will be skipped on import).
+                </p>
+              )}
+              {validationWarnings.invalidPhones > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  <strong>{validationWarnings.invalidPhones}</strong> rows have invalid phone numbers. Phones will be auto-formatted to E.164 where possible.
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="space-y-3">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Standard Fields</p>

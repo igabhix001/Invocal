@@ -10,11 +10,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FileText, Trash2, Plus, X, Users, Tag, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, RefreshCw, CalendarCheck, Phone, Loader2 } from "lucide-react";
+import { FileText, Trash2, Plus, X, Users, Tag, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, RefreshCw, CalendarCheck, Phone, Loader2, GitMerge } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import ManageFieldsDialog from "@/components/ManageFieldsDialog";
 import LeadTagPicker, { type TagInfo } from "@/components/LeadTagPicker";
+import LeadMergeDialog from "@/components/LeadMergeDialog";
 import { useNavigate } from "react-router-dom";
 
 export interface Lead {
@@ -202,6 +203,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
 
   // Bulk delete confirmation
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [mergeOpen, setMergeOpen] = useState(false);
 
   const columns = useMemo(() => {
     const orderMap = new Map(columnOrder.map((key, idx) => [key, idx]));
@@ -707,6 +709,11 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
               <Tag className="h-3.5 w-3.5" /> Assign Tag
             </Button>
           )}
+          {selectedIds.size >= 2 && (
+            <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => setMergeOpen(true)}>
+              <GitMerge className="h-3.5 w-3.5" /> Merge
+            </Button>
+          )}
           {onDeleteLeads && (
             <Button variant="destructive" size="sm" className="h-7 gap-1 text-xs" onClick={handleBulkDelete}>
               <Trash2 className="h-3.5 w-3.5" /> Delete
@@ -941,6 +948,20 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Lead merge dialog */}
+      {mergeOpen && (
+        <LeadMergeDialog
+          open={mergeOpen}
+          onOpenChange={setMergeOpen}
+          leads={leads.filter((l) => selectedIds.has(l.id))}
+          onMerged={() => {
+            setSelectedIds(new Set());
+            // Trigger a refresh - parent should re-fetch
+            window.location.reload();
+          }}
+        />
+      )}
     </div>
   );
 };

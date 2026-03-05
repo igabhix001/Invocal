@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Phone, MessageSquare, Calendar, Trash2, User } from "lucide-react";
+import { Phone, MessageSquare, Calendar, Trash2, User, UserCheck } from "lucide-react";
 
 interface LeadSidebarProps {
   lead: any;
@@ -29,25 +30,38 @@ const LeadSidebar = ({ lead, setLead, onCall, onText, onSchedule, onDelete }: Le
   const [followUp, setFollowUp] = useState(lead.follow_up || "");
   const [timePreference, setTimePreference] = useState(lead.time_preference || "");
   const [tags, setTags] = useState<any[]>([]);
+  const [teamMembers, setTeamMembers] = useState<{ id: string; full_name: string }[]>([]);
+  const [assignedTo, setAssignedTo] = useState(lead.assigned_to || "");
 
   useEffect(() => {
-    const fetchTags = async () => {
-      const { data } = await supabase
-        .from("lead_tags")
-        .select("tag_id, tags(name, color)")
-        .eq("lead_id", lead.id);
-      setTags(data || []);
+    const fetchData = async () => {
+      const [tagsRes, membersRes] = await Promise.all([
+        supabase.from("lead_tags").select("tag_id, tags(name, color)").eq("lead_id", lead.id),
+        supabase.from("profiles").select("id, full_name"),
+      ]);
+      setTags(tagsRes.data || []);
+      setTeamMembers((membersRes.data || []).filter((m) => m.full_name));
     };
-    fetchTags();
+    fetchData();
   }, [lead.id]);
 
   const handleSave = async () => {
     const { error } = await supabase
       .from("leads")
-      .update({ note, follow_up: followUp, time_preference: timePreference })
+      .update({ note, follow_up: followUp, time_preference: timePreference, assigned_to: assignedTo || null })
       .eq("id", lead.id);
     if (error) toast.error("Failed to save");
     else toast.success("Saved");
+  };
+
+  const handleAssign = async (userId: string) => {
+    setAssignedTo(userId);
+    const { error } = await supabase
+      .from("leads")
+      .update({ assigned_to: userId || null })
+      .eq("id", lead.id);
+    if (error) toast.error("Failed to assign");
+    else toast.success(userId ? "Lead assigned" : "Assignment removed");
   };
 
   // Auto-save on blur
@@ -118,6 +132,30 @@ const LeadSidebar = ({ lead, setLead, onCall, onText, onSchedule, onDelete }: Le
           </div>
         </>
       )}
+
+      {/* Assignment */}
+      <Separator />
+      <div className="p-4">
+        <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Assigned To</h3>
+        <Select value={assignedTo || "__unassigned__"} onValueChange={(v) => handleAssign(v === "__unassigned__" ? "" : v)}>
+          <SelectTrigger className="h-8 text-xs">
+            <SelectValue placeholder="Unassigned">
+              {assignedTo ? (
+                <span className="flex items-center gap-1.5">
+                  <UserCheck className="h-3 w-3 text-primary" />
+                  {teamMembers.find((m) => m.id === assignedTo)?.full_name || "Assigned"}
+                </span>
+              ) : "Unassigned"}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__unassigned__">Unassigned</SelectItem>
+            {teamMembers.map((m) => (
+              <SelectItem key={m.id} value={m.id}>{m.full_name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
       <Separator />
 
