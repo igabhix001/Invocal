@@ -214,7 +214,7 @@ const Dashboard = () => {
             <div className="lg:col-span-2"><ChartSkeleton /></div>
             <ChartSkeleton />
           </div>
-        ) : null}
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Card className="lg:col-span-2">
             <CardHeader className="pb-2"><CardTitle className="text-sm">Call Volume (Last 7 Days)</CardTitle></CardHeader>
