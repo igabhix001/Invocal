@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { Phone, Users, TrendingUp, Clock, Activity, CheckCircle, Zap, Upload, Plus, FileText } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { KpiSkeleton, ChartSkeleton, TableSkeleton } from "@/components/DashboardSkeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { format, subDays, isToday, startOfDay, endOfDay } from "date-fns";
 import { useNavigate } from "react-router-dom";
@@ -173,6 +174,8 @@ const Dashboard = () => {
     { label: "View Reports", icon: FileText, path: "/reports" },
   ];
 
+  const isLoading = !leads && !calls;
+
   return (
     <DashboardLayout title="Dashboard" subtitle="Overview of your performance">
       <div className="flex-1 overflow-auto p-4 space-y-4">
@@ -187,7 +190,7 @@ const Dashboard = () => {
         </div>
 
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {isLoading ? <KpiSkeleton /> : <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           {kpis.map((kpi) => (
             <Card key={kpi.title} className={kpi.highlight ? "border-primary/50 bg-primary/5" : ""}>
               <CardContent className="p-3">
@@ -203,9 +206,15 @@ const Dashboard = () => {
               </CardContent>
             </Card>
           ))}
-        </div>
+        </div>}
 
         {/* Row: Call Volume + Lead Status */}
+        {isLoading ? (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2"><ChartSkeleton /></div>
+            <ChartSkeleton />
+          </div>
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Card className="lg:col-span-2">
             <CardHeader className="pb-2"><CardTitle className="text-sm">Call Volume (Last 7 Days)</CardTitle></CardHeader>
@@ -225,7 +234,7 @@ const Dashboard = () => {
               ) : <p className="text-sm text-muted-foreground py-16">No leads yet</p>}
             </CardContent>
           </Card>
-        </div>
+        </div>)}
 
         {/* Row: Disposition Breakdown + Sentiment Trend */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
