@@ -86,9 +86,9 @@
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
+    --background: 0 0% 7%;
     --foreground: 60 9% 97%;
-    --card: 222 71% 8%;
+    --card: 0 0% 10%;
     --card-foreground: 60 9% 97%;
     --popover: 30 6% 25%;
     --popover-foreground: 60 9% 97%;
