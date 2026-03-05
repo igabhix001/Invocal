@@ -15,7 +15,7 @@ import {
   Phone, PhoneOff, Activity, Clock, Users, PhoneForwarded, Loader2,
   PhoneIncoming, PhoneOutgoing, Mic, MicOff, StickyNote, Wifi, WifiOff,
   BarChart3, XCircle, Volume2, Bell, BellOff, MessageSquare,
-  Headphones, Radio, PhoneCall
+  Headphones, Radio, PhoneCall, Voicemail
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -154,6 +154,11 @@ const ActiveCalls = () => {
   const [mutedCalls, setMutedCalls] = useState<Record<string, boolean>>({});
   const [mutingCallId, setMutingCallId] = useState<string | null>(null);
 
+  /* Voicemail drop state */
+  const [vmDropDialogOpen, setVmDropDialogOpen] = useState(false);
+  const [vmDropCallId, setVmDropCallId] = useState<string | null>(null);
+  const [vmDropping, setVmDropping] = useState(false);
+
   /* Monitor / Live View state */
   const [monitorDialogOpen, setMonitorDialogOpen] = useState(false);
   const [monitorCallId, setMonitorCallId] = useState<string | null>(null);
@@ -200,6 +205,20 @@ const ActiveCalls = () => {
       return data || [];
     },
     staleTime: 30_000,
+  });
+
+  /* ─── Fetch voicemail templates ─── */
+  const { data: voicemailTemplates } = useQuery({
+    queryKey: ["voicemail-templates"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("voicemail_templates")
+        .select("*")
+        .eq("is_active", true)
+        .order("name");
+      return data || [];
+    },
+    staleTime: 60_000,
   });
 
   /* ─── Today's historical stats ─── */
@@ -827,6 +846,26 @@ const ActiveCalls = () => {
                             >
                               <StickyNote className="h-3.5 w-3.5" />
                             </Button>
+                            {/* Voicemail Drop */}
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7"
+                                    onClick={() => {
+                                      setVmDropCallId(call.retell_call_id);
+                                      setVmDropDialogOpen(true);
+                                    }}
+                                    disabled={call.status !== "in-progress"}
+                                  >
+                                    <Voicemail className="h-3.5 w-3.5" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent><p className="text-xs">Drop Voicemail</p></TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                             {/* Transfer */}
                             <Button
                               variant="outline"
@@ -1144,6 +1183,71 @@ const ActiveCalls = () => {
           }}
         />
       )}
+
+      {/* ─── Voicemail Drop Dialog ─── */}
+      <Dialog open={vmDropDialogOpen} onOpenChange={setVmDropDialogOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Voicemail className="h-4 w-4" /> Drop Voicemail
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Select a voicemail template to drop on this call. The AI agent will deliver the message and end the call.
+            </p>
+            {voicemailTemplates && voicemailTemplates.length > 0 ? (
+              <div className="space-y-2">
+                {voicemailTemplates.filter(t => t.is_active).map((template) => (
+                  <button
+                    key={template.id}
+                    className="w-full text-left p-3 rounded-lg border border-border hover:border-primary/30 hover:bg-primary/5 transition-colors"
+                    onClick={async () => {
+                      setVmDropping(true);
+                      try {
+                        const { data, error } = await supabase.functions.invoke("retell-voicemail-drop", {
+                          body: {
+                            call_id: vmDropCallId,
+                            voicemail_message: template.name,
+                          },
+                        });
+                        if (error || data?.error) throw new Error(data?.error || error?.message);
+                        toast.success("Voicemail dropped successfully");
+                        setVmDropDialogOpen(false);
+                        // Increment uses count
+                        await supabase.from("voicemail_templates").update({ uses_count: (template.uses_count || 0) + 1 }).eq("id", template.id);
+                      } catch (err: any) {
+                        toast.error(`Voicemail drop failed: ${err.message}`);
+                      } finally {
+                        setVmDropping(false);
+                      }
+                    }}
+                    disabled={vmDropping}
+                  >
+                    <p className="text-sm font-medium">{template.name}</p>
+                    {template.duration_seconds ? (
+                      <p className="text-xs text-muted-foreground mt-0.5">{template.duration_seconds}s</p>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                No voicemail templates found. Create templates on the Voicemail Drops page.
+              </p>
+            )}
+            {vmDropping && (
+              <div className="flex items-center justify-center gap-2 py-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm">Dropping voicemail…</span>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setVmDropDialogOpen(false)}>Cancel</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };

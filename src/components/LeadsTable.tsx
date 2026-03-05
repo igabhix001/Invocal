@@ -10,7 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FileText, Trash2, Plus, X, Users, Tag, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, RefreshCw, CalendarCheck } from "lucide-react";
+import { FileText, Trash2, Plus, X, Users, Tag, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, RefreshCw, CalendarCheck, Phone, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import ManageFieldsDialog from "@/components/ManageFieldsDialog";
 import LeadTagPicker, { type TagInfo } from "@/components/LeadTagPicker";
 import { useNavigate } from "react-router-dom";
@@ -70,6 +72,7 @@ interface LeadsTableProps {
   onBulkAssignTag?: (leadIds: string[], tagId: string) => void;
   leadHasBooking?: Record<string, boolean>;
   isLoading?: boolean;
+  enableClickToCall?: boolean;
 }
 
 const PAGE_SIZE = 100;
@@ -141,8 +144,33 @@ const EMPTY_NEW_LEAD = {
 
 const SORTABLE_KEYS = new Set(["firstName", "lastName", "phone", "status", "aiScore", "lastCallSentiment", "lastCallDate", "reason", "consent", "reached", "interested"]);
 
-const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLeadClick, onAddLead, onDeleteLeads, leadListMap, availableLists, onAssignToList, leadTagMap, allTags, onToggleTag, onBulkAssignTag, leadHasBooking, isLoading }: LeadsTableProps) => {
+const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLeadClick, onAddLead, onDeleteLeads, leadListMap, availableLists, onAssignToList, leadTagMap, allTags, onToggleTag, onBulkAssignTag, leadHasBooking, isLoading, enableClickToCall = true }: LeadsTableProps) => {
   const nav = useNavigate();
+  const [callingLeadId, setCallingLeadId] = useState<string | null>(null);
+
+  const handleClickToCall = async (lead: Lead) => {
+    if (!lead.phone || callingLeadId) return;
+    setCallingLeadId(lead.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("retell-call", {
+        body: {
+          phone_number: lead.phone,
+          metadata: { lead_id: lead.id, lead_name: `${lead.firstName} ${lead.lastName}`.trim() },
+        },
+      });
+      if (error || data?.error) throw new Error(data?.error?.details || data?.error || error?.message || "Call failed");
+      const retellCallId = data?.call?.call_id || null;
+      await supabase.from("calls").insert({
+        lead_id: lead.id, transcript: "", recording_url: "",
+        duration_seconds: 0, retell_call_id: retellCallId, call_status: "initiated",
+      });
+      toast.success(`Calling ${lead.firstName} ${lead.lastName}…`);
+    } catch (err: any) {
+      toast.error(`Call failed: ${err.message}`);
+    } finally {
+      setCallingLeadId(null);
+    }
+  };
   const [selected, setSelected] = useState<CellAddress | null>(null);
   const [editing, setEditing] = useState<CellAddress | null>(null);
   const [draft, setDraft] = useState("");
@@ -545,7 +573,23 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
         </td>
       );
     }
-    if (col.key === "phone") return <td key={col.key} className={`${baseClass} font-mono`} onClick={handleClick} onDoubleClick={handleDoubleClick}>{lead.phone}</td>;
+    if (col.key === "phone") return (
+      <td key={col.key} className={`${baseClass} font-mono`} onClick={handleClick} onDoubleClick={handleDoubleClick}>
+        <div className="flex items-center gap-1.5">
+          <span>{lead.phone}</span>
+          {enableClickToCall && lead.phone && (
+            <button
+              title="Click to call"
+              className="text-primary hover:text-primary/70 transition-colors shrink-0"
+              onClick={(e) => { e.stopPropagation(); handleClickToCall(lead); }}
+              disabled={callingLeadId === lead.id}
+            >
+              {callingLeadId === lead.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Phone className="h-3.5 w-3.5" />}
+            </button>
+          )}
+        </div>
+      </td>
+    );
 
     // Note column: use popover textarea instead of inline input
     if (col.key === "note") {
