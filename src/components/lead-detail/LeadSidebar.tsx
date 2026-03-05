@@ -48,10 +48,20 @@ const LeadSidebar = ({ lead, setLead, onCall, onText, onSchedule, onDelete }: Le
   const handleSave = async () => {
     const { error } = await supabase
       .from("leads")
-      .update({ note, follow_up: followUp, time_preference: timePreference })
+      .update({ note, follow_up: followUp, time_preference: timePreference, assigned_to: assignedTo || null })
       .eq("id", lead.id);
     if (error) toast.error("Failed to save");
     else toast.success("Saved");
+  };
+
+  const handleAssign = async (userId: string) => {
+    setAssignedTo(userId);
+    const { error } = await supabase
+      .from("leads")
+      .update({ assigned_to: userId || null })
+      .eq("id", lead.id);
+    if (error) toast.error("Failed to assign");
+    else toast.success(userId ? "Lead assigned" : "Assignment removed");
   };
 
   // Auto-save on blur
