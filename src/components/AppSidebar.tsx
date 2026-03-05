@@ -42,12 +42,15 @@ import {
   Building2,
   CircleDot,
   Wifi,
+  Moon,
+  Sun,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAuth } from "@/hooks/useAuth";
 import { useSubAccount } from "@/hooks/useSubAccount";
 import { AccountSwitcher } from "@/components/AccountSwitcher";
+import { useTheme } from "next-themes";
 import {
   Sidebar,
   SidebarContent,
