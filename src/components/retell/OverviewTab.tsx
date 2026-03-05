@@ -108,9 +108,30 @@ const OverviewTab = () => {
   const volumeConfig = { calls: { label: "Calls", color: "hsl(var(--primary))" } };
   const sentimentConfig = { sentiment: { label: "Sentiment", color: "hsl(220, 70%, 55%)" } };
 
+  const handleSyncHistory = async () => {
+    setSyncing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('retell-sync-history');
+      if (error) throw error;
+      const result = data as { synced: number; skipped: number; createdLeads: number; noLead: number };
+      toast.success(`Synced ${result.synced} calls, created ${result.createdLeads} new contacts`);
+      queryClient.invalidateQueries({ queryKey: ["retell-overview-calls"] });
+    } catch (err: any) {
+      toast.error(err.message || "Failed to sync history");
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-medium text-muted-foreground">Overview</h3>
+        <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={handleSyncHistory} disabled={syncing}>
+          <RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} />
+          {syncing ? "Syncing..." : "Sync Retell History"}
+        </Button>
+      </div>
         {stats.map(s => (
           <Card key={s.label}>
             <CardContent className="p-4">
