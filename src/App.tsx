@@ -104,6 +104,8 @@ const App = () => (
             <Route path="/call-queue" element={<P><CallQueue /></P>} />
             <Route path="/active-calls" element={<P><ActiveCalls /></P>} />
             <Route path="/voicemail-drops" element={<P><VoicemailDrops /></P>} />
+            <Route path="/voicemail-inbox" element={<P><VoicemailInbox /></P>} />
+            <Route path="/missed-calls" element={<P><MissedCalls /></P>} />
             <Route path="/warm-transfer" element={<P><WarmTransfer /></P>} />
             <Route path="/warm-leads" element={<P><WarmLeads /></P>} />
             {/* Lead Management */}

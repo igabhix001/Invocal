@@ -69,6 +69,8 @@ const coreOps = [
   { title: "Active Calls", url: "/active-calls", icon: Radio },
   { title: "Call Scripts", url: "/admin/scripts", icon: FileText },
   { title: "Voicemail Drops", url: "/voicemail-drops", icon: Voicemail },
+  { title: "Voicemail Inbox", url: "/voicemail-inbox", icon: Mic },
+  { title: "Missed Calls", url: "/missed-calls", icon: PhoneForwarded },
   { title: "Warm Transfer", url: "/warm-transfer", icon: PhoneForwarded },
 ];
 
