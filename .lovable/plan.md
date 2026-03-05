@@ -16,16 +16,23 @@
 9. ✅ Error boundary — ErrorBoundary.tsx wrapping entire App
 10. ✅ Offline/network error handling — OfflineBanner component, QueryClient retry with exponential backoff, global mutation error toasts
 
-### ✅ Batch 4: Notifications & Realtime (COMPLETE)
-16. ✅ Realtime call updates — active_calls + calls already in supabase_realtime; useRealtimeCalls hook auto-invalidates queries
-17. ✅ Browser push notifications — usePushNotifications requests permission; fires on new notification insert
-18. ✅ In-app notification center — notifications table + NotificationCenter bell icon in DashboardLayout header with unread badge, mark-as-read
-19. ✅ Sound alerts — useInboundSoundAlert plays Web Audio tone on inbound call, respects notification_preferences
-
 ### ✅ Batch 3: UX & Mobile (COMPLETE)
 11. ✅ Dark mode toggle — ThemeProvider + Moon/Sun toggle in sidebar footer
 12. ✅ Command palette — Cmd+K / Ctrl+K opens CommandDialog with page navigation
 13. ✅ Pull-to-refresh — PullToRefresh component for mobile touch-based refresh
 14. ✅ Onboarding wizard — Multi-step dialog on first login, tracks completion in profiles.onboarding_completed
 
-### Batch 5–7: Remaining items pending
+### ✅ Batch 4: Notifications & Realtime (COMPLETE)
+16. ✅ Realtime call updates — active_calls + calls already in supabase_realtime; useRealtimeCalls hook auto-invalidates queries
+17. ✅ Browser push notifications — usePushNotifications requests permission; fires on new notification insert
+18. ✅ In-app notification center — notifications table + NotificationCenter bell icon in DashboardLayout header with unread badge, mark-as-read
+19. ✅ Sound alerts — useInboundSoundAlert plays Web Audio tone on inbound call, respects notification_preferences
+
+### ✅ Batch 5: Advanced Features (COMPLETE)
+20. ✅ Loading skeletons — DashboardSkeleton with KpiSkeleton, ChartSkeleton, TableSkeleton components
+21. ✅ Lazy-loaded routes — All 50+ route pages use React.lazy + Suspense for code-splitting
+22. ✅ AI chat assistant — AIChatPanel with streaming SSE support for lead-context AI conversations
+23. ✅ Column visibility toggle — ColumnVisibilityToggle + useColumnVisibility hook in LeadsTable
+24. ✅ CSV/PDF export — ExportButtons with CSV download and PDF print for leads & calls data
+
+### Batch 6–7: Remaining items pending
