@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useAutoDialer } from "@/hooks/useAutoDialer";
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "@/components/DashboardLayout";
@@ -54,7 +54,10 @@ const Index = () => {
   const [savePresetOpen, setSavePresetOpen] = useState(false);
   const [showDeleteAllConfirm, setShowDeleteAllConfirm] = useState(false);
   const [deletingAll, setDeletingAll] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set());
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pendingDeleteIds, setPendingDeleteIds] = useState<string[] | null>(null);
 
   const autoDialer = useAutoDialer((id, field, value) => updateLead(id, field as keyof Lead, value));
 
@@ -270,20 +273,49 @@ const Index = () => {
     toast.success(`Exported ${filteredLeads.length} contacts`);
   }, [filteredLeads]);
 
-  const handleDeleteSelected = useCallback(async () => {
-    if (selectedLeadIds.size === 0) return;
+  const executeDelete = useCallback(async (ids: string[]) => {
     setDeletingAll(true);
     try {
-      await deleteLeads(Array.from(selectedLeadIds));
-      toast.success(`Deleted ${selectedLeadIds.size} contact${selectedLeadIds.size !== 1 ? "s" : ""}`);
+      await deleteLeads(ids);
+      toast.success(`Deleted ${ids.length} contact${ids.length !== 1 ? "s" : ""}`);
       setSelectedLeadIds(new Set());
     } catch {
       toast.error("Failed to delete contacts");
     } finally {
       setDeletingAll(false);
-      setShowDeleteAllConfirm(false);
     }
-  }, [selectedLeadIds, deleteLeads]);
+  }, [deleteLeads]);
+
+  const handleDeleteSelected = useCallback(() => {
+    if (selectedLeadIds.size === 0) return;
+    const ids = Array.from(selectedLeadIds);
+    setShowDeleteAllConfirm(false);
+    setDeleteConfirmText("");
+    setPendingDeleteIds(ids);
+
+    // Show undo toast with 5-second grace period
+    const toastId = toast("Contacts will be deleted in 5 seconds", {
+      description: `${ids.length} contact${ids.length !== 1 ? "s" : ""} scheduled for deletion.`,
+      duration: 5500,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          if (undoTimerRef.current) {
+            clearTimeout(undoTimerRef.current);
+            undoTimerRef.current = null;
+          }
+          setPendingDeleteIds(null);
+          toast.info("Deletion cancelled");
+        },
+      },
+    });
+
+    undoTimerRef.current = setTimeout(() => {
+      undoTimerRef.current = null;
+      setPendingDeleteIds(null);
+      executeDelete(ids);
+    }, 5000);
+  }, [selectedLeadIds, executeDelete]);
 
   const handleSelectAll = useCallback(() => {
     if (selectedLeadIds.size === filteredLeads.length) {
@@ -519,19 +551,31 @@ const Index = () => {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={showDeleteAllConfirm} onOpenChange={setShowDeleteAllConfirm}>
+      <AlertDialog open={showDeleteAllConfirm} onOpenChange={(open) => { setShowDeleteAllConfirm(open); if (!open) setDeleteConfirmText(""); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {selectedLeadIds.size} contact{selectedLeadIds.size !== 1 ? "s" : ""}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete <strong>{selectedLeadIds.size}</strong> contact{selectedLeadIds.size !== 1 ? "s" : ""} and all associated data (calls, SMS, tags). This action cannot be undone.
+            <AlertDialogDescription className="space-y-3">
+              <span className="block">
+                This will permanently delete <strong>{selectedLeadIds.size}</strong> contact{selectedLeadIds.size !== 1 ? "s" : ""} and all associated data (calls, SMS, tags). This action cannot be undone.
+              </span>
+              <span className="block text-sm">
+                Type <strong className="text-destructive font-mono">DELETE</strong> to confirm:
+              </span>
+              <Input
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                placeholder="Type DELETE"
+                className="font-mono"
+                autoFocus
+              />
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deletingAll}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deletingAll} onClick={() => setDeleteConfirmText("")}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteSelected}
-              disabled={deletingAll}
+              disabled={deletingAll || deleteConfirmText !== "DELETE"}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {deletingAll ? "Deleting…" : `Delete ${selectedLeadIds.size} contact${selectedLeadIds.size !== 1 ? "s" : ""}`}
