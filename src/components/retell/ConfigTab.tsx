@@ -37,15 +37,25 @@ const ConfigTab = () => {
     },
   });
 
+  const { data: elevenlabsAgentId } = useQuery({
+    queryKey: ["elevenlabs-agent-id"],
+    queryFn: async () => {
+      const { data } = await supabase.from("app_settings").select("value").eq("key", "elevenlabs_agent_id").maybeSingle();
+      return data?.value || "";
+    },
+  });
+
   const [editAgentId, setEditAgentId] = useState("");
   const [editFromNumber, setEditFromNumber] = useState("");
   const [editInboundAgentId, setEditInboundAgentId] = useState("");
+  const [editElevenlabsAgentId, setEditElevenlabsAgentId] = useState("");
   const [initialized, setInitialized] = useState(false);
 
   if (!initialized && !isLoading) {
     setEditAgentId(agentId || "");
     setEditFromNumber(fromNumber || "");
     setEditInboundAgentId(inboundAgentId || "");
+    setEditElevenlabsAgentId(elevenlabsAgentId || "");
     setInitialized(true);
   }
 
@@ -69,11 +79,18 @@ const ConfigTab = () => {
           { onConflict: "key" }
         );
       }
+      if (editElevenlabsAgentId) {
+        await supabase.from("app_settings").upsert(
+          { key: "elevenlabs_agent_id", value: editElevenlabsAgentId, updated_by: userId },
+          { onConflict: "key" }
+        );
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["retell-agent-id"] });
       queryClient.invalidateQueries({ queryKey: ["retell-from-number"] });
       queryClient.invalidateQueries({ queryKey: ["retell-inbound-agent-id"] });
+      queryClient.invalidateQueries({ queryKey: ["elevenlabs-agent-id"] });
       toast.success("Configuration saved");
     },
     onError: (e: any) => toast.error(e.message),
@@ -110,6 +127,11 @@ const ConfigTab = () => {
             <Label>Inbound Agent ID</Label>
             <Input placeholder="agent_xxxxxxxxxxxx" value={editInboundAgentId} onChange={e => setEditInboundAgentId(e.target.value)} />
             <p className="text-xs text-muted-foreground">AI agent that handles incoming calls. If not set, the default agent is used.</p>
+          </div>
+          <div className="space-y-2">
+            <Label>ElevenLabs Agent ID</Label>
+            <Input placeholder="your-elevenlabs-agent-id" value={editElevenlabsAgentId} onChange={e => setEditElevenlabsAgentId(e.target.value)} />
+            <p className="text-xs text-muted-foreground">Agent ID from ElevenLabs Conversational AI. Used for browser-based voice calls without Retell.</p>
           </div>
           <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
             {saveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
@@ -159,6 +181,16 @@ const ConfigTab = () => {
               <span>Inbound Agent ID</span>
               <Badge variant={inboundAgentId ? "default" : "secondary"} className="text-xs">
                 {inboundAgentId ? "Set" : "Using Default"}
+              </Badge>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>ELEVENLABS_API_KEY</span>
+              <Badge variant="outline" className="text-xs">Configured via Connector</Badge>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>ElevenLabs Agent ID</span>
+              <Badge variant={elevenlabsAgentId ? "default" : "destructive"} className="text-xs">
+                {elevenlabsAgentId ? "Set" : "Not Set"}
               </Badge>
             </div>
           </div>
