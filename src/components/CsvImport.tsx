@@ -90,7 +90,7 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       const text = event.target?.result as string;
       const lines = text.split(/\r?\n/).filter((l) => l.trim());
       if (lines.length < 2) {
