@@ -72,6 +72,7 @@ interface LeadsTableProps {
   onBulkAssignTag?: (leadIds: string[], tagId: string) => void;
   leadHasBooking?: Record<string, boolean>;
   isLoading?: boolean;
+  enableClickToCall?: boolean;
 }
 
 const PAGE_SIZE = 100;
