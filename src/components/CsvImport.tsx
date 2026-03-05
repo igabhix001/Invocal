@@ -199,30 +199,36 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
         return row[Number(idx)] || "";
       };
 
-      // 1. Create leads
-      const leadsToInsert = csvRows.map((cols) => ({
-        first_name: get(cols, "firstName"),
-        last_name: get(cols, "lastName"),
-        phone: get(cols, "phone"),
-        email: get(cols, "email"),
-        company_name: get(cols, "companyName"),
-        title: get(cols, "title"),
-        website: get(cols, "website"),
-        company_type: get(cols, "companyType"),
-        company_state: get(cols, "companyState"),
-        linkedin_url: get(cols, "linkedinUrl"),
-        direct_phone_2: get(cols, "directPhone2"),
-        reason: get(cols, "reason"),
-        consent: get(cols, "consent") ? get(cols, "consent").toUpperCase() === "TRUE" : true,
-        status: get(cols, "status") || "Waiting",
-        reached: get(cols, "reached"),
-        interested: get(cols, "interested"),
-        time_preference: get(cols, "timePreference"),
-        follow_up: get(cols, "followUp"),
-        note: get(cols, "note"),
-        user_id: user.id,
-        ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
-      }));
+      // Filter out duplicate rows if user chose to skip them
+      const rowsToImport = csvRows.filter((_, idx) => !validationWarnings.duplicateRows.has(idx));
+
+      // 1. Create leads with normalized phones
+      const leadsToInsert = rowsToImport.map((cols) => {
+        const rawPhone = get(cols, "phone");
+        return {
+          first_name: get(cols, "firstName"),
+          last_name: get(cols, "lastName"),
+          phone: isValidPhone(rawPhone) ? normalizePhone(rawPhone) : rawPhone,
+          email: get(cols, "email"),
+          company_name: get(cols, "companyName"),
+          title: get(cols, "title"),
+          website: get(cols, "website"),
+          company_type: get(cols, "companyType"),
+          company_state: get(cols, "companyState"),
+          linkedin_url: get(cols, "linkedinUrl"),
+          direct_phone_2: get(cols, "directPhone2"),
+          reason: get(cols, "reason"),
+          consent: get(cols, "consent") ? get(cols, "consent").toUpperCase() === "TRUE" : true,
+          status: get(cols, "status") || "Waiting",
+          reached: get(cols, "reached"),
+          interested: get(cols, "interested"),
+          time_preference: get(cols, "timePreference"),
+          follow_up: get(cols, "followUp"),
+          note: get(cols, "note"),
+          user_id: user.id,
+          ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
+        };
+      });
 
       const { data: insertedLeads, error: leadsErr } = await supabase
         .from("leads")
