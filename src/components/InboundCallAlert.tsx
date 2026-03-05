@@ -214,12 +214,36 @@ const InboundCallAlert = () => {
 
   const handleDialKey = (key: string) => {
     if (view === "dtmf") {
-      // Send DTMF tone (just append for now)
       setDialInput(prev => prev + key);
     } else {
       setDialInput(prev => prev + key);
     }
   };
+
+  // Keyboard support for physical keyboard
+  useEffect(() => {
+    if (!expanded || (view !== "dialpad" && view !== "dtmf")) return;
+    const handler = (e: KeyboardEvent) => {
+      // Ignore if user is typing in another input/textarea
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "TEXTAREA") return;
+      // Allow input field typing naturally — only intercept keys not already in the input
+      if (tag === "INPUT") return;
+
+      if (DIAL_KEYS.includes(e.key)) {
+        e.preventDefault();
+        handleDialKey(e.key);
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        setDialInput(prev => prev.slice(0, -1));
+      } else if (e.key === "Enter" && view === "dialpad" && !activeWebCall && dialInput.trim()) {
+        e.preventDefault();
+        handleDial();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [expanded, view, activeWebCall, dialInput, handleDial]);
 
   return (
     <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2" style={{ maxWidth: "340px" }}>
