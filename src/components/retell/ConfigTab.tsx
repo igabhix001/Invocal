@@ -95,18 +95,26 @@ const ConfigTab = () => {
           { onConflict: "key" }
         );
       }
+      if (editTwilioFromNumber) {
+        await supabase.from("app_settings").upsert(
+          { key: "twilio_from_number", value: editTwilioFromNumber, updated_by: userId },
+          { onConflict: "key" }
+        );
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["retell-agent-id"] });
       queryClient.invalidateQueries({ queryKey: ["retell-from-number"] });
       queryClient.invalidateQueries({ queryKey: ["retell-inbound-agent-id"] });
       queryClient.invalidateQueries({ queryKey: ["elevenlabs-agent-id"] });
+      queryClient.invalidateQueries({ queryKey: ["twilio-from-number"] });
       toast.success("Configuration saved");
     },
     onError: (e: any) => toast.error(e.message),
   });
 
   const webhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/retell-call`;
+  const twilioWebhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/twilio-webhook`;
 
   const copyWebhook = () => {
     navigator.clipboard.writeText(webhookUrl);
