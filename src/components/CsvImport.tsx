@@ -128,8 +128,57 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
         .map((h, i) => ({ csvIndex: i, name: h, enabled: true }))
         .filter((_, i) => !mappedIndices.has(i));
       setCustomFields(extras);
+      setValidationWarnings({ duplicates: 0, invalidPhones: 0, duplicateRows: new Set() });
 
       setOpen(true);
+
+      // Run validation after dialog opens
+      const phoneIdx = autoMap.phone !== SKIP ? Number(autoMap.phone) : -1;
+      if (phoneIdx >= 0) {
+        // Check for invalid phones in CSV
+        let invalidCount = 0;
+        rows.forEach((row) => {
+          const phone = row[phoneIdx] || "";
+          if (phone && !isValidPhone(phone)) invalidCount++;
+        });
+
+        // Check for duplicates against existing leads
+        const csvPhones = rows.map((row) => normalizePhone(row[phoneIdx] || "")).filter(Boolean);
+        const uniquePhones = [...new Set(csvPhones)];
+        let dupCount = 0;
+        const dupRows = new Set<number>();
+
+        if (uniquePhones.length > 0) {
+          // Query existing leads for matching phones (check in batches)
+          const BATCH = 100;
+          const existingPhones = new Set<string>();
+          for (let i = 0; i < uniquePhones.length; i += BATCH) {
+            const batch = uniquePhones.slice(i, i + BATCH);
+            const { data } = await supabase.from("leads").select("phone").in("phone", batch);
+            (data || []).forEach((d) => existingPhones.add(d.phone));
+          }
+          rows.forEach((row, idx) => {
+            const normalized = normalizePhone(row[phoneIdx] || "");
+            if (existingPhones.has(normalized)) {
+              dupCount++;
+              dupRows.add(idx);
+            }
+          });
+        }
+
+        // Also check for intra-CSV duplicates
+        const seenInCsv = new Set<string>();
+        rows.forEach((row, idx) => {
+          const normalized = normalizePhone(row[phoneIdx] || "");
+          if (seenInCsv.has(normalized)) {
+            dupCount++;
+            dupRows.add(idx);
+          }
+          seenInCsv.add(normalized);
+        });
+
+        setValidationWarnings({ duplicates: dupCount, invalidPhones: invalidCount, duplicateRows: dupRows });
+      }
     };
     reader.readAsText(file);
     if (inputRef.current) inputRef.current.value = "";
