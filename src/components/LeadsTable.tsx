@@ -144,8 +144,33 @@ const EMPTY_NEW_LEAD = {
 
 const SORTABLE_KEYS = new Set(["firstName", "lastName", "phone", "status", "aiScore", "lastCallSentiment", "lastCallDate", "reason", "consent", "reached", "interested"]);
 
-const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLeadClick, onAddLead, onDeleteLeads, leadListMap, availableLists, onAssignToList, leadTagMap, allTags, onToggleTag, onBulkAssignTag, leadHasBooking, isLoading }: LeadsTableProps) => {
+const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLeadClick, onAddLead, onDeleteLeads, leadListMap, availableLists, onAssignToList, leadTagMap, allTags, onToggleTag, onBulkAssignTag, leadHasBooking, isLoading, enableClickToCall = true }: LeadsTableProps) => {
   const nav = useNavigate();
+  const [callingLeadId, setCallingLeadId] = useState<string | null>(null);
+
+  const handleClickToCall = async (lead: Lead) => {
+    if (!lead.phone || callingLeadId) return;
+    setCallingLeadId(lead.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("retell-call", {
+        body: {
+          phone_number: lead.phone,
+          metadata: { lead_id: lead.id, lead_name: `${lead.firstName} ${lead.lastName}`.trim() },
+        },
+      });
+      if (error || data?.error) throw new Error(data?.error?.details || data?.error || error?.message || "Call failed");
+      const retellCallId = data?.call?.call_id || null;
+      await supabase.from("calls").insert({
+        lead_id: lead.id, transcript: "", recording_url: "",
+        duration_seconds: 0, retell_call_id: retellCallId, call_status: "initiated",
+      });
+      toast.success(`Calling ${lead.firstName} ${lead.lastName}…`);
+    } catch (err: any) {
+      toast.error(`Call failed: ${err.message}`);
+    } finally {
+      setCallingLeadId(null);
+    }
+  };
   const [selected, setSelected] = useState<CellAddress | null>(null);
   const [editing, setEditing] = useState<CellAddress | null>(null);
   const [draft, setDraft] = useState("");
