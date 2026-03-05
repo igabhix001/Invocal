@@ -22,4 +22,10 @@
 18. ✅ In-app notification center — notifications table + NotificationCenter bell icon in DashboardLayout header with unread badge, mark-as-read
 19. ✅ Sound alerts — useInboundSoundAlert plays Web Audio tone on inbound call, respects notification_preferences
 
-### Batch 3, 5–7: Remaining items pending
+### ✅ Batch 3: UX & Mobile (COMPLETE)
+11. ✅ Dark mode toggle — ThemeProvider + Moon/Sun toggle in sidebar footer
+12. ✅ Command palette — Cmd+K / Ctrl+K opens CommandDialog with page navigation
+13. ✅ Pull-to-refresh — PullToRefresh component for mobile touch-based refresh
+14. ✅ Onboarding wizard — Multi-step dialog on first login, tracks completion in profiles.onboarding_completed
+
+### Batch 5–7: Remaining items pending
