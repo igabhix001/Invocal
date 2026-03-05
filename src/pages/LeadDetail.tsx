@@ -135,7 +135,7 @@ const LeadDetail = () => {
               <CallsTab calls={calls} lead={lead} setLead={setLead} />
             </TabsContent>
             <TabsContent value="sms" className="flex-1 overflow-hidden mt-0">
-              <SmsTab leadId={lead.id} />
+              <SmsTab leadId={lead.id} leadPhone={lead.phone} />
             </TabsContent>
             <TabsContent value="calendar" className="flex-1 overflow-y-auto p-4 mt-0">
               <CalendarTab leadId={lead.id} />

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Mail, Copy, Trash2 } from "lucide-react";
+import { Plus, Mail, Copy, Trash2, Send, Loader2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -26,7 +26,34 @@ const EmailTemplates = () => {
   const [body, setBody] = useState("");
   const [category, setCategory] = useState("General");
 
-  const { data: templates } = useQuery({ queryKey: ["email-templates"], queryFn: async () => { const { data, error } = await supabase.from("email_templates").select("*").order("created_at", { ascending: false }); if (error) throw error; return data; } });
+  // Send dialog
+  const [sendOpen, setSendOpen] = useState(false);
+  const [sendTemplate, setSendTemplate] = useState<any>(null);
+  const [sendEmail, setSendEmail] = useState("");
+  const [sendName, setSendName] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const [leadSearch, setLeadSearch] = useState("");
+
+  const { data: templates } = useQuery({
+    queryKey: ["email-templates"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("email_templates").select("*").order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const { data: leads } = useQuery({
+    queryKey: ["leads-for-email", leadSearch],
+    queryFn: async () => {
+      let q = supabase.from("leads").select("id, first_name, last_name, email").not("email", "is", null).not("email", "eq", "").limit(20);
+      if (leadSearch) q = q.or(`first_name.ilike.%${leadSearch}%,last_name.ilike.%${leadSearch}%,email.ilike.%${leadSearch}%`);
+      const { data, error } = await q;
+      if (error) throw error;
+      return data;
+    },
+    enabled: sendOpen,
+  });
 
   const save = useMutation({
     mutationFn: async () => {
@@ -61,6 +88,37 @@ const EmailTemplates = () => {
   const closeDialog = () => { setOpen(false); setEditing(null); setName(""); setSubject(""); setBody(""); setCategory("General"); };
   const openEdit = (t: any) => { setEditing(t); setName(t.name); setSubject(t.subject); setBody(t.body || ""); setCategory(t.category || "General"); setOpen(true); };
 
+  const openSend = (t: any) => { setSendTemplate(t); setSendEmail(""); setSendName(""); setLeadSearch(""); setSendOpen(true); };
+
+  const handleSendEmail = async () => {
+    if (!sendEmail.trim() || !sendTemplate) return;
+    setIsSending(true);
+
+    const { data, error } = await supabase.functions.invoke("send-email", {
+      body: {
+        to_email: sendEmail.trim(),
+        to_name: sendName.trim(),
+        subject: sendTemplate.subject,
+        body: sendTemplate.body || "",
+        template_id: sendTemplate.id,
+      },
+    });
+
+    if (error || data?.error) {
+      toast.error(data?.error || "Failed to send email");
+    } else {
+      toast.success("Email sent successfully");
+      qc.invalidateQueries({ queryKey: ["email-templates"] });
+      setSendOpen(false);
+    }
+    setIsSending(false);
+  };
+
+  const selectLead = (lead: any) => {
+    setSendEmail(lead.email);
+    setSendName(`${lead.first_name} ${lead.last_name}`);
+  };
+
   const allTemplates = templates || [];
   const totalSends = allTemplates.reduce((s, t) => s + (t.sends_count || 0), 0);
   const avgOpen = allTemplates.length ? (allTemplates.reduce((s, t) => s + Number(t.open_rate || 0), 0) / allTemplates.length).toFixed(0) : "0";
@@ -92,6 +150,7 @@ const EmailTemplates = () => {
                   </div>
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" className="flex-1 text-xs" onClick={() => openEdit(t)}>Edit</Button>
+                    <Button size="sm" variant="default" className="text-xs" onClick={() => openSend(t)}><Send className="h-3.5 w-3.5 mr-1" />Send</Button>
                     <Button size="sm" variant="ghost" className="text-xs" onClick={() => duplicate.mutate(t)}><Copy className="h-3.5 w-3.5" /></Button>
                   </div>
                 </CardContent>
@@ -101,6 +160,7 @@ const EmailTemplates = () => {
         ) : <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No email templates yet</CardContent></Card>}
       </div>
 
+      {/* Edit/Create Dialog */}
       <Dialog open={open} onOpenChange={(v) => { if (!v) closeDialog(); else setOpen(true); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{editing ? "Edit Template" : "New Template"}</DialogTitle></DialogHeader>
@@ -113,6 +173,45 @@ const EmailTemplates = () => {
             <div className="space-y-2"><Label>Body</Label><Textarea value={body} onChange={e => setBody(e.target.value)} placeholder="Email body content..." rows={5} /></div>
           </div>
           <DialogFooter><Button variant="outline" onClick={closeDialog}>Cancel</Button><Button onClick={() => save.mutate()} disabled={!name.trim() || !subject.trim() || save.isPending}>{editing ? "Save" : "Create"}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Send Dialog */}
+      <Dialog open={sendOpen} onOpenChange={setSendOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Send "{sendTemplate?.name}"</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Search Lead</Label>
+              <Input value={leadSearch} onChange={(e) => setLeadSearch(e.target.value)} placeholder="Search by name or email..." />
+              {leads && leads.length > 0 && (
+                <div className="border rounded-md max-h-32 overflow-auto">
+                  {leads.map((l) => (
+                    <button
+                      key={l.id}
+                      onClick={() => selectLead(l)}
+                      className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 flex justify-between"
+                    >
+                      <span>{l.first_name} {l.last_name}</span>
+                      <span className="text-muted-foreground">{l.email}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="space-y-2"><Label>Recipient Name</Label><Input value={sendName} onChange={(e) => setSendName(e.target.value)} placeholder="John Doe" /></div>
+            <div className="space-y-2"><Label>Recipient Email</Label><Input value={sendEmail} onChange={(e) => setSendEmail(e.target.value)} placeholder="john@example.com" type="email" /></div>
+            <div className="text-xs text-muted-foreground">
+              Subject: <span className="font-medium">{sendTemplate?.subject}</span>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSendOpen(false)}>Cancel</Button>
+            <Button onClick={handleSendEmail} disabled={!sendEmail.trim() || isSending}>
+              {isSending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Send className="h-4 w-4 mr-1" />}
+              Send Email
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </DashboardLayout>

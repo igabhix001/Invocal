@@ -7,6 +7,7 @@ import { Send, Loader2, MessageSquare } from "lucide-react";
 
 interface SmsTabProps {
   leadId: string;
+  leadPhone?: string;
 }
 
 interface SmsMessage {
@@ -17,7 +18,7 @@ interface SmsMessage {
   status: string | null;
 }
 
-const SmsTab = ({ leadId }: SmsTabProps) => {
+const SmsTab = ({ leadId, leadPhone }: SmsTabProps) => {
   const [messages, setMessages] = useState<SmsMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [body, setBody] = useState("");
@@ -37,26 +38,63 @@ const SmsTab = ({ leadId }: SmsTabProps) => {
 
   useEffect(() => {
     fetchMessages();
+
+    // Realtime subscription for new messages
+    const channel = supabase
+      .channel(`sms-lead-${leadId}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "sms_messages", filter: `lead_id=eq.${leadId}` },
+        (payload) => {
+          const newMsg = payload.new as SmsMessage;
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === newMsg.id)) return prev;
+            return [...prev, newMsg];
+          });
+          setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
+        }
+      )
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
   }, [leadId]);
 
   const handleSend = async () => {
     if (!body.trim()) return;
     setSending(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { toast.error("Not authenticated"); setSending(false); return; }
 
-    const { error } = await supabase.from("sms_messages").insert({
-      lead_id: leadId,
-      user_id: user.id,
-      direction: "outbound",
-      body: body.trim(),
-    });
+    if (leadPhone) {
+      // Send via Twilio edge function
+      const { data, error } = await supabase.functions.invoke("send-sms", {
+        body: { to: leadPhone, body: body.trim(), lead_id: leadId },
+      });
 
-    if (error) {
-      toast.error("Failed to send");
+      if (error || data?.error) {
+        toast.error(data?.error || "Failed to send SMS");
+      } else {
+        toast.success("SMS sent via Twilio");
+        setBody("");
+        // Realtime will pick up the new message, but fetch as fallback
+        setTimeout(fetchMessages, 500);
+      }
     } else {
-      setBody("");
-      await fetchMessages();
+      // Fallback: save locally without sending
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { toast.error("Not authenticated"); setSending(false); return; }
+
+      const { error } = await supabase.from("sms_messages").insert({
+        lead_id: leadId,
+        user_id: user.id,
+        direction: "outbound",
+        body: body.trim(),
+      });
+
+      if (error) {
+        toast.error("Failed to send");
+      } else {
+        setBody("");
+        await fetchMessages();
+      }
     }
     setSending(false);
   };
@@ -90,6 +128,7 @@ const SmsTab = ({ leadId }: SmsTabProps) => {
               <p>{msg.body}</p>
               <p className={`text-[10px] mt-1 ${msg.direction === "outbound" ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
                 {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                {msg.status && <span className="ml-1">· {msg.status}</span>}
               </p>
             </div>
           </div>
@@ -103,7 +142,7 @@ const SmsTab = ({ leadId }: SmsTabProps) => {
           value={body}
           onChange={(e) => setBody(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Type a message..."
+          placeholder={leadPhone ? `Text ${leadPhone}...` : "Type a message..."}
           rows={1}
           className="min-h-[40px] resize-none"
         />
