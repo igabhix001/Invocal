@@ -172,6 +172,7 @@ const App = () => (
                 <Route path="/reports" element={<P><Reports /></P>} />
                 <Route path="/leaderboard" element={<P><Leaderboard /></P>} />
                 <Route path="/conversions" element={<P><ConversionTracking /></P>} />
+                <Route path="/conversation-intelligence" element={<P><ConversationIntelligence /></P>} />
                 <Route path="/settings" element={<P><Settings /></P>} />
                 {/* Administration — admin only */}
                 <Route path="/admin" element={<A><AdminDashboard /></A>} />

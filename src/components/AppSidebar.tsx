@@ -103,6 +103,7 @@ const commAi = [
 
 const reportingNav = [
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
+  { title: "Conv. Intelligence", url: "/conversation-intelligence", icon: Brain },
   { title: "Reports", url: "/reports", icon: PieChart },
   { title: "Leaderboard", url: "/leaderboard", icon: Trophy },
   { title: "Conversions", url: "/conversions", icon: Target },
