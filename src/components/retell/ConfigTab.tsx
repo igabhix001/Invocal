@@ -79,11 +79,18 @@ const ConfigTab = () => {
           { onConflict: "key" }
         );
       }
+      if (editElevenlabsAgentId) {
+        await supabase.from("app_settings").upsert(
+          { key: "elevenlabs_agent_id", value: editElevenlabsAgentId, updated_by: userId },
+          { onConflict: "key" }
+        );
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["retell-agent-id"] });
       queryClient.invalidateQueries({ queryKey: ["retell-from-number"] });
       queryClient.invalidateQueries({ queryKey: ["retell-inbound-agent-id"] });
+      queryClient.invalidateQueries({ queryKey: ["elevenlabs-agent-id"] });
       toast.success("Configuration saved");
     },
     onError: (e: any) => toast.error(e.message),
