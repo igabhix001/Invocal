@@ -264,7 +264,7 @@ const CallQueue = () => {
     return false;
   };
 
-  /* ─── Wait until a specific call finishes (status no longer 'initiated'/'in-progress') ─── */
+  /* ─── Wait until a specific call finishes (polls calls table for status change) ─── */
   const waitForCallToComplete = async (retellCallId: string | null): Promise<void> => {
     if (!retellCallId) return;
     const maxWait = 10 * 60_000; // 10 min max per call
@@ -275,12 +275,14 @@ const CallQueue = () => {
       while (pauseRef.current && !abortRef.current) {
         await new Promise((r) => setTimeout(r, 300));
       }
-      // Check if the active_calls record still exists
-      const { count } = await supabase
-        .from("active_calls")
-        .select("id", { count: "exact", head: true })
-        .eq("retell_call_id", retellCallId);
-      if ((count ?? 0) === 0) return; // call finished
+      // Check if the call status has been updated from 'initiated' by the webhook
+      const { data } = await supabase
+        .from("calls")
+        .select("call_status")
+        .eq("retell_call_id", retellCallId)
+        .maybeSingle();
+      const status = data?.call_status || "initiated";
+      if (status !== "initiated" && status !== "in-progress") return; // call finished
       await new Promise((r) => setTimeout(r, poll));
     }
   };
