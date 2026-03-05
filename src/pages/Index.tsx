@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import DashboardLayout from "@/components/DashboardLayout";
 import LeadsTable from "@/components/LeadsTable";
 import LeadsFilter from "@/components/LeadsFilter";
+import { Checkbox } from "@/components/ui/checkbox";
 import AnalyticsBar from "@/components/AnalyticsBar";
 import CallTranscriptDialog from "@/components/CallTranscriptDialog";
 import AIChatPanel from "@/components/AIChatPanel";
@@ -53,6 +54,7 @@ const Index = () => {
   const [savePresetOpen, setSavePresetOpen] = useState(false);
   const [showDeleteAllConfirm, setShowDeleteAllConfirm] = useState(false);
   const [deletingAll, setDeletingAll] = useState(false);
+  const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set());
 
   const autoDialer = useAutoDialer((id, field, value) => updateLead(id, field as keyof Lead, value));
 
@@ -268,19 +270,28 @@ const Index = () => {
     toast.success(`Exported ${filteredLeads.length} contacts`);
   }, [filteredLeads]);
 
-  const handleDeleteAll = useCallback(async () => {
-    if (leads.length === 0) return;
+  const handleDeleteSelected = useCallback(async () => {
+    if (selectedLeadIds.size === 0) return;
     setDeletingAll(true);
     try {
-      await deleteLeads(leads.map(l => l.id));
-      toast.success(`Deleted all ${leads.length} contacts`);
+      await deleteLeads(Array.from(selectedLeadIds));
+      toast.success(`Deleted ${selectedLeadIds.size} contact${selectedLeadIds.size !== 1 ? "s" : ""}`);
+      setSelectedLeadIds(new Set());
     } catch {
       toast.error("Failed to delete contacts");
     } finally {
       setDeletingAll(false);
       setShowDeleteAllConfirm(false);
     }
-  }, [leads, deleteLeads]);
+  }, [selectedLeadIds, deleteLeads]);
+
+  const handleSelectAll = useCallback(() => {
+    if (selectedLeadIds.size === filteredLeads.length) {
+      setSelectedLeadIds(new Set());
+    } else {
+      setSelectedLeadIds(new Set(filteredLeads.map(l => l.id)));
+    }
+  }, [filteredLeads, selectedLeadIds]);
 
   const headerActions = (
     <div className="flex items-center gap-2">
@@ -324,10 +335,19 @@ const Index = () => {
         <Sparkles className="h-4 w-4" />
         {showAI ? "Hide AI" : "AI Assistant"}
       </Button>
-      {leads.length > 0 && (
+      {filteredLeads.length > 0 && (
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={handleSelectAll}>
+          <Checkbox
+            checked={selectedLeadIds.size === filteredLeads.length && filteredLeads.length > 0}
+            className="pointer-events-none"
+          />
+          {selectedLeadIds.size === filteredLeads.length && filteredLeads.length > 0 ? "Deselect All" : "Select All"}
+        </Button>
+      )}
+      {selectedLeadIds.size > 0 && (
         <Button variant="destructive" size="sm" className="gap-1.5" onClick={() => setShowDeleteAllConfirm(true)}>
           <Trash2 className="h-4 w-4" />
-          Delete All
+          Delete ({selectedLeadIds.size})
         </Button>
       )}
     </div>
@@ -502,19 +522,19 @@ const Index = () => {
       <AlertDialog open={showDeleteAllConfirm} onOpenChange={setShowDeleteAllConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete all contacts?</AlertDialogTitle>
+            <AlertDialogTitle>Delete {selectedLeadIds.size} contact{selectedLeadIds.size !== 1 ? "s" : ""}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete <strong>{leads.length}</strong> contact{leads.length !== 1 ? "s" : ""} and all associated data (calls, SMS, tags). This action cannot be undone.
+              This will permanently delete <strong>{selectedLeadIds.size}</strong> contact{selectedLeadIds.size !== 1 ? "s" : ""} and all associated data (calls, SMS, tags). This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deletingAll}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDeleteAll}
+              onClick={handleDeleteSelected}
               disabled={deletingAll}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deletingAll ? "Deleting…" : `Delete ${leads.length} contacts`}
+              {deletingAll ? "Deleting…" : `Delete ${selectedLeadIds.size} contact${selectedLeadIds.size !== 1 ? "s" : ""}`}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
