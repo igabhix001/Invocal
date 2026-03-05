@@ -37,35 +37,15 @@ const ConfigTab = () => {
     },
   });
 
-  const { data: elevenlabsAgentId } = useQuery({
-    queryKey: ["elevenlabs-agent-id"],
-    queryFn: async () => {
-      const { data } = await supabase.from("app_settings").select("value").eq("key", "elevenlabs_agent_id").maybeSingle();
-      return data?.value || "";
-    },
-  });
-
-  const { data: twilioFromNumber } = useQuery({
-    queryKey: ["twilio-from-number"],
-    queryFn: async () => {
-      const { data } = await supabase.from("app_settings").select("value").eq("key", "twilio_from_number").maybeSingle();
-      return data?.value || "";
-    },
-  });
-
   const [editAgentId, setEditAgentId] = useState("");
   const [editFromNumber, setEditFromNumber] = useState("");
   const [editInboundAgentId, setEditInboundAgentId] = useState("");
-  const [editElevenlabsAgentId, setEditElevenlabsAgentId] = useState("");
-  const [editTwilioFromNumber, setEditTwilioFromNumber] = useState("");
   const [initialized, setInitialized] = useState(false);
 
   if (!initialized && !isLoading) {
     setEditAgentId(agentId || "");
     setEditFromNumber(fromNumber || "");
     setEditInboundAgentId(inboundAgentId || "");
-    setEditElevenlabsAgentId(elevenlabsAgentId || "");
-    setEditTwilioFromNumber(twilioFromNumber || "");
     setInitialized(true);
   }
 
@@ -89,33 +69,17 @@ const ConfigTab = () => {
           { onConflict: "key" }
         );
       }
-      if (editElevenlabsAgentId) {
-        await supabase.from("app_settings").upsert(
-          { key: "elevenlabs_agent_id", value: editElevenlabsAgentId, updated_by: userId },
-          { onConflict: "key" }
-        );
-      }
-      if (editTwilioFromNumber) {
-        await supabase.from("app_settings").upsert(
-          { key: "twilio_from_number", value: editTwilioFromNumber, updated_by: userId },
-          { onConflict: "key" }
-        );
-      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["retell-agent-id"] });
       queryClient.invalidateQueries({ queryKey: ["retell-from-number"] });
       queryClient.invalidateQueries({ queryKey: ["retell-inbound-agent-id"] });
-      queryClient.invalidateQueries({ queryKey: ["elevenlabs-agent-id"] });
-      queryClient.invalidateQueries({ queryKey: ["twilio-from-number"] });
       toast.success("Configuration saved");
     },
     onError: (e: any) => toast.error(e.message),
   });
 
   const webhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/retell-call`;
-  const twilioWebhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/twilio-webhook`;
-  const twilioInboundUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/twilio-inbound`;
 
   const copyWebhook = () => {
     navigator.clipboard.writeText(webhookUrl);
@@ -147,16 +111,6 @@ const ConfigTab = () => {
             <Input placeholder="agent_xxxxxxxxxxxx" value={editInboundAgentId} onChange={e => setEditInboundAgentId(e.target.value)} />
             <p className="text-xs text-muted-foreground">AI agent that handles incoming calls. If not set, the default agent is used.</p>
           </div>
-          <div className="space-y-2">
-            <Label>ElevenLabs Agent ID</Label>
-            <Input placeholder="your-elevenlabs-agent-id" value={editElevenlabsAgentId} onChange={e => setEditElevenlabsAgentId(e.target.value)} />
-            <p className="text-xs text-muted-foreground">Agent ID from ElevenLabs Conversational AI. Used for browser-based voice calls without Retell.</p>
-          </div>
-          <div className="space-y-2">
-            <Label>Twilio From Number</Label>
-            <Input placeholder="+15551234567" value={editTwilioFromNumber} onChange={e => setEditTwilioFromNumber(e.target.value)} />
-            <p className="text-xs text-muted-foreground">Your Twilio phone number for outbound PSTN calls (replaces Retell for phone dialing).</p>
-          </div>
           <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
             {saveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             Save Configuration
@@ -166,20 +120,16 @@ const ConfigTab = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-medium">Webhook URLs</CardTitle>
+          <CardTitle className="text-sm font-medium">Webhook URL</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-xs text-muted-foreground">Retell post-call webhook:</p>
+          <p className="text-xs text-muted-foreground">Use this URL in the Retell AI dashboard for post-call webhooks:</p>
           <div className="flex items-center gap-2">
             <Input value={webhookUrl} readOnly className="font-mono text-xs" />
             <Button variant="outline" size="icon" onClick={copyWebhook}>
               {copied ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />}
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground mt-3">Twilio status callback (auto-configured):</p>
-          <Input value={twilioWebhookUrl} readOnly className="font-mono text-xs" />
-          <p className="text-xs text-muted-foreground mt-3">Twilio inbound webhook (paste into Twilio → Phone Numbers → "A Call Comes In"):</p>
-          <Input value={twilioInboundUrl} readOnly className="font-mono text-xs" />
         </CardContent>
       </Card>
 
@@ -209,26 +159,6 @@ const ConfigTab = () => {
               <span>Inbound Agent ID</span>
               <Badge variant={inboundAgentId ? "default" : "secondary"} className="text-xs">
                 {inboundAgentId ? "Set" : "Using Default"}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>ELEVENLABS_API_KEY</span>
-              <Badge variant="outline" className="text-xs">Configured via Connector</Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>ElevenLabs Agent ID</span>
-              <Badge variant={elevenlabsAgentId ? "default" : "destructive"} className="text-xs">
-                {elevenlabsAgentId ? "Set" : "Not Set"}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>TWILIO Credentials</span>
-              <Badge variant="outline" className="text-xs">Configured via Secrets</Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>Twilio From Number</span>
-              <Badge variant={twilioFromNumber ? "default" : "destructive"} className="text-xs">
-                {twilioFromNumber ? "Set" : "Not Set"}
               </Badge>
             </div>
           </div>
