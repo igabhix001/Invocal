@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { Phone, Users, TrendingUp, Clock, Activity, CheckCircle, Zap, Upload, Plus, FileText } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { KpiSkeleton, ChartSkeleton, TableSkeleton } from "@/components/DashboardSkeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { format, subDays, isToday, startOfDay, endOfDay } from "date-fns";
 import { useNavigate } from "react-router-dom";
