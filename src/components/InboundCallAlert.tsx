@@ -402,12 +402,12 @@ const InboundCallAlert = () => {
                   {(recentCalls || []).map(call => {
                     const lead = call.leads as any;
                     const name = lead ? `${lead.first_name} ${lead.last_name || ""}`.trim() : "Unknown";
-                    const number = call.direction === "inbound" ? call.from_number : call.to_number;
+                    const number = (call.direction === "inbound" ? call.from_number : call.to_number) || lead?.phone || null;
                     return (
                       <button
                         key={call.id}
                         className="w-full text-left p-2 rounded-md hover:bg-muted flex items-center gap-2"
-                        onClick={() => { if (number) { handleDial(number); } setView("dialpad"); }}
+                        onClick={() => { if (number) { handleDial(number); } else { toast.error("No phone number available"); } setView("dialpad"); }}
                       >
                         {call.direction === "inbound" ? (
                           <PhoneIncoming className="h-3.5 w-3.5 text-blue-500 shrink-0" />
