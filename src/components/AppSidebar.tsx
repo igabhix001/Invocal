@@ -1,3 +1,4 @@
+import logoDark from "@/assets/logo-dark.jpg";
 import {
   Phone,
   BarChart3,
