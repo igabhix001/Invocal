@@ -1,3 +1,4 @@
+import logoDark from "@/assets/logo-dark.jpg";
 import {
   Phone,
   BarChart3,
@@ -169,13 +170,15 @@ export function AppSidebar() {
       <SidebarContent>
         {/* Brand */}
         <div className={`flex items-center gap-2.5 px-4 pt-5 pb-2 ${collapsed ? "justify-center px-2" : ""}`}>
-          <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-            <Bot className="h-4 w-4 text-primary" />
-          </div>
+          <img
+            src={logoDark}
+            alt="Black Box Agent"
+            className="h-8 w-8 rounded-lg object-cover shrink-0"
+          />
           {!collapsed && (
             <div>
-              <p className="font-display font-bold text-sm leading-tight">Outbound Caller</p>
-              <p className="text-[10px] text-muted-foreground leading-tight">AI Voice Agent</p>
+              <p className="font-display font-bold text-sm leading-tight">Black Box Agent</p>
+              <p className="text-[10px] text-muted-foreground leading-tight">24/7 AI Voice Agent</p>
             </div>
           )}
         </div>
