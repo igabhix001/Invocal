@@ -120,6 +120,8 @@ serve(async (req) => {
               .from('calls')
               .select('id')
               .eq('retell_call_id', retellCallId)
+              .order('created_at', { ascending: false })
+              .limit(1)
               .maybeSingle();
 
             if (!existingCall) {
