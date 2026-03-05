@@ -151,6 +151,11 @@ const ConfigTab = () => {
             <Input placeholder="your-elevenlabs-agent-id" value={editElevenlabsAgentId} onChange={e => setEditElevenlabsAgentId(e.target.value)} />
             <p className="text-xs text-muted-foreground">Agent ID from ElevenLabs Conversational AI. Used for browser-based voice calls without Retell.</p>
           </div>
+          <div className="space-y-2">
+            <Label>Twilio From Number</Label>
+            <Input placeholder="+15551234567" value={editTwilioFromNumber} onChange={e => setEditTwilioFromNumber(e.target.value)} />
+            <p className="text-xs text-muted-foreground">Your Twilio phone number for outbound PSTN calls (replaces Retell for phone dialing).</p>
+          </div>
           <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
             {saveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             Save Configuration
@@ -160,16 +165,18 @@ const ConfigTab = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-medium">Webhook URL</CardTitle>
+          <CardTitle className="text-sm font-medium">Webhook URLs</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-xs text-muted-foreground">Use this URL in the Retell AI dashboard for post-call webhooks:</p>
+          <p className="text-xs text-muted-foreground">Retell post-call webhook:</p>
           <div className="flex items-center gap-2">
             <Input value={webhookUrl} readOnly className="font-mono text-xs" />
             <Button variant="outline" size="icon" onClick={copyWebhook}>
               {copied ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />}
             </Button>
           </div>
+          <p className="text-xs text-muted-foreground mt-3">Twilio status callback (auto-configured):</p>
+          <Input value={twilioWebhookUrl} readOnly className="font-mono text-xs" />
         </CardContent>
       </Card>
 
@@ -209,6 +216,16 @@ const ConfigTab = () => {
               <span>ElevenLabs Agent ID</span>
               <Badge variant={elevenlabsAgentId ? "default" : "destructive"} className="text-xs">
                 {elevenlabsAgentId ? "Set" : "Not Set"}
+              </Badge>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>TWILIO Credentials</span>
+              <Badge variant="outline" className="text-xs">Configured via Secrets</Badge>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Twilio From Number</span>
+              <Badge variant={twilioFromNumber ? "default" : "destructive"} className="text-xs">
+                {twilioFromNumber ? "Set" : "Not Set"}
               </Badge>
             </div>
           </div>
