@@ -45,10 +45,19 @@ const ConfigTab = () => {
     },
   });
 
+  const { data: twilioFromNumber } = useQuery({
+    queryKey: ["twilio-from-number"],
+    queryFn: async () => {
+      const { data } = await supabase.from("app_settings").select("value").eq("key", "twilio_from_number").maybeSingle();
+      return data?.value || "";
+    },
+  });
+
   const [editAgentId, setEditAgentId] = useState("");
   const [editFromNumber, setEditFromNumber] = useState("");
   const [editInboundAgentId, setEditInboundAgentId] = useState("");
   const [editElevenlabsAgentId, setEditElevenlabsAgentId] = useState("");
+  const [editTwilioFromNumber, setEditTwilioFromNumber] = useState("");
   const [initialized, setInitialized] = useState(false);
 
   if (!initialized && !isLoading) {
@@ -56,6 +65,7 @@ const ConfigTab = () => {
     setEditFromNumber(fromNumber || "");
     setEditInboundAgentId(inboundAgentId || "");
     setEditElevenlabsAgentId(elevenlabsAgentId || "");
+    setEditTwilioFromNumber(twilioFromNumber || "");
     setInitialized(true);
   }
 
