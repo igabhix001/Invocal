@@ -832,6 +832,26 @@ const ActiveCalls = () => {
                             >
                               <StickyNote className="h-3.5 w-3.5" />
                             </Button>
+                            {/* Voicemail Drop */}
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7"
+                                    onClick={() => {
+                                      setVmDropCallId(call.retell_call_id);
+                                      setVmDropDialogOpen(true);
+                                    }}
+                                    disabled={call.status !== "in-progress"}
+                                  >
+                                    <Voicemail className="h-3.5 w-3.5" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent><p className="text-xs">Drop Voicemail</p></TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                             {/* Transfer */}
                             <Button
                               variant="outline"
