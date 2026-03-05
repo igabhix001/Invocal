@@ -40,6 +40,8 @@ import {
   CreditCard,
   ScrollText,
   Building2,
+  CircleDot,
+  Wifi,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useAdmin } from "@/hooks/useAdmin";
