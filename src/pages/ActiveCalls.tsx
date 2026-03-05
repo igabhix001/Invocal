@@ -15,7 +15,7 @@ import {
   Phone, PhoneOff, Activity, Clock, Users, PhoneForwarded, Loader2,
   PhoneIncoming, PhoneOutgoing, Mic, MicOff, StickyNote, Wifi, WifiOff,
   BarChart3, XCircle, Volume2, Bell, BellOff, MessageSquare,
-  Headphones, Radio, PhoneCall
+  Headphones, Radio, PhoneCall, Voicemail
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
