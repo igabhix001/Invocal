@@ -63,6 +63,12 @@ const ConfigTab = () => {
           { onConflict: "key" }
         );
       }
+      if (editInboundAgentId) {
+        await supabase.from("app_settings").upsert(
+          { key: "retell_inbound_agent_id", value: editInboundAgentId, updated_by: userId },
+          { onConflict: "key" }
+        );
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["retell-agent-id"] });
