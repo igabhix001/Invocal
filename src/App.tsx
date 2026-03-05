@@ -52,6 +52,7 @@ import CallQueue from "./pages/CallQueue";
 import ActiveCalls from "./pages/ActiveCalls";
 import WarmTransfer from "./pages/WarmTransfer";
 import WarmLeads from "./pages/WarmLeads";
+import InboundCallAlert from "./components/InboundCallAlert";
 
 const queryClient = new QueryClient();
 
