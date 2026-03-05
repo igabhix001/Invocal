@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Phone, PhoneCall, PhoneOff, Users, ThumbsUp, UserCheck, TrendingUp, Voicemail,
 } from "lucide-react";
@@ -15,6 +16,10 @@ import DirectionTrendChart from "@/components/analytics/DirectionTrendChart";
 import CallVolumeHeatmap from "@/components/analytics/CallVolumeHeatmap";
 import AHTTrendChart from "@/components/analytics/AHTTrendChart";
 import AgentPerformanceChart from "@/components/analytics/AgentPerformanceChart";
+import ConversionFunnelChart from "@/components/analytics/ConversionFunnelChart";
+import CostTrackingChart from "@/components/analytics/CostTrackingChart";
+import SentimentBreakdownChart from "@/components/analytics/SentimentBreakdownChart";
+import ExportButtons from "@/components/analytics/ExportButtons";
 
 const COLORS = [
   "hsl(145 63% 42%)",
@@ -79,7 +84,8 @@ const Analytics = () => {
     const avgCallDuration = filteredCalls.length > 0 ? Math.round(totalCallDuration / filteredCalls.length) : 0;
     const amdCalls = filteredCalls.filter((c) => c.answered_by_machine === true).length;
     const voicemailRate = filteredCalls.length > 0 ? Math.round((amdCalls / filteredCalls.length) * 100) : 0;
-    return { total, called, waiting, failed, reached, interested, reachRate, interestRate, totalCallDuration, avgCallDuration, amdCalls, voicemailRate };
+    const totalCost = filteredCalls.reduce((s, c) => s + (c.cost || 0), 0);
+    return { total, called, waiting, failed, reached, interested, reachRate, interestRate, totalCallDuration, avgCallDuration, amdCalls, voicemailRate, totalCost };
   }, [filteredLeads, filteredCalls]);
 
   const statusData = useMemo(() => [
@@ -148,7 +154,11 @@ const Analytics = () => {
   ];
 
   return (
-    <DashboardLayout title="Analytics" subtitle="Call performance and conversion insights">
+    <DashboardLayout
+      title="Analytics"
+      subtitle="Call performance and conversion insights"
+      actions={<ExportButtons leads={filteredLeads} calls={filteredCalls} />}
+    >
       <div className="flex-1 overflow-auto p-6 space-y-6">
         {/* Date Range Filter */}
         <div className="flex items-center gap-2">
@@ -178,103 +188,126 @@ const Analytics = () => {
           ))}
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2">
-          <Card>
-            <CardHeader><CardTitle className="text-base">Lead Status Distribution</CardTitle></CardHeader>
-            <CardContent>
-              {statusData.length > 0 ? (
-                <ResponsiveContainer width="100%" height={250}>
-                  <PieChart>
-                    <Pie data={statusData} cx="50%" cy="50%" innerRadius={50} outerRadius={90} dataKey="value" label>
-                      {statusData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-                    </Pie>
-                    <Legend /><Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : <p className="text-center text-muted-foreground py-12">No data yet</p>}
-            </CardContent>
-          </Card>
+        <Tabs defaultValue="overview" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="funnel">Funnel</TabsTrigger>
+            <TabsTrigger value="costs">Costs</TabsTrigger>
+            <TabsTrigger value="agents">Agents</TabsTrigger>
+            <TabsTrigger value="advanced">Advanced</TabsTrigger>
+          </TabsList>
 
-          <Card>
-            <CardHeader><CardTitle className="text-base">Call Outcomes</CardTitle></CardHeader>
-            <CardContent>
-              {outcomeData.length > 0 ? (
-                <ResponsiveContainer width="100%" height={250}>
-                  <PieChart>
-                    <Pie data={outcomeData} cx="50%" cy="50%" innerRadius={50} outerRadius={90} dataKey="value" label>
-                      {outcomeData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-                    </Pie>
-                    <Legend /><Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : <p className="text-center text-muted-foreground py-12">No data yet</p>}
-            </CardContent>
-          </Card>
-        </div>
+          <TabsContent value="overview" className="space-y-6">
+            <div className="grid gap-6 md:grid-cols-2">
+              <Card>
+                <CardHeader><CardTitle className="text-base">Lead Status Distribution</CardTitle></CardHeader>
+                <CardContent>
+                  {statusData.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={250}>
+                      <PieChart>
+                        <Pie data={statusData} cx="50%" cy="50%" innerRadius={50} outerRadius={90} dataKey="value" label>
+                          {statusData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                        </Pie>
+                        <Legend /><Tooltip />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  ) : <p className="text-center text-muted-foreground py-12">No data yet</p>}
+                </CardContent>
+              </Card>
 
-        <div className="grid gap-6 md:grid-cols-2">
-          <Card>
-            <CardHeader><CardTitle className="text-base">Answering Machine Detection</CardTitle></CardHeader>
-            <CardContent>
-              {amdData.length > 0 ? (
-                <ResponsiveContainer width="100%" height={250}>
-                  <PieChart>
-                    <Pie data={amdData} cx="50%" cy="50%" innerRadius={50} outerRadius={90} dataKey="value" label>
-                      {amdData.map((_, i) => <Cell key={i} fill={i === 0 ? "hsl(145 63% 42%)" : "hsl(0 84% 60%)"} />)}
-                    </Pie>
-                    <Legend /><Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : <p className="text-center text-muted-foreground py-12">No call data yet</p>}
-            </CardContent>
-          </Card>
+              <Card>
+                <CardHeader><CardTitle className="text-base">Call Outcomes</CardTitle></CardHeader>
+                <CardContent>
+                  {outcomeData.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={250}>
+                      <PieChart>
+                        <Pie data={outcomeData} cx="50%" cy="50%" innerRadius={50} outerRadius={90} dataKey="value" label>
+                          {outcomeData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                        </Pie>
+                        <Legend /><Tooltip />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  ) : <p className="text-center text-muted-foreground py-12">No data yet</p>}
+                </CardContent>
+              </Card>
+            </div>
 
-          <Card>
-            <CardHeader><CardTitle className="text-base">Disposition Breakdown</CardTitle></CardHeader>
-            <CardContent>
-              {dispositionData.length > 0 ? (
-                <ResponsiveContainer width="100%" height={250}>
-                  <BarChart data={dispositionData} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
-                    <XAxis type="number" tick={{ fontSize: 12 }} />
-                    <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={120} />
-                    <Tooltip />
-                    <Bar dataKey="value" fill="hsl(220 70% 55%)" name="Count" radius={[0, 4, 4, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : <p className="text-center text-muted-foreground py-12">No dispositions recorded yet</p>}
-            </CardContent>
-          </Card>
-        </div>
+            <div className="grid gap-6 md:grid-cols-2">
+              <Card>
+                <CardHeader><CardTitle className="text-base">Answering Machine Detection</CardTitle></CardHeader>
+                <CardContent>
+                  {amdData.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={250}>
+                      <PieChart>
+                        <Pie data={amdData} cx="50%" cy="50%" innerRadius={50} outerRadius={90} dataKey="value" label>
+                          {amdData.map((_, i) => <Cell key={i} fill={i === 0 ? "hsl(145 63% 42%)" : "hsl(0 84% 60%)"} />)}
+                        </Pie>
+                        <Legend /><Tooltip />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  ) : <p className="text-center text-muted-foreground py-12">No call data yet</p>}
+                </CardContent>
+              </Card>
 
-        <Card>
-          <CardHeader><CardTitle className="text-base">Daily Activity</CardTitle></CardHeader>
-          <CardContent>
-            {dailyData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={dailyData}>
-                  <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
-                  <XAxis dataKey="date" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} />
-                  <Tooltip /><Legend />
-                  <Bar dataKey="calls" fill="hsl(145 63% 42%)" name="Calls" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="reached" fill="hsl(45 93% 47%)" name="Reached" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="interested" fill="hsl(220 70% 55%)" name="Interested" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : <p className="text-center text-muted-foreground py-12">No call data yet</p>}
-          </CardContent>
-        </Card>
+              <Card>
+                <CardHeader><CardTitle className="text-base">Disposition Breakdown</CardTitle></CardHeader>
+                <CardContent>
+                  {dispositionData.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={250}>
+                      <BarChart data={dispositionData} layout="vertical">
+                        <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                        <XAxis type="number" tick={{ fontSize: 12 }} />
+                        <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={120} />
+                        <Tooltip />
+                        <Bar dataKey="value" fill="hsl(220 70% 55%)" name="Count" radius={[0, 4, 4, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : <p className="text-center text-muted-foreground py-12">No dispositions recorded yet</p>}
+                </CardContent>
+              </Card>
+            </div>
 
-        {/* Phase 3: Enhanced Analytics */}
-        <DirectionTrendChart calls={filteredCalls} />
+            <Card>
+              <CardHeader><CardTitle className="text-base">Daily Activity</CardTitle></CardHeader>
+              <CardContent>
+                {dailyData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={dailyData}>
+                      <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                      <XAxis dataKey="date" tick={{ fontSize: 12 }} />
+                      <YAxis tick={{ fontSize: 12 }} />
+                      <Tooltip /><Legend />
+                      <Bar dataKey="calls" fill="hsl(145 63% 42%)" name="Calls" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="reached" fill="hsl(45 93% 47%)" name="Reached" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="interested" fill="hsl(220 70% 55%)" name="Interested" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : <p className="text-center text-muted-foreground py-12">No call data yet</p>}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-        <div className="grid gap-6 md:grid-cols-2">
-          <CallVolumeHeatmap calls={filteredCalls} />
-          <AHTTrendChart calls={filteredCalls} />
-        </div>
+          <TabsContent value="funnel" className="space-y-6">
+            <ConversionFunnelChart leads={filteredLeads} calls={filteredCalls} />
+          </TabsContent>
 
-        <AgentPerformanceChart calls={filteredCalls} />
+          <TabsContent value="costs" className="space-y-6">
+            <CostTrackingChart calls={filteredCalls} leads={filteredLeads} />
+          </TabsContent>
+
+          <TabsContent value="agents" className="space-y-6">
+            <AgentPerformanceChart calls={filteredCalls} />
+            <SentimentBreakdownChart calls={filteredCalls} />
+          </TabsContent>
+
+          <TabsContent value="advanced" className="space-y-6">
+            <DirectionTrendChart calls={filteredCalls} />
+            <div className="grid gap-6 md:grid-cols-2">
+              <CallVolumeHeatmap calls={filteredCalls} />
+              <AHTTrendChart calls={filteredCalls} />
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
     </DashboardLayout>
   );
