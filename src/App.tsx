@@ -6,8 +6,11 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { SubAccountProvider } from "@/hooks/useSubAccount";
 import { AdminRoute } from "@/components/AdminRoute";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { toast } from "sonner";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
+import VerifyEmail from "./pages/VerifyEmail";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import Settings from "./pages/Settings";
@@ -55,7 +58,19 @@ import InboundCallAlert from "./components/InboundCallAlert";
 import RingGroups from "./pages/RingGroups";
 import AgentAvailability from "./pages/AgentAvailability";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 3,
+      retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 30000),
+    },
+    mutations: {
+      onError: (error: any) => {
+        toast.error(error?.message || "An error occurred. Please try again.");
+      },
+    },
+  },
+});
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
@@ -86,76 +101,79 @@ const A = ({ children }: { children: React.ReactNode }) => (
 );
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <AuthProvider>
-      <SubAccountProvider>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <InboundCallAlert />
-        <BrowserRouter>
-          <Routes>
-            <Route path="/auth" element={<AuthRoute><Auth /></AuthRoute>} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
-            {/* Core Operations */}
-            <Route path="/" element={<P><Index /></P>} />
-            <Route path="/dashboard" element={<P><Dashboard /></P>} />
-            <Route path="/campaigns" element={<P><Campaigns /></P>} />
-            <Route path="/campaigns/:id" element={<P><CampaignDetail /></P>} />
-            <Route path="/call-history" element={<P><CallHistory /></P>} />
-            <Route path="/call-queue" element={<P><CallQueue /></P>} />
-            <Route path="/active-calls" element={<P><ActiveCalls /></P>} />
-            <Route path="/voicemail-drops" element={<P><VoicemailDrops /></P>} />
-            <Route path="/voicemail-inbox" element={<P><VoicemailInbox /></P>} />
-            <Route path="/missed-calls" element={<P><MissedCalls /></P>} />
-            <Route path="/warm-transfer" element={<P><WarmTransfer /></P>} />
-            <Route path="/warm-leads" element={<P><WarmLeads /></P>} />
-            <Route path="/ring-groups" element={<P><RingGroups /></P>} />
-            <Route path="/agent-availability" element={<P><AgentAvailability /></P>} />
-            {/* Lead Management */}
-            <Route path="/leads/:id" element={<P><LeadDetail /></P>} />
-            <Route path="/lists" element={<P><Lists /></P>} />
-            <Route path="/tags" element={<P><Tags /></P>} />
-            <Route path="/dnc-list" element={<P><DncList /></P>} />
-            <Route path="/lead-scoring" element={<P><LeadScoring /></P>} />
-            {/* Communication & AI */}
-            <Route path="/sms" element={<P><SmsTexting /></P>} />
-            <Route path="/email-templates" element={<P><EmailTemplates /></P>} />
-            <Route path="/calendar" element={<P><CalendarPage /></P>} />
-            <Route path="/follow-ups" element={<P><FollowUps /></P>} />
-            <Route path="/ai-agents" element={<Navigate to="/retell" replace />} />
-            <Route path="/retell" element={<P><RetellDashboard /></P>} />
-            <Route path="/workflows" element={<P><Workflows /></P>} />
-            <Route path="/triggers" element={<P><Triggers /></P>} />
-            <Route path="/training" element={<P><Training /></P>} />
-            {/* Reporting */}
-            <Route path="/analytics" element={<P><Analytics /></P>} />
-            <Route path="/reports" element={<P><Reports /></P>} />
-            <Route path="/leaderboard" element={<P><Leaderboard /></P>} />
-            <Route path="/conversions" element={<P><ConversionTracking /></P>} />
-            <Route path="/settings" element={<P><Settings /></P>} />
-            {/* Administration — admin only */}
-            <Route path="/admin" element={<A><AdminDashboard /></A>} />
-            <Route path="/admin/scripts" element={<A><ScriptManager /></A>} />
-            <Route path="/admin/team" element={<A><TeamMembers /></A>} />
-            <Route path="/admin/roles" element={<A><RolesPermissions /></A>} />
-            <Route path="/admin/integrations" element={<A><Integrations /></A>} />
-            <Route path="/admin/billing" element={<A><Billing /></A>} />
-            <Route path="/admin/audit-log" element={<A><AuditLog /></A>} />
-            {/* Agency */}
-            <Route path="/agency" element={<P><AgencyDashboard /></P>} />
-            <Route path="/agency/accounts" element={<P><SubAccountsList /></P>} />
-            <Route path="/agency/accounts/:id" element={<P><SubAccountDetail /></P>} />
-            {/* Public booking page */}
-            <Route path="/book/:userId" element={<BookingPage />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-      </TooltipProvider>
-      </SubAccountProvider>
-    </AuthProvider>
-  </QueryClientProvider>
+  <ErrorBoundary>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <SubAccountProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <InboundCallAlert />
+          <BrowserRouter>
+            <Routes>
+              <Route path="/auth" element={<AuthRoute><Auth /></AuthRoute>} />
+              <Route path="/verify-email" element={<VerifyEmail />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              {/* Core Operations */}
+              <Route path="/" element={<P><Index /></P>} />
+              <Route path="/dashboard" element={<P><Dashboard /></P>} />
+              <Route path="/campaigns" element={<P><Campaigns /></P>} />
+              <Route path="/campaigns/:id" element={<P><CampaignDetail /></P>} />
+              <Route path="/call-history" element={<P><CallHistory /></P>} />
+              <Route path="/call-queue" element={<P><CallQueue /></P>} />
+              <Route path="/active-calls" element={<P><ActiveCalls /></P>} />
+              <Route path="/voicemail-drops" element={<P><VoicemailDrops /></P>} />
+              <Route path="/voicemail-inbox" element={<P><VoicemailInbox /></P>} />
+              <Route path="/missed-calls" element={<P><MissedCalls /></P>} />
+              <Route path="/warm-transfer" element={<P><WarmTransfer /></P>} />
+              <Route path="/warm-leads" element={<P><WarmLeads /></P>} />
+              <Route path="/ring-groups" element={<P><RingGroups /></P>} />
+              <Route path="/agent-availability" element={<P><AgentAvailability /></P>} />
+              {/* Lead Management */}
+              <Route path="/leads/:id" element={<P><LeadDetail /></P>} />
+              <Route path="/lists" element={<P><Lists /></P>} />
+              <Route path="/tags" element={<P><Tags /></P>} />
+              <Route path="/dnc-list" element={<P><DncList /></P>} />
+              <Route path="/lead-scoring" element={<P><LeadScoring /></P>} />
+              {/* Communication & AI */}
+              <Route path="/sms" element={<P><SmsTexting /></P>} />
+              <Route path="/email-templates" element={<P><EmailTemplates /></P>} />
+              <Route path="/calendar" element={<P><CalendarPage /></P>} />
+              <Route path="/follow-ups" element={<P><FollowUps /></P>} />
+              <Route path="/ai-agents" element={<Navigate to="/retell" replace />} />
+              <Route path="/retell" element={<P><RetellDashboard /></P>} />
+              <Route path="/workflows" element={<P><Workflows /></P>} />
+              <Route path="/triggers" element={<P><Triggers /></P>} />
+              <Route path="/training" element={<P><Training /></P>} />
+              {/* Reporting */}
+              <Route path="/analytics" element={<P><Analytics /></P>} />
+              <Route path="/reports" element={<P><Reports /></P>} />
+              <Route path="/leaderboard" element={<P><Leaderboard /></P>} />
+              <Route path="/conversions" element={<P><ConversionTracking /></P>} />
+              <Route path="/settings" element={<P><Settings /></P>} />
+              {/* Administration — admin only */}
+              <Route path="/admin" element={<A><AdminDashboard /></A>} />
+              <Route path="/admin/scripts" element={<A><ScriptManager /></A>} />
+              <Route path="/admin/team" element={<A><TeamMembers /></A>} />
+              <Route path="/admin/roles" element={<A><RolesPermissions /></A>} />
+              <Route path="/admin/integrations" element={<A><Integrations /></A>} />
+              <Route path="/admin/billing" element={<A><Billing /></A>} />
+              <Route path="/admin/audit-log" element={<A><AuditLog /></A>} />
+              {/* Agency */}
+              <Route path="/agency" element={<P><AgencyDashboard /></P>} />
+              <Route path="/agency/accounts" element={<P><SubAccountsList /></P>} />
+              <Route path="/agency/accounts/:id" element={<P><SubAccountDetail /></P>} />
+              {/* Public booking page */}
+              <Route path="/book/:userId" element={<BookingPage />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
+        </TooltipProvider>
+        </SubAccountProvider>
+      </AuthProvider>
+    </QueryClientProvider>
+  </ErrorBoundary>
 );
 
 export default App;
