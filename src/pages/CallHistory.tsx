@@ -1,4 +1,4 @@
-import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import AudioWaveformPlayer from "@/components/AudioWaveformPlayer";
 import AudioWaveformPlayer from "@/components/AudioWaveformPlayer";
 import ManageFieldsDialog from "@/components/ManageFieldsDialog";
 import DashboardLayout from "@/components/DashboardLayout";
