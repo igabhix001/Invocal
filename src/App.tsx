@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { SubAccountProvider } from "@/hooks/useSubAccount";
+import { AdminRoute } from "@/components/AdminRoute";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -19,19 +20,15 @@ import Dashboard from "./pages/Dashboard";
 import Campaigns from "./pages/Campaigns";
 import CampaignDetail from "./pages/CampaignDetail";
 import CallHistory from "./pages/CallHistory";
-
 import VoicemailDrops from "./pages/VoicemailDrops";
-
 import Lists from "./pages/Lists";
 import Tags from "./pages/Tags";
-
 import DncList from "./pages/DncList";
 import LeadScoring from "./pages/LeadScoring";
 import SmsTexting from "./pages/SmsTexting";
 import EmailTemplates from "./pages/EmailTemplates";
 import CalendarPage from "./pages/CalendarPage";
 import FollowUps from "./pages/FollowUps";
-
 import Workflows from "./pages/Workflows";
 import Triggers from "./pages/Triggers";
 import Training from "./pages/Training";
@@ -84,6 +81,10 @@ const P = ({ children }: { children: React.ReactNode }) => (
   <ProtectedRoute>{children}</ProtectedRoute>
 );
 
+const A = ({ children }: { children: React.ReactNode }) => (
+  <ProtectedRoute><AdminRoute>{children}</AdminRoute></ProtectedRoute>
+);
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
@@ -114,10 +115,8 @@ const App = () => (
             <Route path="/agent-availability" element={<P><AgentAvailability /></P>} />
             {/* Lead Management */}
             <Route path="/leads/:id" element={<P><LeadDetail /></P>} />
-            
             <Route path="/lists" element={<P><Lists /></P>} />
             <Route path="/tags" element={<P><Tags /></P>} />
-            
             <Route path="/dnc-list" element={<P><DncList /></P>} />
             <Route path="/lead-scoring" element={<P><LeadScoring /></P>} />
             {/* Communication & AI */}
@@ -130,25 +129,25 @@ const App = () => (
             <Route path="/workflows" element={<P><Workflows /></P>} />
             <Route path="/triggers" element={<P><Triggers /></P>} />
             <Route path="/training" element={<P><Training /></P>} />
-            {/* Reporting & Admin */}
+            {/* Reporting */}
             <Route path="/analytics" element={<P><Analytics /></P>} />
             <Route path="/reports" element={<P><Reports /></P>} />
             <Route path="/leaderboard" element={<P><Leaderboard /></P>} />
             <Route path="/conversions" element={<P><ConversionTracking /></P>} />
             <Route path="/settings" element={<P><Settings /></P>} />
-            {/* Administration */}
-            <Route path="/admin" element={<P><AdminDashboard /></P>} />
-            <Route path="/admin/scripts" element={<P><ScriptManager /></P>} />
-            <Route path="/admin/team" element={<P><TeamMembers /></P>} />
-            <Route path="/admin/roles" element={<P><RolesPermissions /></P>} />
-            <Route path="/admin/integrations" element={<P><Integrations /></P>} />
-            <Route path="/admin/billing" element={<P><Billing /></P>} />
-            <Route path="/admin/audit-log" element={<P><AuditLog /></P>} />
+            {/* Administration — admin only */}
+            <Route path="/admin" element={<A><AdminDashboard /></A>} />
+            <Route path="/admin/scripts" element={<A><ScriptManager /></A>} />
+            <Route path="/admin/team" element={<A><TeamMembers /></A>} />
+            <Route path="/admin/roles" element={<A><RolesPermissions /></A>} />
+            <Route path="/admin/integrations" element={<A><Integrations /></A>} />
+            <Route path="/admin/billing" element={<A><Billing /></A>} />
+            <Route path="/admin/audit-log" element={<A><AuditLog /></A>} />
             {/* Agency */}
             <Route path="/agency" element={<P><AgencyDashboard /></P>} />
             <Route path="/agency/accounts" element={<P><SubAccountsList /></P>} />
             <Route path="/agency/accounts/:id" element={<P><SubAccountDetail /></P>} />
-            {/* Public booking page — no auth required */}
+            {/* Public booking page */}
             <Route path="/book/:userId" element={<BookingPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

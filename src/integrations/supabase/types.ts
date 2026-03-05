@@ -1016,6 +1016,48 @@ export type Database = {
           },
         ]
       }
+      notification_preferences: {
+        Row: {
+          created_at: string
+          email_call_summary: boolean
+          email_new_lead: boolean
+          email_weekly_report: boolean
+          id: string
+          push_inbound_call: boolean
+          push_task_reminder: boolean
+          sms_missed_call: boolean
+          sms_new_booking: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email_call_summary?: boolean
+          email_new_lead?: boolean
+          email_weekly_report?: boolean
+          id?: string
+          push_inbound_call?: boolean
+          push_task_reminder?: boolean
+          sms_missed_call?: boolean
+          sms_new_booking?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email_call_summary?: boolean
+          email_new_lead?: boolean
+          email_weekly_report?: boolean
+          id?: string
+          push_inbound_call?: boolean
+          push_task_reminder?: boolean
+          sms_missed_call?: boolean
+          sms_new_booking?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -1343,6 +1385,39 @@ export type Database = {
           },
         ]
       }
+      team_invitations: {
+        Row: {
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string
+          role: string
+          status: string
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          expires_at?: string
+          id?: string
+          invited_by: string
+          role?: string
+          status?: string
+          token?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_by?: string
+          role?: string
+          status?: string
+          token?: string
+        }
+        Relationships: []
+      }
       triggers: {
         Row: {
           action: string
@@ -1484,6 +1559,45 @@ export type Database = {
           label?: string
           phone_number?: string
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      webhook_configs: {
+        Row: {
+          created_at: string
+          events: string[]
+          id: string
+          is_active: boolean
+          last_triggered_at: string | null
+          name: string
+          secret: string | null
+          updated_at: string
+          url: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          events?: string[]
+          id?: string
+          is_active?: boolean
+          last_triggered_at?: string | null
+          name: string
+          secret?: string | null
+          updated_at?: string
+          url: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          events?: string[]
+          id?: string
+          is_active?: boolean
+          last_triggered_at?: string | null
+          name?: string
+          secret?: string | null
+          updated_at?: string
+          url?: string
           user_id?: string
         }
         Relationships: []
