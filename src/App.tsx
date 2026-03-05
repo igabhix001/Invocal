@@ -9,6 +9,9 @@ import { AdminRoute } from "@/components/AdminRoute";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import OfflineBanner from "@/components/OfflineBanner";
 import GlobalListeners from "@/components/GlobalListeners"; // realtime + push + sound
+import CommandPalette from "@/components/CommandPalette";
+import OnboardingWizard from "@/components/OnboardingWizard";
+import { ThemeProvider } from "next-themes";
 import { toast } from "sonner";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
