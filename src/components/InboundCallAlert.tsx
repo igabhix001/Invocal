@@ -171,15 +171,16 @@ const InboundCallAlert = () => {
   }, []);
 
   // Dial outbound
-  const handleDial = useCallback(async () => {
-    if (!dialInput.trim()) return;
+  const handleDial = useCallback(async (numberOverride?: string) => {
+    const phoneNumber = numberOverride || dialInput.trim();
+    if (!phoneNumber) return;
     setDialing(true);
     try {
       const { data, error } = await supabase.functions.invoke("retell-call", {
-        body: { phone_number: dialInput.trim() },
+        body: { phone_number: phoneNumber },
       });
       if (error) throw new Error(error.message);
-      toast.success(`Calling ${dialInput}...`);
+      toast.success(`Calling ${phoneNumber}...`);
       setDialInput("");
     } catch (e: any) {
       toast.error(e.message || "Failed to place call");
