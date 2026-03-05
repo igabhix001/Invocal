@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Send, Plus, Loader2, MessageSquare } from "lucide-react";
+import { SmsTemplatesPicker } from "@/components/sms/SmsTemplatesPicker";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
@@ -260,6 +261,7 @@ const SmsTexting = () => {
               <div ref={bottomRef} />
             </CardContent>
             <div className="p-3 border-t flex gap-2">
+              <SmsTemplatesPicker onSelect={(text) => setBody(text)} />
               <Textarea
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
