@@ -25,7 +25,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Sparkles, Upload, Phone, Download, Save, BookmarkCheck, Trash2 } from "lucide-react";
+import { Sparkles, Upload, Phone, Download, Save, BookmarkCheck, Trash2, X } from "lucide-react";
 
 const Index = () => {
   const { leads, loading, addLead, importLeads, updateLead, updateLeadLocal, deleteLeads } = useLeads();
