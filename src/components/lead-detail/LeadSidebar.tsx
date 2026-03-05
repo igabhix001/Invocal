@@ -137,7 +137,7 @@ const LeadSidebar = ({ lead, setLead, onCall, onText, onSchedule, onDelete }: Le
       <Separator />
       <div className="p-4">
         <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Assigned To</h3>
-        <Select value={assignedTo} onValueChange={handleAssign}>
+        <Select value={assignedTo || "__unassigned__"} onValueChange={(v) => handleAssign(v === "__unassigned__" ? "" : v)}>
           <SelectTrigger className="h-8 text-xs">
             <SelectValue placeholder="Unassigned">
               {assignedTo ? (
@@ -149,7 +149,7 @@ const LeadSidebar = ({ lead, setLead, onCall, onText, onSchedule, onDelete }: Le
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">Unassigned</SelectItem>
+            <SelectItem value="__unassigned__">Unassigned</SelectItem>
             {teamMembers.map((m) => (
               <SelectItem key={m.id} value={m.id}>{m.full_name}</SelectItem>
             ))}
