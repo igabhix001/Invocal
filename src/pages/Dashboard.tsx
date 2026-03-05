@@ -13,6 +13,7 @@ import { useNavigate } from "react-router-dom";
 const COLORS = ["hsl(var(--primary))", "hsl(var(--muted-foreground))", "hsl(var(--accent-foreground))", "hsl(var(--destructive))", "hsl(var(--ring))"];
 
 const Dashboard = () => {
+  useDocumentTitle("Dashboard");
   const navigate = useNavigate();
 
   const { data: leads } = useQuery({

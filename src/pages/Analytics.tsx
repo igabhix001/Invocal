@@ -40,6 +40,7 @@ const DATE_RANGES = [
 ];
 
 const Analytics = () => {
+  useDocumentTitle("Analytics");
   const { user } = useAuth();
   const [leads, setLeads] = useState<any[]>([]);
   const [calls, setCalls] = useState<any[]>([]);
