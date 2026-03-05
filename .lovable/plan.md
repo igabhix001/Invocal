@@ -1,37 +1,46 @@
 
 
-## Plan: Backfill Historical Retell Call Data
+## Phase 3: Enhanced Call Analytics
 
-### Problem
-Your database only has call data from when the webhook was configured. All previous Retell calls are missing. Retell provides a `POST /v2/list-calls` API that returns all historical call data including transcripts, recordings, costs, sentiment, etc.
+Upgrade the existing Analytics page (`src/pages/Analytics.tsx`) with four new visualization sections. No database changes needed -- all data is already in the `calls` table (`direction`, `duration_seconds`, `created_at`, `agent_name`, `sentiment_score`, `call_quality_score`, `detected_intent`).
 
-### Approach
-Create a backend function that fetches all historical calls from Retell's API and upserts them into the `calls` table. Add a "Sync Retell History" button in the Call History UI to trigger it.
+### New Sections to Add
 
-### Changes
+**1. Inbound vs Outbound Trends (Stacked Bar Chart)**
+- Group calls by day (last 30 days)
+- Two stacked bars per day: inbound count, outbound count
+- Summary KPIs: total inbound, total outbound, inbound answer rate
 
-**1. New backend function: `supabase/functions/retell-sync-history/index.ts`**
-- Calls Retell `POST https://api.retellai.com/v2/list-calls` with pagination (using `pagination_key`)
-- For each call returned, maps all fields (transcript, recording_url, duration, cost, sentiment, agent_id, agent_name, from_number, to_number, e2e_latency, disconnection_reason, call_status, call_successful, batch_call_id, channel_type, public_log_url, scrubbed_recording_url, agent_version, user_sentiment)
-- Tries to match each call to an existing lead by phone number (`from_number` or `to_number`)
-- Upserts into `calls` table using `retell_call_id` as the unique key (skip duplicates)
-- Uses `RETELL_API_KEY` secret (already configured)
-- Returns count of synced calls
+**2. Call Volume Heatmap (Hour × Day-of-Week Grid)**
+- 7 rows (Mon-Sun) × 24 columns (hours)
+- Cell color intensity = call count in that slot
+- Tooltip shows exact count
+- Built with a CSS grid of colored `div` cells (no extra library needed)
 
-**2. UI: Add sync button to `src/pages/CallHistory.tsx`**
-- Add a "Sync Retell History" button in the header area
-- On click, calls `supabase.functions.invoke('retell-sync-history')`
-- Shows loading spinner during sync, toast on completion with count
-- Refreshes the call list query after sync
+**3. Average Handle Time (AHT) Trend**
+- Line chart showing daily average `duration_seconds` over last 30 days
+- Split by direction (inbound AHT vs outbound AHT)
+- KPI cards: overall AHT, inbound AHT, outbound AHT, longest call
 
-**3. Database: No schema changes needed**
-- All required columns already exist in the `calls` table
-- The function will need a fallback `user_id` for leads (will use the authenticated user or first admin)
+**4. Agent Performance Comparison (Table + Bar)**
+- Group calls by `agent_name`
+- Per agent: total calls, avg duration, avg sentiment, avg quality score, inbound/outbound split
+- Horizontal bar chart for call volume per agent
+- Sortable table view below
 
-### How it works
-1. User clicks "Sync Retell History" button on Call History page
-2. Backend function pages through all Retell calls via their API
-3. Each call is matched to a lead by phone number if possible
-4. Data is inserted/updated in the `calls` table, skipping existing records
-5. UI refreshes to show all historical data
+### Implementation
+
+**Files to edit:**
+| File | Change |
+|------|--------|
+| `src/pages/Analytics.tsx` | Major expansion: add 4 new chart sections after existing content, fetch `direction` + `agent_name` fields, use `useMemo` for all computed data |
+
+No new pages, routes, or DB migrations required. Everything uses existing `calls` table columns and the recharts library already installed.
+
+### Technical Approach
+- Expand the existing `supabase.from("calls").select("*")` query (already fetches all fields)
+- Add `useMemo` blocks for: `directionTrend`, `heatmapData`, `ahtTrend`, `agentPerformance`
+- Heatmap: render a 24×7 grid using Tailwind's `grid-cols-24` (custom) with `bg-primary` at varying opacities
+- All charts use `recharts` components already imported (`BarChart`, `LineChart`, `ResponsiveContainer`, etc.)
+- Add a date range filter (7d / 14d / 30d / All) at the top for all new sections
 
