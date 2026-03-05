@@ -25,6 +25,8 @@ const INTENT_COLORS = [
 ];
 
 const OverviewTab = () => {
+  const [syncing, setSyncing] = useState(false);
+  const queryClient = useQueryClient();
   const { data: calls } = useQuery({
     queryKey: ["retell-overview-calls"],
     queryFn: async () => {
