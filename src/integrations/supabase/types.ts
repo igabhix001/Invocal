@@ -797,6 +797,7 @@ export type Database = {
           address: string | null
           ai_score: number | null
           ai_summary: string | null
+          assigned_to: string | null
           city: string | null
           company_name: string | null
           company_state: string | null
@@ -830,6 +831,7 @@ export type Database = {
           address?: string | null
           ai_score?: number | null
           ai_summary?: string | null
+          assigned_to?: string | null
           city?: string | null
           company_name?: string | null
           company_state?: string | null
@@ -863,6 +865,7 @@ export type Database = {
           address?: string | null
           ai_score?: number | null
           ai_summary?: string | null
+          assigned_to?: string | null
           city?: string | null
           company_name?: string | null
           company_state?: string | null
@@ -893,6 +896,13 @@ export type Database = {
           zip?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "leads_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "leads_sub_account_id_fkey"
             columns: ["sub_account_id"]
