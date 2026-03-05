@@ -107,6 +107,7 @@ const A = ({ children }: { children: React.ReactNode }) => (
 
 const App = () => (
   <ErrorBoundary>
+  <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <SubAccountProvider>
@@ -115,6 +116,8 @@ const App = () => (
           <Sonner />
           <OfflineBanner />
           <GlobalListeners />
+          <CommandPalette />
+          <OnboardingWizard />
           <InboundCallAlert />
           <BrowserRouter>
             <Routes>
