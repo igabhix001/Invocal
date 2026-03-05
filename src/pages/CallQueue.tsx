@@ -264,6 +264,25 @@ const CallQueue = () => {
     return false;
   };
 
+  /* ─── Wait until no active calls remain (one-at-a-time) ─── */
+  const waitForCallToFinish = async (): Promise<boolean> => {
+    const maxWait = 10 * 60_000; // 10 min max per call
+    const poll = 3_000;
+    const start = Date.now();
+    while (Date.now() - start < maxWait) {
+      if (abortRef.current) return false;
+      while (pauseRef.current && !abortRef.current) {
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      const { count } = await supabase
+        .from("active_calls")
+        .select("id", { count: "exact", head: true });
+      if ((count ?? 0) === 0) return true;
+      await new Promise((r) => setTimeout(r, poll));
+    }
+    return true; // proceed anyway after timeout
+  };
+
   const startDialing = async () => {
     if (queue.length === 0) { toast.info("No leads in queue"); return; }
     abortRef.current = false;
@@ -294,9 +313,13 @@ const CallQueue = () => {
         if (result.success) comp++; else fail++;
         setCompleted(comp);
         setFailed(fail);
-        // Call spacing
-        if (i < queue.length - 1 && callSpacingMs > 0 && !abortRef.current) {
-          await new Promise((r) => setTimeout(r, callSpacingMs));
+        // Wait for the active call to finish before dialing next
+        if (i < queue.length - 1 && !abortRef.current) {
+          await waitForCallToFinish();
+          // Additional spacing between calls
+          if (callSpacingMs > 0 && !abortRef.current) {
+            await new Promise((r) => setTimeout(r, callSpacingMs));
+          }
         }
       }
     } else {
