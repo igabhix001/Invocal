@@ -1,37 +1,19 @@
 
 
-## Plan: Backfill Historical Retell Call Data
+## Plan: Phase 8 — Full Production Hardening (30 Items)
 
-### Problem
-Your database only has call data from when the webhook was configured. All previous Retell calls are missing. Retell provides a `POST /v2/list-calls` API that returns all historical call data including transcripts, recordings, costs, sentiment, etc.
+### ✅ Batch 1: Security & Auth (COMPLETE)
+1. ✅ Email verification enforcement — auto-confirm disabled, verification UI added
+2. ✅ Password strength requirements — Zod validation: 8+ chars, uppercase, number, special char
+3. ✅ Session timeout — 30min inactivity auto-logout via useSessionTimeout hook
+4. ✅ RLS audit — active_calls fixed (RESTRICTIVE → PERMISSIVE), all tables verified
+5. ✅ Rate limiting — rate_limit_log table + shared helper, applied to retell-call, send-sms, send-email, ai-assistant
 
-### Approach
-Create a backend function that fetches all historical calls from Retell's API and upserts them into the `calls` table. Add a "Sync Retell History" button in the Call History UI to trigger it.
+### Batch 2: Data & Reliability (NEXT)
+6. Pagination on leads/calls tables
+7. Retell history sync button
+8. ✅ Database indexes — added on leads, calls, audit_logs
+9. ✅ Error boundary — ErrorBoundary.tsx wrapping App
+10. Offline/network error handling
 
-### Changes
-
-**1. New backend function: `supabase/functions/retell-sync-history/index.ts`**
-- Calls Retell `POST https://api.retellai.com/v2/list-calls` with pagination (using `pagination_key`)
-- For each call returned, maps all fields (transcript, recording_url, duration, cost, sentiment, agent_id, agent_name, from_number, to_number, e2e_latency, disconnection_reason, call_status, call_successful, batch_call_id, channel_type, public_log_url, scrubbed_recording_url, agent_version, user_sentiment)
-- Tries to match each call to an existing lead by phone number (`from_number` or `to_number`)
-- Upserts into `calls` table using `retell_call_id` as the unique key (skip duplicates)
-- Uses `RETELL_API_KEY` secret (already configured)
-- Returns count of synced calls
-
-**2. UI: Add sync button to `src/pages/CallHistory.tsx`**
-- Add a "Sync Retell History" button in the header area
-- On click, calls `supabase.functions.invoke('retell-sync-history')`
-- Shows loading spinner during sync, toast on completion with count
-- Refreshes the call list query after sync
-
-**3. Database: No schema changes needed**
-- All required columns already exist in the `calls` table
-- The function will need a fallback `user_id` for leads (will use the authenticated user or first admin)
-
-### How it works
-1. User clicks "Sync Retell History" button on Call History page
-2. Backend function pages through all Retell calls via their API
-3. Each call is matched to a lead by phone number if possible
-4. Data is inserted/updated in the `calls` table, skipping existing records
-5. UI refreshes to show all historical data
-
+### Batch 3–7: Remaining items pending
