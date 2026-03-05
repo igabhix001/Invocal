@@ -37,7 +37,6 @@ serve(async (req) => {
       (callData.metadata?.direction === 'inbound');
 
     if (event === 'call_started') {
-      // Check if an active_call record already exists
       const { data: existingActive } = await supabase
         .from('active_calls')
         .select('id')
@@ -55,7 +54,6 @@ serve(async (req) => {
         const toNumber = callData.to_number || '';
         const agentId = callData.agent_id || '';
 
-        // Find matching lead
         let leadId: string | null = null;
         let userId: string | null = null;
 
@@ -74,13 +72,10 @@ serve(async (req) => {
           }
         }
 
-        // ─── Ring Group Routing ───
-        // Find an available agent from ring groups if no userId yet
         if (!userId) {
           userId = await findAvailableAgent(supabase);
         }
 
-        // Fallback to admin user
         if (!userId) {
           const { data: adminRole } = await supabase
             .from('user_roles')
@@ -92,7 +87,6 @@ serve(async (req) => {
         }
 
         if (userId) {
-          // Auto-create lead for unknown callers
           if (!leadId && fromNumber) {
             const { data: newLead } = await supabase
               .from('leads')
@@ -111,7 +105,6 @@ serve(async (req) => {
             }
           }
 
-          // Insert active_call with ringing status
           await supabase.from('active_calls').upsert({
             retell_call_id: retellCallId,
             lead_id: leadId,
@@ -122,7 +115,6 @@ serve(async (req) => {
             direction: 'inbound',
           }, { onConflict: 'retell_call_id' });
 
-          // Create call record
           if (leadId) {
             const { data: existingCall } = await supabase
               .from('calls')
@@ -163,7 +155,6 @@ serve(async (req) => {
     }
 
     if (event === 'call_ended' || event === 'call_analyzed') {
-      // ─── Extract transcript ───
       let transcriptText = callData.transcript || callData.transcript_text || '';
       if (Array.isArray(transcriptText)) {
         transcriptText = transcriptText
@@ -236,6 +227,43 @@ serve(async (req) => {
 
       if (autoDisposition) {
         updatePayload.disposition = autoDisposition;
+      }
+
+      // ─── AI Auto-Summary ───
+      // Generate AI summary from transcript if available
+      if (transcriptText && transcriptText.length > 50) {
+        try {
+          const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+          if (LOVABLE_API_KEY) {
+            const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${LOVABLE_API_KEY}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                model: "google/gemini-2.5-flash-lite",
+                messages: [
+                  { role: "system", content: "You are a call center analyst. Summarize call transcripts into 2-3 concise sentences capturing the key outcome, customer sentiment, and next steps. Be specific and actionable." },
+                  { role: "user", content: `Summarize this call:\n\n${transcriptText.slice(0, 4000)}` },
+                ],
+              }),
+            });
+
+            if (aiRes.ok) {
+              const aiData = await aiRes.json();
+              const summary = aiData.choices?.[0]?.message?.content || '';
+              if (summary && leadId) {
+                await supabase.from('leads').update({ ai_summary: summary }).eq('id', leadId);
+                console.log(`AI summary generated for lead ${leadId}`);
+              }
+            } else {
+              console.warn("AI summary generation failed:", aiRes.status);
+            }
+          }
+        } catch (aiErr) {
+          console.warn("AI summary error (non-fatal):", aiErr);
+        }
       }
 
       const { data: existingCall } = await supabase
@@ -334,6 +362,36 @@ serve(async (req) => {
           .eq('id', leadId);
       }
 
+      // ─── Fire Triggers ───
+      const triggerEvent = answeredByMachine ? 'call.missed' : 'call.completed';
+      try {
+        // Get lead data for trigger context
+        let triggerData: Record<string, any> = {
+          call_id: retellCallId,
+          lead_id: leadId,
+          duration: durationSeconds,
+          direction: isInbound ? 'inbound' : 'outbound',
+        };
+
+        if (leadId) {
+          const { data: leadData } = await supabase
+            .from('leads')
+            .select('first_name, last_name, phone, email, user_id')
+            .eq('id', leadId)
+            .maybeSingle();
+          if (leadData) {
+            triggerData = { ...triggerData, ...leadData };
+          }
+        }
+
+        await supabase.functions.invoke('trigger-engine', {
+          body: { event: triggerEvent, data: triggerData },
+        });
+        console.log(`Trigger engine invoked for ${triggerEvent}`);
+      } catch (trigErr) {
+        console.warn("Trigger engine error (non-fatal):", trigErr);
+      }
+
       console.log(`Call ${retellCallId} ended: status=${callStatus}, duration=${durationSeconds}s, cost=${cost}, amd=${answeredByMachine}, reason=${disconnectReason}, sentiment=${userSentiment}, inbound=${isInbound}`);
 
       return new Response(
@@ -357,10 +415,8 @@ serve(async (req) => {
 });
 
 // ─── Ring Group Routing Helper ───
-// Finds an available agent from active ring groups based on strategy
 async function findAvailableAgent(supabase: any): Promise<string | null> {
   try {
-    // Get all active ring groups
     const { data: groups } = await supabase
       .from('ring_groups')
       .select('id, strategy')
@@ -370,7 +426,6 @@ async function findAvailableAgent(supabase: any): Promise<string | null> {
     if (!groups || groups.length === 0) return null;
 
     for (const group of groups) {
-      // Get members of this group
       const { data: members } = await supabase
         .from('ring_group_members')
         .select('member_user_id, priority')
@@ -381,7 +436,6 @@ async function findAvailableAgent(supabase: any): Promise<string | null> {
 
       const memberIds = members.map((m: any) => m.member_user_id);
 
-      // Get online/available agents from agent_status
       const { data: statuses } = await supabase
         .from('agent_status')
         .select('user_id, status')
@@ -391,7 +445,6 @@ async function findAvailableAgent(supabase: any): Promise<string | null> {
       const onlineIds = (statuses || []).map((s: any) => s.user_id);
       if (onlineIds.length === 0) continue;
 
-      // Check who is NOT currently on a call
       const { data: activeCalls } = await supabase
         .from('active_calls')
         .select('user_id')
@@ -403,14 +456,11 @@ async function findAvailableAgent(supabase: any): Promise<string | null> {
 
       if (availableIds.length === 0) continue;
 
-      // Apply strategy
       if (group.strategy === 'sequential' || group.strategy === 'round_robin') {
-        // Pick the first available by priority order
         const sortedMembers = members.filter((m: any) => availableIds.includes(m.member_user_id));
         if (sortedMembers.length > 0) return sortedMembers[0].member_user_id;
       }
 
-      // Default: simultaneous — return first available
       return availableIds[0];
     }
 
