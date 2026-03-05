@@ -521,9 +521,9 @@ const Index = () => {
       <AlertDialog open={showDeleteAllConfirm} onOpenChange={setShowDeleteAllConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete all contacts?</AlertDialogTitle>
+            <AlertDialogTitle>Delete {selectedLeadIds.size} contact{selectedLeadIds.size !== 1 ? "s" : ""}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete <strong>{leads.length}</strong> contact{leads.length !== 1 ? "s" : ""} and all associated data (calls, SMS, tags). This action cannot be undone.
+              This will permanently delete <strong>{selectedLeadIds.size}</strong> contact{selectedLeadIds.size !== 1 ? "s" : ""} and all associated data (calls, SMS, tags). This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
