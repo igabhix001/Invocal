@@ -269,19 +269,28 @@ const Index = () => {
     toast.success(`Exported ${filteredLeads.length} contacts`);
   }, [filteredLeads]);
 
-  const handleDeleteAll = useCallback(async () => {
-    if (leads.length === 0) return;
+  const handleDeleteSelected = useCallback(async () => {
+    if (selectedLeadIds.size === 0) return;
     setDeletingAll(true);
     try {
-      await deleteLeads(leads.map(l => l.id));
-      toast.success(`Deleted all ${leads.length} contacts`);
+      await deleteLeads(Array.from(selectedLeadIds));
+      toast.success(`Deleted ${selectedLeadIds.size} contact${selectedLeadIds.size !== 1 ? "s" : ""}`);
+      setSelectedLeadIds(new Set());
     } catch {
       toast.error("Failed to delete contacts");
     } finally {
       setDeletingAll(false);
       setShowDeleteAllConfirm(false);
     }
-  }, [leads, deleteLeads]);
+  }, [selectedLeadIds, deleteLeads]);
+
+  const handleSelectAll = useCallback(() => {
+    if (selectedLeadIds.size === filteredLeads.length) {
+      setSelectedLeadIds(new Set());
+    } else {
+      setSelectedLeadIds(new Set(filteredLeads.map(l => l.id)));
+    }
+  }, [filteredLeads, selectedLeadIds]);
 
   const headerActions = (
     <div className="flex items-center gap-2">
