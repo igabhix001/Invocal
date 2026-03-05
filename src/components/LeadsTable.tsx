@@ -203,6 +203,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
 
   // Bulk delete confirmation
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [mergeOpen, setMergeOpen] = useState(false);
 
   const columns = useMemo(() => {
     const orderMap = new Map(columnOrder.map((key, idx) => [key, idx]));
