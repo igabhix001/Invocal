@@ -25,7 +25,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Sparkles, Upload, Phone, Download, Save, BookmarkCheck, Trash2 } from "lucide-react";
+import { Sparkles, Upload, Phone, Download, Save, BookmarkCheck, Trash2, X } from "lucide-react";
 
 const Index = () => {
   const { leads, loading, addLead, importLeads, updateLead, updateLeadLocal, deleteLeads } = useLeads();
@@ -367,21 +367,23 @@ const Index = () => {
         <Sparkles className="h-4 w-4" />
         {showAI ? "Hide AI" : "AI Assistant"}
       </Button>
-      {filteredLeads.length > 0 && (
+      {selectedLeadIds.size > 0 ? (
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setSelectedLeadIds(new Set())}>
+            <X className="h-4 w-4" />
+            Deselect All
+          </Button>
+          <Button variant="destructive" size="sm" className="gap-1.5" onClick={() => setShowDeleteAllConfirm(true)}>
+            <Trash2 className="h-4 w-4" />
+            Delete ({selectedLeadIds.size})
+          </Button>
+        </div>
+      ) : filteredLeads.length > 0 ? (
         <Button variant="outline" size="sm" className="gap-1.5" onClick={handleSelectAll}>
-          <Checkbox
-            checked={selectedLeadIds.size === filteredLeads.length && filteredLeads.length > 0}
-            className="pointer-events-none"
-          />
-          {selectedLeadIds.size === filteredLeads.length && filteredLeads.length > 0 ? "Deselect All" : "Select All"}
+          <Checkbox checked={false} className="pointer-events-none" />
+          Select All
         </Button>
-      )}
-      {selectedLeadIds.size > 0 && (
-        <Button variant="destructive" size="sm" className="gap-1.5" onClick={() => setShowDeleteAllConfirm(true)}>
-          <Trash2 className="h-4 w-4" />
-          Delete ({selectedLeadIds.size})
-        </Button>
-      )}
+      ) : null}
     </div>
   );
 
