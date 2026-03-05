@@ -172,7 +172,7 @@ serve(async (req) => {
         || callData.duration_seconds
         || (callData.duration_ms ? Math.round(callData.duration_ms / 1000) : 0);
 
-      const callStatus = callData.call_status || callData.status || 'completed';
+      const callStatus = callData.call_status || callData.status || (isProgressEvent ? 'ongoing' : 'completed');
       const disconnectReason = callData.disconnection_reason || '';
 
       const answeredByMachine =
