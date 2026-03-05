@@ -8,6 +8,7 @@ import {
   Users,
   FileText,
   Bot,
+  Brain,
   LayoutDashboard,
   Megaphone,
   ListOrdered,
