@@ -60,6 +60,19 @@ const LEAD_FIELDS = [
 
 const SKIP = "__skip__";
 
+const normalizePhone = (raw: string): string => {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 10) return "+1" + digits;
+  if (digits.length === 11 && digits.startsWith("1")) return "+" + digits;
+  if (digits.length > 10 && !digits.startsWith("+")) return "+" + digits;
+  return raw.startsWith("+") ? raw : "+" + digits;
+};
+
+const isValidPhone = (phone: string): boolean => {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length >= 10 && digits.length <= 15;
+};
+
 const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
   const { user } = useAuth();
   const { activeSubAccountId } = useSubAccount();
@@ -70,6 +83,7 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [customFields, setCustomFields] = useState<{ csvIndex: number; name: string; enabled: boolean }[]>([]);
   const [importing, setImporting] = useState(false);
+  const [validationWarnings, setValidationWarnings] = useState<{ duplicates: number; invalidPhones: number; duplicateRows: Set<number> }>({ duplicates: 0, invalidPhones: 0, duplicateRows: new Set() });
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
