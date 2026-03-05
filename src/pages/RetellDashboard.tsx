@@ -1,8 +1,9 @@
 import DashboardLayout from "@/components/DashboardLayout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BarChart3, Phone, PhoneCall, FileText, Bot, Settings } from "lucide-react";
+import { BarChart3, Phone, PhoneCall, FileText, Bot, Settings, Headphones } from "lucide-react";
 import OverviewTab from "@/components/retell/OverviewTab";
 import WebCallTab from "@/components/retell/WebCallTab";
+import ElevenLabsCallTab from "@/components/retell/ElevenLabsCallTab";
 import LiveCallTab from "@/components/retell/LiveCallTab";
 import CallLogTab from "@/components/retell/CallLogTab";
 import AgentsTab from "@/components/retell/AgentsTab";
