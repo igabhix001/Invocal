@@ -13,6 +13,7 @@ import CallsTab from "@/components/lead-detail/CallsTab";
 import SmsTab from "@/components/lead-detail/SmsTab";
 import CalendarTab from "@/components/lead-detail/CalendarTab";
 import AiTab from "@/components/lead-detail/AiTab";
+import { OmnichannelInbox } from "@/components/lead-detail/OmnichannelInbox";
 
 const LeadDetail = () => {
   const { id } = useParams<{ id: string }>();
