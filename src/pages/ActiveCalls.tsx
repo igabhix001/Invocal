@@ -207,6 +207,20 @@ const ActiveCalls = () => {
     staleTime: 30_000,
   });
 
+  /* ─── Fetch voicemail templates ─── */
+  const { data: voicemailTemplates } = useQuery({
+    queryKey: ["voicemail-templates"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("voicemail_templates")
+        .select("*")
+        .eq("is_active", true)
+        .order("name");
+      return data || [];
+    },
+    staleTime: 60_000,
+  });
+
   /* ─── Today's historical stats ─── */
   const { data: todayStats } = useQuery({
     queryKey: ["today-call-stats"],
