@@ -268,6 +268,20 @@ const Index = () => {
     toast.success(`Exported ${filteredLeads.length} contacts`);
   }, [filteredLeads]);
 
+  const handleDeleteAll = useCallback(async () => {
+    if (leads.length === 0) return;
+    setDeletingAll(true);
+    try {
+      await deleteLeads(leads.map(l => l.id));
+      toast.success(`Deleted all ${leads.length} contacts`);
+    } catch {
+      toast.error("Failed to delete contacts");
+    } finally {
+      setDeletingAll(false);
+      setShowDeleteAllConfirm(false);
+    }
+  }, [leads, deleteLeads]);
+
   const headerActions = (
     <div className="flex items-center gap-2">
       <Button
