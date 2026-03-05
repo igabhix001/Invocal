@@ -110,6 +110,7 @@ const App = () => (
           <Toaster />
           <Sonner />
           <OfflineBanner />
+          <GlobalListeners />
           <InboundCallAlert />
           <BrowserRouter>
             <Routes>
