@@ -54,7 +54,10 @@ const Index = () => {
   const [savePresetOpen, setSavePresetOpen] = useState(false);
   const [showDeleteAllConfirm, setShowDeleteAllConfirm] = useState(false);
   const [deletingAll, setDeletingAll] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set());
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pendingDeleteIds, setPendingDeleteIds] = useState<string[] | null>(null);
 
   const autoDialer = useAutoDialer((id, field, value) => updateLead(id, field as keyof Lead, value));
 
