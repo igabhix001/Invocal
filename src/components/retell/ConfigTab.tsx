@@ -115,6 +115,7 @@ const ConfigTab = () => {
 
   const webhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/retell-call`;
   const twilioWebhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/twilio-webhook`;
+  const twilioInboundUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/twilio-inbound`;
 
   const copyWebhook = () => {
     navigator.clipboard.writeText(webhookUrl);
