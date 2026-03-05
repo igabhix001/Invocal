@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Phone, MessageSquare, Calendar, Activity, Sparkles } from "lucide-react";
+import { Phone, MessageSquare, Calendar, Activity, Sparkles, Inbox } from "lucide-react";
 import type { CallRecord } from "@/hooks/useCalls";
 
 import LeadSidebar from "@/components/lead-detail/LeadSidebar";
