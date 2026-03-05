@@ -573,7 +573,23 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
         </td>
       );
     }
-    if (col.key === "phone") return <td key={col.key} className={`${baseClass} font-mono`} onClick={handleClick} onDoubleClick={handleDoubleClick}>{lead.phone}</td>;
+    if (col.key === "phone") return (
+      <td key={col.key} className={`${baseClass} font-mono`} onClick={handleClick} onDoubleClick={handleDoubleClick}>
+        <div className="flex items-center gap-1.5">
+          <span>{lead.phone}</span>
+          {enableClickToCall && lead.phone && (
+            <button
+              title="Click to call"
+              className="text-primary hover:text-primary/70 transition-colors shrink-0"
+              onClick={(e) => { e.stopPropagation(); handleClickToCall(lead); }}
+              disabled={callingLeadId === lead.id}
+            >
+              {callingLeadId === lead.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Phone className="h-3.5 w-3.5" />}
+            </button>
+          )}
+        </div>
+      </td>
+    );
 
     // Note column: use popover textarea instead of inline input
     if (col.key === "note") {

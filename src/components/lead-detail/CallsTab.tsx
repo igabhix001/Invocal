@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Clock, Sparkles, Search, Loader2, MessageSquare } from "lucide-react";
 import type { CallRecord } from "@/hooks/useCalls";
+import AudioWaveformPlayer from "@/components/AudioWaveformPlayer";
 
 interface CallsTabProps {
   calls: CallRecord[];
@@ -97,13 +98,19 @@ const CallsTab = ({ calls, lead, setLead }: CallsTabProps) => {
             </div>
           )}
 
-          {call.recordingUrl && (
-            <audio controls className="w-full mb-3 h-8" src={call.recordingUrl} />
+          {call.recordingUrl && call.recordingUrl.trim() !== "" ? (
+            <AudioWaveformPlayer
+              src={call.recordingUrl}
+              transcript={call.transcript || undefined}
+              durationSeconds={call.durationSeconds || undefined}
+            />
+          ) : call.transcript ? (
+            <pre className="text-sm whitespace-pre-wrap font-[var(--font-body)] leading-relaxed text-foreground/90">
+              {call.transcript}
+            </pre>
+          ) : (
+            <p className="text-sm text-muted-foreground">No transcript available.</p>
           )}
-
-          <pre className="text-sm whitespace-pre-wrap font-[var(--font-body)] leading-relaxed text-foreground/90">
-            {call.transcript || "No transcript available."}
-          </pre>
         </div>
       ))}
     </div>
