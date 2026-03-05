@@ -116,10 +116,10 @@ const App = () => (
           <Sonner />
           <OfflineBanner />
           <GlobalListeners />
-          <CommandPalette />
-          <OnboardingWizard />
           <InboundCallAlert />
           <BrowserRouter>
+            <CommandPalette />
+            <OnboardingWizard />
             <Routes>
               <Route path="/auth" element={<AuthRoute><Auth /></AuthRoute>} />
               <Route path="/verify-email" element={<VerifyEmail />} />
