@@ -3,7 +3,10 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Send, Plus, Loader2, MessageSquare } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,6 +29,13 @@ const SmsTexting = () => {
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  // New message dialog state
+  const [newMsgOpen, setNewMsgOpen] = useState(false);
+  const [newMsgBody, setNewMsgBody] = useState("");
+  const [newMsgLeadSearch, setNewMsgLeadSearch] = useState("");
+  const [newMsgSelectedLead, setNewMsgSelectedLead] = useState<any>(null);
+  const [newMsgSending, setNewMsgSending] = useState(false);
+
   const { data: messages } = useQuery({
     queryKey: ["sms-messages"],
     queryFn: async () => {
@@ -37,6 +47,18 @@ const SmsTexting = () => {
       if (error) throw error;
       return data;
     },
+  });
+
+  const { data: searchLeads } = useQuery({
+    queryKey: ["leads-for-sms", newMsgLeadSearch],
+    queryFn: async () => {
+      let q = supabase.from("leads").select("id, first_name, last_name, phone").limit(10);
+      if (newMsgLeadSearch) q = q.or(`first_name.ilike.%${newMsgLeadSearch}%,last_name.ilike.%${newMsgLeadSearch}%,phone.ilike.%${newMsgLeadSearch}%`);
+      const { data, error } = await q;
+      if (error) throw error;
+      return data;
+    },
+    enabled: newMsgOpen,
   });
 
   // Realtime subscription
@@ -106,6 +128,28 @@ const SmsTexting = () => {
     setSending(false);
   };
 
+  const handleNewMsgSend = async () => {
+    if (!newMsgBody.trim() || !newMsgSelectedLead) return;
+    setNewMsgSending(true);
+
+    const { data, error } = await supabase.functions.invoke("send-sms", {
+      body: { to: newMsgSelectedLead.phone, body: newMsgBody.trim(), lead_id: newMsgSelectedLead.id },
+    });
+
+    if (error || data?.error) {
+      toast.error(data?.error || "Failed to send SMS");
+    } else {
+      toast.success("SMS sent");
+      setNewMsgOpen(false);
+      setNewMsgBody("");
+      setNewMsgSelectedLead(null);
+      setNewMsgLeadSearch("");
+      setSelectedLeadId(newMsgSelectedLead.id);
+      qc.invalidateQueries({ queryKey: ["sms-messages"] });
+    }
+    setNewMsgSending(false);
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -117,7 +161,7 @@ const SmsTexting = () => {
     <DashboardLayout
       title="SMS / Texting"
       subtitle="Send and manage text messages"
-      actions={<Button size="sm"><Plus className="h-4 w-4 mr-1" />New Message</Button>}
+      actions={<Button size="sm" onClick={() => setNewMsgOpen(true)}><Plus className="h-4 w-4 mr-1" />New Message</Button>}
     >
       <div className="flex-1 overflow-hidden p-4">
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-4">
@@ -236,6 +280,58 @@ const SmsTexting = () => {
           </Card>
         </div>
       </div>
+
+      {/* New Message Dialog */}
+      <Dialog open={newMsgOpen} onOpenChange={setNewMsgOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>New Message</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Select Lead</Label>
+              <Input
+                value={newMsgLeadSearch}
+                onChange={(e) => { setNewMsgLeadSearch(e.target.value); setNewMsgSelectedLead(null); }}
+                placeholder="Search by name or phone..."
+              />
+              {searchLeads && searchLeads.length > 0 && !newMsgSelectedLead && (
+                <div className="border rounded-md max-h-36 overflow-auto">
+                  {searchLeads.map((l) => (
+                    <button
+                      key={l.id}
+                      onClick={() => { setNewMsgSelectedLead(l); setNewMsgLeadSearch(`${l.first_name} ${l.last_name}`); }}
+                      className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 flex justify-between"
+                    >
+                      <span>{l.first_name} {l.last_name}</span>
+                      <span className="text-muted-foreground">{l.phone}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {newMsgSelectedLead && (
+                <p className="text-xs text-muted-foreground">
+                  Sending to: <span className="font-medium">{newMsgSelectedLead.phone}</span>
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label>Message</Label>
+              <Textarea
+                value={newMsgBody}
+                onChange={(e) => setNewMsgBody(e.target.value)}
+                placeholder="Type your message..."
+                rows={3}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setNewMsgOpen(false)}>Cancel</Button>
+            <Button onClick={handleNewMsgSend} disabled={!newMsgBody.trim() || !newMsgSelectedLead || newMsgSending}>
+              {newMsgSending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Send className="h-4 w-4 mr-1" />}
+              Send
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
