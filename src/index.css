@@ -94,11 +94,11 @@
     --popover-foreground: 60 9% 97%;
     --primary: 43 96% 56%;
     --primary-foreground: 20 91% 14%;
-    --secondary: 24 5% 44%;
+    --secondary: 0 0% 15%;
     --secondary-foreground: 60 9% 97%;
-    --muted: 24 5% 44%;
-    --muted-foreground: 60 9% 97%;
-    --accent: 25 83% 14%;
+    --muted: 0 0% 14%;
+    --muted-foreground: 0 0% 65%;
+    --accent: 0 0% 12%;
     --accent-foreground: 47 95% 53%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 85% 97%;
