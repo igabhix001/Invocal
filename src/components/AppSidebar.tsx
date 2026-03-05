@@ -169,18 +169,12 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarContent>
         {/* Brand */}
-        <div className={`flex items-center gap-2.5 px-4 pt-5 pb-2 ${collapsed ? "justify-center px-2" : ""}`}>
+        <div className={`flex items-center justify-center px-4 pt-5 pb-2`}>
           <img
             src={logoDark}
             alt="Black Box Agent"
-            className="h-8 w-8 rounded-lg object-cover shrink-0"
+            className={`object-contain rounded-lg ${collapsed ? "h-8 w-8" : "h-14 w-auto"}`}
           />
-          {!collapsed && (
-            <div>
-              <p className="font-display font-bold text-sm leading-tight">Black Box Agent</p>
-              <p className="text-[10px] text-muted-foreground leading-tight">24/7 AI Voice Agent</p>
-            </div>
-          )}
         </div>
 
         {/* Account Switcher */}
