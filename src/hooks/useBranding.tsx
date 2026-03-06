@@ -124,6 +124,36 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     };
   }, [value.accentColor]);
 
+  // Inject secondary color
+  useEffect(() => {
+    const root = document.documentElement;
+    if (value.secondaryColor) {
+      const hsl = hexToHsl(value.secondaryColor);
+      if (hsl) {
+        root.style.setProperty("--secondary", hsl);
+        root.style.setProperty("--secondary-foreground", "0 0% 100%");
+      }
+    } else {
+      root.style.removeProperty("--secondary");
+      root.style.removeProperty("--secondary-foreground");
+    }
+    return () => {
+      root.style.removeProperty("--secondary");
+      root.style.removeProperty("--secondary-foreground");
+    };
+  }, [value.secondaryColor]);
+
+  // Inject border radius
+  useEffect(() => {
+    const root = document.documentElement;
+    if (value.borderRadius) {
+      root.style.setProperty("--radius", value.borderRadius);
+    } else {
+      root.style.removeProperty("--radius");
+    }
+    return () => { root.style.removeProperty("--radius"); };
+  }, [value.borderRadius]);
+
   // Sidebar tint injection
   useEffect(() => {
     const root = document.documentElement;
