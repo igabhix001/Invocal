@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Bot, Mail, Lock, User, CheckCircle2 } from "lucide-react";
+import { Mail, Lock, User, CheckCircle2 } from "lucide-react";
+import logoDark from "@/assets/logo-dark.png";
 import { toast } from "sonner";
 import { z } from "zod";
 
