@@ -1,29 +1,51 @@
 
 
-## Plan: Phase 8 — Full Production Hardening (30 Items) ✅ COMPLETE
-(See previous plan for details — all 30+ items completed across 7 batches)
+## 30 Remaining White-Label Gaps
 
----
+### A. Branding Surface Coverage (hardcoded references)
+1. **Dynamic favicon** — `/public/favicon.ico` is static; inject a dynamic `<link rel="icon">` from branding `logo_url`
+2. **index.html meta tags** — `<title>`, OG tags, Twitter cards, and JSON-LD all hardcode "Black Box Agent"; dynamically update via `useEffect` or SSR-safe approach
+3. **BookingPage branding** — public `/book/:userId` page shows no branding; fetch agent's sub-account branding and display logo/name
+4. **Email templates branding** — outbound emails via `send-email` edge function have no logo/brand name header/footer
+5. **SMS sender name** — `send-sms` edge function doesn't include brand name in message prefix
+6. **Notification icon** — browser notifications use `/favicon.ico`; should use dynamic logo
+7. **PWA manifest** — no `manifest.json` with dynamic app name/icons for installable PWA
+8. **Loading/splash screen** — `PageFallback` spinner shows no logo; should display brand logo during load
 
-## Plan: Phase 9 — Multi-Tenant, Communication Hub & AI Enhancements
+### B. Theme & Styling
+9. **Secondary/accent color palette** — only `--primary` is overridden; add `--ring`, `--sidebar-primary`, and dark-mode variant overrides
+10. **Dark mode accent** — accent color injection doesn't adjust for dark theme (needs lighter/darker variant)
+11. **Custom font family** — no ability to set a brand font via settings
+12. **Sidebar background color** — sidebar uses fixed colors; should support brand-tinted sidebar option
+13. **Login page background** — auth page gradient/background is hardcoded; make it configurable
 
-### ✅ Batch 8: Foundation Features (COMPLETE)
-1. ✅ Email-based sub-account invites — replaced UUID input with email invite flow
-2. ✅ White-label branding per sub-account — brand name, accent color, logo, support email stored in settings JSON
-3. ✅ SMS quick-reply templates — sms_templates table + SmsTemplatesPicker component with create/select
-4. ✅ AI auto-call-summary — ai-call-summary edge function auto-generates summary, disposition, sentiment from transcript
-5. ✅ AI lead scoring function — ai-lead-score edge function scores leads 0-100 based on calls, SMS, and engagement data
+### C. Content & Copy Customization
+14. **Custom support email in UI** — support email is stored but never displayed (footer, help links, error messages)
+15. **Custom terms/privacy links** — no fields for custom legal page URLs
+16. **Custom onboarding copy** — `OnboardingWizard` has hardcoded welcome text
+17. **Custom empty states** — `EmptyState` component text references no brand context
+18. **Customizable help/docs URL** — help links point to default docs, not brand-specific
 
-### ✅ Batch 9: Advanced Multi-Tenant & Communication (COMPLETE)
-6. ✅ Sub-account usage tracking — usage limits (calls, SMS, leads) with progress bars per account in agency analytics
-7. ✅ Agency-wide analytics dashboard — cross-account comparison bar charts, disposition pie chart, KPI cards
-8. ✅ Omnichannel inbox — unified SMS + calls + events timeline per lead with filters
-9. ✅ SMS automation sequences — sms_sequences/steps/enrollments tables + visual step builder with delay scheduling
-10. ✅ SMS Sequences page + sidebar navigation
+### D. Multi-Tenant Isolation
+19. **Custom domain routing** — `custom_domain` field is stored but has no DNS verification or routing logic
+20. **Per-domain branding lookup** — auth page should detect branding from the hostname, not just URL params
+21. **Branded email sender domain** — emails send from a default domain; no custom sender domain support
+22. **Sub-account-scoped favicon upload** — no file upload for favicon, only logo URL field
+23. **Logo file upload to storage** — logo_url requires a pre-hosted URL; should support direct upload to file storage
 
-### ✅ Batch 10: AI Enhancements (COMPLETE)
-11. ✅ Auto-trigger AI scoring after call completion — retell-webhook auto-invokes scoring for calls >10s
-12. ✅ AI-powered call coaching suggestions — ai-coaching edge function returns grade, strengths, improvements, suggested phrases
-13. ✅ Predictive best-time-to-call — ai-best-time edge function analyzes historical patterns for optimal contact windows
-14. ✅ AI smart lead routing based on agent skills — ai-lead-router matches leads to best-fit agents and auto-assigns
-15. ✅ Conversation intelligence dashboard — new page with sentiment trends, intent distribution, keyword extraction, disconnect analysis
+### E. Admin & Preview
+24. **Branding live preview** — `WhiteLabelSettings` has no real-time preview of how changes look
+25. **Brand reset button** — no way to clear branding back to defaults
+26. **Branding validation** — no validation on logo URL format, hex color format, or email format
+27. **Branding audit trail** — no log of branding changes (who changed what, when)
+
+### F. Security & Edge Cases
+28. **Rate-limit get-branding endpoint** — public edge function has no rate limiting; vulnerable to abuse
+29. **Sanitize branding inputs** — logo_url could contain malicious URLs; validate/sanitize before rendering as `<img src>`
+30. **Cache branding API response** — edge function hits DB every request; add CDN/cache headers for public branding endpoint
+
+### Recommended Priority Order
+**High impact, quick wins (1-8):** Items 1, 2, 8, 9, 10, 14, 24, 26
+**Medium (9-20):** Items 3, 4, 5, 6, 7, 23, 25, 27, 28, 29, 30
+**Longer-term (21-30):** Items 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22
+
