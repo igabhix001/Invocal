@@ -1,12 +1,20 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Mail, Lock, User, CheckCircle2 } from "lucide-react";
-import logoDark from "@/assets/logo-dark.png";
 import { toast } from "sonner";
 import { z } from "zod";
+import logoDark from "@/assets/logo-dark.png";
+import { getCachedBranding } from "@/hooks/useBranding";
+
+interface AuthBranding {
+  brand_name: string | null;
+  accent_color: string | null;
+  logo_url: string | null;
+  support_email: string | null;
+}
 
 const passwordSchema = z
   .string()
@@ -15,7 +23,29 @@ const passwordSchema = z
   .regex(/[0-9]/, "At least 1 number")
   .regex(/[^A-Za-z0-9]/, "At least 1 special character");
 
+function hexToHsl(hex: string): string | null {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  if (!result) return null;
+  let r = parseInt(result[1], 16) / 255;
+  let g = parseInt(result[2], 16) / 255;
+  let b = parseInt(result[3], 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0;
+  const l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+      case g: h = ((b - r) / d + 2) / 6; break;
+      case b: h = ((r - g) / d + 4) / 6; break;
+    }
+  }
+  return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
+}
+
 const Auth = () => {
+  const [searchParams] = useSearchParams();
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,6 +53,54 @@ const Auth = () => {
   const [loading, setLoading] = useState(false);
   const [signupSuccess, setSignupSuccess] = useState(false);
   const [passwordErrors, setPasswordErrors] = useState<string[]>([]);
+  const [branding, setBranding] = useState<AuthBranding | null>(null);
+
+  // Load branding: URL param first, then localStorage fallback
+  useEffect(() => {
+    const accountId = searchParams.get("account");
+
+    if (accountId) {
+      // Fetch branding from edge function
+      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+      fetch(
+        `https://${projectId}.supabase.co/functions/v1/get-branding?account_id=${accountId}`
+      )
+        .then((r) => r.json())
+        .then((data) => {
+          if (data && !data.error) setBranding(data);
+        })
+        .catch(() => {});
+    } else {
+      // Fall back to cached branding from last session
+      const cached = getCachedBranding();
+      if (cached) {
+        setBranding({
+          brand_name: cached.brandName || null,
+          accent_color: cached.accentColor || null,
+          logo_url: cached.logoUrl || null,
+          support_email: cached.supportEmail || null,
+        });
+      }
+    }
+  }, [searchParams]);
+
+  // Inject accent color for the auth page
+  useEffect(() => {
+    if (branding?.accent_color) {
+      const hsl = hexToHsl(branding.accent_color);
+      if (hsl) {
+        document.documentElement.style.setProperty("--primary", hsl);
+        document.documentElement.style.setProperty("--primary-foreground", "0 0% 100%");
+      }
+    }
+    return () => {
+      document.documentElement.style.removeProperty("--primary");
+      document.documentElement.style.removeProperty("--primary-foreground");
+    };
+  }, [branding?.accent_color]);
+
+  const displayLogo = branding?.logo_url || logoDark;
+  const displayName = branding?.brand_name || "Black Box Agent";
 
   const validatePassword = (val: string) => {
     const result = passwordSchema.safeParse(val);
@@ -85,9 +163,9 @@ const Auth = () => {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <img src={logoDark} alt="Black Box Agent" className="h-14 mx-auto mb-4 rounded-lg" />
+          <img src={displayLogo} alt={displayName} className="h-14 mx-auto mb-4 rounded-lg" />
           <h1 className="text-4xl font-bold font-display text-gradient mb-2">
-            Black Box Agent
+            {displayName}
           </h1>
           <p className="text-muted-foreground">
             {isLogin ? "Sign in to your account" : "Create your account"}
