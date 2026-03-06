@@ -1,4 +1,4 @@
-import logoDark from "@/assets/logo-dark.png";
+import { useBranding } from "@/hooks/useBranding";
 import {
   Phone,
   BarChart3,
