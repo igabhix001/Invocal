@@ -7,10 +7,38 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CreditCard, Download, Check } from "lucide-react";
 
 const invoices = [
-  { id: "INV-2026-003", date: "Mar 1, 2026", amount: "$299.00", status: "Paid" },
-  { id: "INV-2026-002", date: "Feb 1, 2026", amount: "$299.00", status: "Paid" },
+  { id: "INV-2026-003", date: "Mar 1, 2026", amount: "$297.00", status: "Paid" },
+  { id: "INV-2026-002", date: "Feb 1, 2026", amount: "$297.00", status: "Paid" },
   { id: "INV-2026-001", date: "Jan 1, 2026", amount: "$249.00", status: "Paid" },
   { id: "INV-2025-012", date: "Dec 1, 2025", amount: "$249.00", status: "Paid" },
+];
+
+const plans = [
+  {
+    name: "Starter",
+    price: "$97",
+    minuteRate: "$0.12",
+    included: "500 mins",
+    seats: 3,
+    features: ["3 Team Seats", "500 Included Minutes", "$0.12/min overage", "2 GB Storage", "Basic Analytics"],
+  },
+  {
+    name: "Business",
+    price: "$297",
+    minuteRate: "$0.09",
+    included: "2,000 mins",
+    seats: 10,
+    features: ["10 Team Seats", "2,000 Included Minutes", "$0.09/min overage", "10 GB Storage", "Full AI + SMS", "Call Coaching"],
+    current: true,
+  },
+  {
+    name: "Agency",
+    price: "$597",
+    minuteRate: "$0.06",
+    included: "10,000 mins",
+    seats: 50,
+    features: ["50 Team Seats", "10,000 Included Minutes", "$0.06/min overage", "50 GB Storage", "White-Label Branding", "Sub-Accounts", "Priority Support"],
+  },
 ];
 
 const Billing = () => (
@@ -23,13 +51,14 @@ const Billing = () => (
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-2xl font-bold font-display">Business Plan</p>
-                <p className="text-sm text-muted-foreground">$299/month · Billed monthly</p>
+                <p className="text-sm text-muted-foreground">$297/month · Billed monthly</p>
               </div>
-              <Button variant="outline" size="sm">Upgrade Plan</Button>
+              <Button variant="outline" size="sm">Change Plan</Button>
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>API Calls</span><span className="text-muted-foreground">8,420 / 10,000</span></div>
-              <Progress value={84} className="h-2" />
+              <div className="flex justify-between text-sm"><span>Call Minutes</span><span className="text-muted-foreground">1,420 / 2,000 mins</span></div>
+              <Progress value={71} className="h-2" />
+              <p className="text-xs text-muted-foreground">Overage rate: $0.09/min</p>
             </div>
             <div className="space-y-2">
               <div className="flex justify-between text-sm"><span>Team Seats</span><span className="text-muted-foreground">6 / 10</span></div>
@@ -53,6 +82,46 @@ const Billing = () => (
           </CardContent>
         </Card>
       </div>
+
+      {/* Pricing Plans */}
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">Available Plans</CardTitle></CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {plans.map((plan) => (
+              <div
+                key={plan.name}
+                className={`rounded-lg border p-4 space-y-3 ${plan.current ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border"}`}
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="font-semibold text-lg">{plan.name}</h3>
+                  {plan.current && <Badge className="bg-primary text-primary-foreground text-[10px]">Current</Badge>}
+                </div>
+                <div>
+                  <span className="text-3xl font-bold">{plan.price}</span>
+                  <span className="text-sm text-muted-foreground">/mo</span>
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {plan.included} included · then {plan.minuteRate}/min
+                </div>
+                <ul className="space-y-1.5">
+                  {plan.features.map((f) => (
+                    <li key={f} className="flex items-center gap-2 text-xs">
+                      <Check className="h-3 w-3 text-primary shrink-0" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Button variant={plan.current ? "secondary" : "default"} size="sm" className="w-full" disabled={plan.current}>
+                  {plan.current ? "Current Plan" : "Upgrade"}
+                </Button>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground mt-4 text-center">Need unlimited minutes or custom pricing? <Button variant="link" className="text-xs p-0 h-auto">Contact Sales</Button></p>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Invoice History</CardTitle></CardHeader>
         <CardContent>
