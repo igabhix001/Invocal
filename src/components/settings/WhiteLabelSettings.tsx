@@ -290,6 +290,21 @@ export function WhiteLabelSettings() {
                 </SelectContent>
               </Select>
             </Field>
+            <Field label="Secondary Color">
+              <div className="flex gap-2">
+                <Input type="color" value={settings.secondary_color || "#1e1b4b"} onChange={(e) => setSettings({ ...settings, secondary_color: e.target.value })} className="w-12 h-9 p-1 cursor-pointer" />
+                <Input value={settings.secondary_color || ""} onChange={(e) => setSettings({ ...settings, secondary_color: e.target.value })} placeholder="#1e1b4b (optional)" className="flex-1" />
+              </div>
+            </Field>
+            <Field label="Border Radius">
+              <Select value={settings.border_radius || ""} onValueChange={(v) => setSettings({ ...settings, border_radius: v })}>
+                <SelectTrigger><SelectValue placeholder="Default" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Default</SelectItem>
+                  {RADIUS_OPTIONS.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </Field>
             <Field label="Login Background Color" error={errors.login_bg_color}>
               <div className="flex gap-2">
                 <Input type="color" value={settings.login_bg_color || "#09090b"} onChange={(e) => setSettings({ ...settings, login_bg_color: e.target.value })} className="w-12 h-9 p-1 cursor-pointer" />
