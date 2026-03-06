@@ -17,18 +17,22 @@ const Dashboard = () => {
   const { activeSubAccountId } = useSubAccount();
 
   const { data: leads } = useQuery({
-    queryKey: ["dashboard-leads"],
+    queryKey: ["dashboard-leads", activeSubAccountId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("leads").select("*");
+      let q = supabase.from("leads").select("*");
+      if (activeSubAccountId) q = q.eq("sub_account_id", activeSubAccountId);
+      const { data, error } = await q;
       if (error) throw error;
       return data;
     },
   });
 
   const { data: calls } = useQuery({
-    queryKey: ["dashboard-calls"],
+    queryKey: ["dashboard-calls", activeSubAccountId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("calls").select("*");
+      let q = supabase.from("calls").select("*");
+      if (activeSubAccountId) q = q.eq("sub_account_id", activeSubAccountId);
+      const { data, error } = await q;
       if (error) throw error;
       return data;
     },
