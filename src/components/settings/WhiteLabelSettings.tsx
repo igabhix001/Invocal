@@ -38,6 +38,7 @@ interface BrandingSettings {
   terms_url?: string;
   privacy_url?: string;
   docs_url?: string;
+  custom_domain?: string;
 }
 
 const FONT_OPTIONS = ["System", "Poppins", "Roboto", "Montserrat", "Raleway", "Open Sans", "Lato"];
