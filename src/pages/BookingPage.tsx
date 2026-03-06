@@ -59,11 +59,6 @@ const BookingPage = () => {
   }, [userId]);
 
   const brandName = branding?.brand_name || "Book an Appointment";
-  const [booking, setBooking] = useState(false);
-  const [booked, setBooked] = useState(false);
-  const [bookedDetails, setBookedDetails] = useState<any>(null);
-  const [weekOffset, setWeekOffset] = useState(0);
-  const [error, setError] = useState("");
 
   const fetchSlots = useCallback(async () => {
     if (!userId) return;
