@@ -103,13 +103,33 @@ const AuthRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
-const P = ({ children }: { children: React.ReactNode }) => (
-  <ProtectedRoute>{children}</ProtectedRoute>
-);
+const ProtectedShell = () => {
+  const { user, loading } = useAuth();
+  if (loading) return <PageFallback />;
+  if (!user) return <Navigate to="/auth" replace />;
+  return (
+    <DashboardShell>
+      <Suspense fallback={<PageFallback />}>
+        <Outlet />
+      </Suspense>
+    </DashboardShell>
+  );
+};
 
-const A = ({ children }: { children: React.ReactNode }) => (
-  <ProtectedRoute><AdminRoute>{children}</AdminRoute></ProtectedRoute>
-);
+const AdminShell = () => {
+  const { user, loading } = useAuth();
+  if (loading) return <PageFallback />;
+  if (!user) return <Navigate to="/auth" replace />;
+  return (
+    <DashboardShell>
+      <AdminRoute>
+        <Suspense fallback={<PageFallback />}>
+          <Outlet />
+        </Suspense>
+      </AdminRoute>
+    </DashboardShell>
+  );
+};
 
 const App = () => (
   <ErrorBoundary>
