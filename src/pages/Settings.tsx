@@ -239,11 +239,9 @@ const Settings = () => {
               </TabsContent>
             )}
 
-            {isAgencyOwner && (
-              <TabsContent value="whitelabel" className="mt-4">
-                <WhiteLabelSettings />
-              </TabsContent>
-            )}
+            <TabsContent value="whitelabel" className="mt-4">
+              <WhiteLabelSettings />
+            </TabsContent>
           </Tabs>
         </div>
       </div>
