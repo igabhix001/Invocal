@@ -7,37 +7,37 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CreditCard, Download, Check } from "lucide-react";
 
 const invoices = [
-  { id: "INV-2026-003", date: "Mar 1, 2026", amount: "$297.00", status: "Paid" },
-  { id: "INV-2026-002", date: "Feb 1, 2026", amount: "$297.00", status: "Paid" },
-  { id: "INV-2026-001", date: "Jan 1, 2026", amount: "$249.00", status: "Paid" },
-  { id: "INV-2025-012", date: "Dec 1, 2025", amount: "$249.00", status: "Paid" },
+  { id: "INV-2026-003", date: "Mar 1, 2026", amount: "$1,497.00", status: "Paid" },
+  { id: "INV-2026-002", date: "Feb 1, 2026", amount: "$1,497.00", status: "Paid" },
+  { id: "INV-2026-001", date: "Jan 1, 2026", amount: "$1,497.00", status: "Paid" },
+  { id: "INV-2025-012", date: "Dec 1, 2025", amount: "$997.00", status: "Paid" },
 ];
 
 const plans = [
   {
-    name: "Starter",
-    price: "$97",
-    minuteRate: "$0.12",
-    included: "500 mins",
-    seats: 3,
-    features: ["3 Team Seats", "500 Included Minutes", "$0.12/min overage", "2 GB Storage", "Basic Analytics"],
-  },
-  {
-    name: "Business",
-    price: "$297",
+    name: "Growth",
+    price: "$497",
     minuteRate: "$0.09",
     included: "2,000 mins",
-    seats: 10,
-    features: ["10 Team Seats", "2,000 Included Minutes", "$0.09/min overage", "10 GB Storage", "Full AI + SMS", "Call Coaching"],
+    seats: 5,
+    features: ["5 Team Seats", "2,000 Included Minutes", "$0.09/min overage", "10 GB Storage", "AI Call Summaries", "Basic Analytics"],
+  },
+  {
+    name: "Scale",
+    price: "$1,497",
+    minuteRate: "$0.06",
+    included: "10,000 mins",
+    seats: 25,
+    features: ["25 Team Seats", "10,000 Included Minutes", "$0.06/min overage", "50 GB Storage", "Full AI + SMS", "Call Coaching", "Conversation Intelligence"],
     current: true,
   },
   {
-    name: "Agency",
-    price: "$597",
-    minuteRate: "$0.06",
-    included: "10,000 mins",
-    seats: 50,
-    features: ["50 Team Seats", "10,000 Included Minutes", "$0.06/min overage", "50 GB Storage", "White-Label Branding", "Sub-Accounts", "Priority Support"],
+    name: "Enterprise",
+    price: "$4,997",
+    minuteRate: "$0.03",
+    included: "50,000 mins",
+    seats: 100,
+    features: ["Unlimited Seats", "50,000 Included Minutes", "$0.03/min overage", "Unlimited Storage", "White-Label Branding", "Sub-Accounts", "Dedicated Success Manager", "Custom Integrations"],
   },
 ];
 
@@ -50,23 +50,23 @@ const Billing = () => (
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-2xl font-bold font-display">Business Plan</p>
-                <p className="text-sm text-muted-foreground">$297/month · Billed monthly</p>
+                <p className="text-2xl font-bold font-display">Scale Plan</p>
+                <p className="text-sm text-muted-foreground">$1,497/month · Billed monthly</p>
               </div>
               <Button variant="outline" size="sm">Change Plan</Button>
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>Call Minutes</span><span className="text-muted-foreground">1,420 / 2,000 mins</span></div>
-              <Progress value={71} className="h-2" />
-              <p className="text-xs text-muted-foreground">Overage rate: $0.09/min</p>
+              <div className="flex justify-between text-sm"><span>Call Minutes</span><span className="text-muted-foreground">7,240 / 10,000 mins</span></div>
+              <Progress value={72} className="h-2" />
+              <p className="text-xs text-muted-foreground">Overage rate: $0.06/min</p>
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>Team Seats</span><span className="text-muted-foreground">6 / 10</span></div>
-              <Progress value={60} className="h-2" />
+              <div className="flex justify-between text-sm"><span>Team Seats</span><span className="text-muted-foreground">12 / 25</span></div>
+              <Progress value={48} className="h-2" />
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>Storage</span><span className="text-muted-foreground">4.2 GB / 10 GB</span></div>
-              <Progress value={42} className="h-2" />
+              <div className="flex justify-between text-sm"><span>Storage</span><span className="text-muted-foreground">18.6 GB / 50 GB</span></div>
+              <Progress value={37} className="h-2" />
             </div>
           </CardContent>
         </Card>
