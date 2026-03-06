@@ -136,7 +136,8 @@ export function WhiteLabelSettings() {
   const handleReset = async () => {
     if (!activeSubAccount) return;
     const defaultSettings: BrandingSettings = {
-      brand_name: "", accent_color: "", logo_url: "", support_email: "",
+      brand_name: "", accent_color: "", secondary_color: "", border_radius: "",
+      logo_url: "", logo_dark_url: "", support_email: "",
       font_family: "System", sidebar_tint: false, login_bg_color: "",
       terms_url: "", privacy_url: "", docs_url: "", custom_domain: "",
     };
