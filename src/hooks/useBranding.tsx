@@ -5,7 +5,10 @@ import logoDarkDefault from "@/assets/logo-dark.png";
 export interface BrandingContextValue {
   brandName: string;
   logoUrl: string;
+  logoDarkUrl: string;
   accentColor: string | null;
+  secondaryColor: string | null;
+  borderRadius: string | null;
   supportEmail: string | null;
   fontFamily: string | null;
   sidebarTint: boolean;
@@ -18,7 +21,10 @@ export interface BrandingContextValue {
 const defaults: BrandingContextValue = {
   brandName: "Black Box Agent",
   logoUrl: logoDarkDefault,
+  logoDarkUrl: logoDarkDefault,
   accentColor: null,
+  secondaryColor: null,
+  borderRadius: null,
   supportEmail: null,
   fontFamily: null,
   sidebarTint: false,
@@ -72,7 +78,10 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     return {
       brandName: s.brand_name || defaults.brandName,
       logoUrl: s.logo_url || defaults.logoUrl,
+      logoDarkUrl: s.logo_dark_url || s.logo_url || defaults.logoDarkUrl,
       accentColor: s.accent_color || null,
+      secondaryColor: s.secondary_color || null,
+      borderRadius: s.border_radius || null,
       supportEmail: s.support_email || null,
       fontFamily: s.font_family || null,
       sidebarTint: !!s.sidebar_tint,
@@ -114,6 +123,36 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       ["--primary", "--primary-foreground", "--ring", "--sidebar-primary", "--sidebar-primary-foreground", "--primary-dark"].forEach(v => root.style.removeProperty(v));
     };
   }, [value.accentColor]);
+
+  // Inject secondary color
+  useEffect(() => {
+    const root = document.documentElement;
+    if (value.secondaryColor) {
+      const hsl = hexToHsl(value.secondaryColor);
+      if (hsl) {
+        root.style.setProperty("--secondary", hsl);
+        root.style.setProperty("--secondary-foreground", "0 0% 100%");
+      }
+    } else {
+      root.style.removeProperty("--secondary");
+      root.style.removeProperty("--secondary-foreground");
+    }
+    return () => {
+      root.style.removeProperty("--secondary");
+      root.style.removeProperty("--secondary-foreground");
+    };
+  }, [value.secondaryColor]);
+
+  // Inject border radius
+  useEffect(() => {
+    const root = document.documentElement;
+    if (value.borderRadius) {
+      root.style.setProperty("--radius", value.borderRadius);
+    } else {
+      root.style.removeProperty("--radius");
+    }
+    return () => { root.style.removeProperty("--radius"); };
+  }, [value.borderRadius]);
 
   // Sidebar tint injection
   useEffect(() => {

@@ -30,7 +30,10 @@ const brandingSchema = z.object({
 interface BrandingSettings {
   brand_name?: string;
   accent_color?: string;
+  secondary_color?: string;
+  border_radius?: string;
   logo_url?: string;
+  logo_dark_url?: string;
   support_email?: string;
   font_family?: string;
   sidebar_tint?: boolean;
@@ -42,6 +45,7 @@ interface BrandingSettings {
 }
 
 const FONT_OPTIONS = ["System", "Poppins", "Roboto", "Montserrat", "Raleway", "Open Sans", "Lato"];
+const RADIUS_OPTIONS = ["0rem", "0.25rem", "0.5rem", "0.75rem", "1rem", "1.5rem"];
 
 export function WhiteLabelSettings() {
   const { activeSubAccount, isAgencyOwner } = useSubAccount();
@@ -57,7 +61,10 @@ export function WhiteLabelSettings() {
       setSettings({
         brand_name: s.brand_name || "",
         accent_color: s.accent_color || "#6366f1",
+        secondary_color: s.secondary_color || "",
+        border_radius: s.border_radius || "",
         logo_url: s.logo_url || "",
+        logo_dark_url: s.logo_dark_url || "",
         support_email: s.support_email || "",
         font_family: s.font_family || "System",
         sidebar_tint: !!s.sidebar_tint,
@@ -129,13 +136,14 @@ export function WhiteLabelSettings() {
   const handleReset = async () => {
     if (!activeSubAccount) return;
     const defaultSettings: BrandingSettings = {
-      brand_name: "", accent_color: "", logo_url: "", support_email: "",
+      brand_name: "", accent_color: "", secondary_color: "", border_radius: "",
+      logo_url: "", logo_dark_url: "", support_email: "",
       font_family: "System", sidebar_tint: false, login_bg_color: "",
       terms_url: "", privacy_url: "", docs_url: "", custom_domain: "",
     };
     setSettings(defaultSettings);
     const currentSettings = (activeSubAccount.settings || {}) as Record<string, any>;
-    const { brand_name, accent_color, logo_url, support_email, font_family, sidebar_tint, login_bg_color, terms_url, privacy_url, docs_url, custom_domain, ...rest } = currentSettings;
+    const { brand_name, accent_color, secondary_color, border_radius, logo_url, logo_dark_url, support_email, font_family, sidebar_tint, login_bg_color, terms_url, privacy_url, docs_url, custom_domain, ...rest } = currentSettings;
     const { error } = await supabase
       .from("sub_accounts")
       .update({ settings: rest })
@@ -239,6 +247,32 @@ export function WhiteLabelSettings() {
               </label>
             </div>
           </Field>
+          <Field label="Dark Mode Logo">
+            <div className="flex gap-2 items-end">
+              <Input value={settings.logo_dark_url || ""} onChange={(e) => setSettings({ ...settings, logo_dark_url: e.target.value })} placeholder="https://... (optional dark variant)" className="flex-1" />
+              <label className="cursor-pointer">
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file || !activeSubAccount) return;
+                  setUploading(true);
+                  const ext = file.name.split(".").pop();
+                  const path = `${activeSubAccount.id}/logo-dark.${ext}`;
+                  const { error: upErr } = await supabase.storage.from("brand-assets").upload(path, file, { upsert: true });
+                  if (upErr) { toast.error("Upload failed: " + upErr.message); }
+                  else {
+                    const { data: pub } = supabase.storage.from("brand-assets").getPublicUrl(path);
+                    setSettings({ ...settings, logo_dark_url: pub.publicUrl });
+                    toast.success("Dark logo uploaded");
+                  }
+                  setUploading(false);
+                }} />
+                <Button variant="outline" size="sm" type="button" asChild disabled={uploading}>
+                  <span>{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}</span>
+                </Button>
+              </label>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">Optional logo for dark mode. Falls back to the main logo if not set.</p>
+          </Field>
           <Field label="Support Email" error={errors.support_email}>
             <Input type="email" value={settings.support_email || ""} onChange={(e) => setSettings({ ...settings, support_email: e.target.value })} placeholder="support@yourbrand.com" />
           </Field>
@@ -253,6 +287,21 @@ export function WhiteLabelSettings() {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {FONT_OPTIONS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Secondary Color">
+              <div className="flex gap-2">
+                <Input type="color" value={settings.secondary_color || "#1e1b4b"} onChange={(e) => setSettings({ ...settings, secondary_color: e.target.value })} className="w-12 h-9 p-1 cursor-pointer" />
+                <Input value={settings.secondary_color || ""} onChange={(e) => setSettings({ ...settings, secondary_color: e.target.value })} placeholder="#1e1b4b (optional)" className="flex-1" />
+              </div>
+            </Field>
+            <Field label="Border Radius">
+              <Select value={settings.border_radius || ""} onValueChange={(v) => setSettings({ ...settings, border_radius: v })}>
+                <SelectTrigger><SelectValue placeholder="Default" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Default</SelectItem>
+                  {RADIUS_OPTIONS.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
                 </SelectContent>
               </Select>
             </Field>
