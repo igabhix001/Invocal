@@ -9,11 +9,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { User, Shield, Bot, Calendar, CheckCircle, XCircle, Loader2, Bell, Webhook } from "lucide-react";
+import { User, Shield, Bot, Calendar, CheckCircle, XCircle, Loader2, Bell, Webhook, Paintbrush } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { NotificationSettings } from "@/components/settings/NotificationSettings";
 import { WebhookSettings } from "@/components/settings/WebhookSettings";
+import { WhiteLabelSettings } from "@/components/settings/WhiteLabelSettings";
 import { useAdmin } from "@/hooks/useAdmin";
+import { useSubAccount } from "@/hooks/useSubAccount";
 
 const Settings = () => {
   const { user, signOut } = useAuth();
