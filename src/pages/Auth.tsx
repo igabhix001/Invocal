@@ -14,6 +14,7 @@ interface AuthBranding {
   accent_color: string | null;
   logo_url: string | null;
   support_email: string | null;
+  login_bg_color?: string | null;
 }
 
 const passwordSchema = z
@@ -102,6 +103,10 @@ const Auth = () => {
   const displayLogo = branding?.logo_url || logoDark;
   const displayName = branding?.brand_name || "Black Box Agent";
 
+  // Login background color from branding or cached
+  const loginBgColor = branding?.login_bg_color || (getCachedBranding() as any)?.loginBgColor || null;
+  const loginBgStyle = loginBgColor ? { background: `linear-gradient(135deg, ${loginBgColor}, ${loginBgColor}dd)` } : undefined;
+
   const validatePassword = (val: string) => {
     const result = passwordSchema.safeParse(val);
     setPasswordErrors(result.success ? [] : result.error.issues.map((i) => i.message));
@@ -143,8 +148,8 @@ const Auth = () => {
 
   if (signupSuccess) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <div className="w-full max-w-md text-center space-y-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4" style={loginBgStyle}>
+      <div className="w-full max-w-md text-center space-y-4">
           <CheckCircle2 className="h-16 w-16 text-primary mx-auto" />
           <h1 className="text-2xl font-bold font-display">Check Your Email</h1>
           <p className="text-muted-foreground">
@@ -160,7 +165,7 @@ const Auth = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4" style={loginBgStyle}>
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <img src={displayLogo} alt={displayName} className="h-14 mx-auto mb-4 rounded-lg" />

@@ -1,4 +1,5 @@
 import { useBranding } from "@/hooks/useBranding";
+import { BrandedFooter } from "@/components/BrandedFooter";
 import {
   Phone,
   BarChart3,
@@ -211,6 +212,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="p-2 space-y-1">
+        <BrandedFooter collapsed={collapsed} className="pb-1" />
         <ThemeToggle collapsed={collapsed} />
         <Button
           variant="ghost"
