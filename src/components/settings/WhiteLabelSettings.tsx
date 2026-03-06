@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSubAccount } from "@/hooks/useSubAccount";
 import { supabase } from "@/integrations/supabase/client";
-import { Paintbrush, Save, Loader2, RotateCcw, Eye } from "lucide-react";
+import { Paintbrush, Save, Loader2, RotateCcw, Eye, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { hexToHsl } from "@/hooks/useBranding";
