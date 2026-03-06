@@ -174,12 +174,17 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarContent>
         {/* Brand */}
-        <div className={`flex items-center justify-center px-4 pt-5 pb-2`}>
+        <div className={`flex flex-col items-center justify-center px-4 pt-5 pb-2`}>
           <img
             src={logoUrl}
             alt="Logo"
             className={`object-contain rounded-lg ${collapsed ? "h-8 w-8" : "h-14 w-auto"}`}
           />
+          {!collapsed && (
+            <span className="mt-1.5 text-sm font-semibold text-foreground truncate max-w-[180px]">
+              {brandName}
+            </span>
+          )}
         </div>
 
         {/* Account Switcher */}

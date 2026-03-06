@@ -2,14 +2,22 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Bot, Mail, ArrowLeft } from "lucide-react";
+import { Mail, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "react-router-dom";
+import logoDark from "@/assets/logo-dark.png";
+import { getCachedBranding } from "@/hooks/useBranding";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+
+  const cached = getCachedBranding();
+  const displayLogo = cached?.logoUrl || logoDark;
+  const displayName = cached?.brandName || "Black Box Agent";
+  const loginBgColor = (cached as any)?.loginBgColor || null;
+  const loginBgStyle = loginBgColor ? { background: `linear-gradient(135deg, ${loginBgColor}, ${loginBgColor}dd)` } : undefined;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,15 +37,10 @@ const ForgotPassword = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4" style={loginBgStyle}>
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <Bot className="h-6 w-6 text-primary" />
-            <span className="text-sm font-medium tracking-wider uppercase text-muted-foreground">
-              AI Voice Agent
-            </span>
-          </div>
+          <img src={displayLogo} alt={displayName} className="h-14 mx-auto mb-4 rounded-lg" />
           <h1 className="text-3xl font-bold font-display mb-2">Reset Password</h1>
           <p className="text-muted-foreground">
             Enter your email and we'll send you a reset link
