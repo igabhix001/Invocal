@@ -178,7 +178,7 @@ export function AppSidebar() {
         {/* Brand */}
         <div className={`flex flex-col items-center justify-center px-4 pt-5 pb-2`}>
           <img
-            src={logoUrl}
+            src={currentLogo}
             alt="Logo"
             className={`object-contain rounded-lg ${collapsed ? "h-8 w-8" : "h-14 w-auto"}`}
           />
