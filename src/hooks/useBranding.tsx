@@ -21,7 +21,7 @@ const STORAGE_KEY = "whitelabel_branding";
 const BrandingContext = createContext<BrandingContextValue>(defaults);
 
 /** Convert hex color to HSL string (space-separated) for CSS variables */
-function hexToHsl(hex: string): string | null {
+export function hexToHsl(hex: string): string | null {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   if (!result) return null;
   let r = parseInt(result[1], 16) / 255;
@@ -40,6 +40,13 @@ function hexToHsl(hex: string): string | null {
     }
   }
   return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
+}
+
+/** Parse HSL string "H S% L%" into components */
+function parseHsl(hsl: string): { h: number; s: number; l: number } | null {
+  const m = hsl.match(/(\d+)\s+(\d+)%\s+(\d+)%/);
+  if (!m) return null;
+  return { h: parseInt(m[1]), s: parseInt(m[2]), l: parseInt(m[3]) };
 }
 
 export function BrandingProvider({ children }: { children: ReactNode }) {
@@ -68,24 +75,85 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     }
   }, [value]);
 
-  // Inject accent color as CSS custom property
+  // Inject accent color as CSS custom properties (primary, ring, sidebar-primary)
   useEffect(() => {
     const root = document.documentElement;
     if (value.accentColor) {
       const hsl = hexToHsl(value.accentColor);
       if (hsl) {
+        const parsed = parseHsl(hsl);
         root.style.setProperty("--primary", hsl);
         root.style.setProperty("--primary-foreground", "0 0% 100%");
+        root.style.setProperty("--ring", hsl);
+        root.style.setProperty("--sidebar-primary", hsl);
+        root.style.setProperty("--sidebar-primary-foreground", "0 0% 100%");
+
+        // Dark-mode variant: lighter version for dark backgrounds
+        if (parsed) {
+          const darkL = Math.min(parsed.l + 15, 80);
+          const darkHsl = `${parsed.h} ${parsed.s}% ${darkL}%`;
+          root.style.setProperty("--primary-dark", darkHsl);
+        }
       }
     } else {
       root.style.removeProperty("--primary");
       root.style.removeProperty("--primary-foreground");
+      root.style.removeProperty("--ring");
+      root.style.removeProperty("--sidebar-primary");
+      root.style.removeProperty("--sidebar-primary-foreground");
+      root.style.removeProperty("--primary-dark");
     }
     return () => {
       root.style.removeProperty("--primary");
       root.style.removeProperty("--primary-foreground");
+      root.style.removeProperty("--ring");
+      root.style.removeProperty("--sidebar-primary");
+      root.style.removeProperty("--sidebar-primary-foreground");
+      root.style.removeProperty("--primary-dark");
     };
   }, [value.accentColor]);
+
+  // Dynamic favicon injection
+  useEffect(() => {
+    if (value.logoUrl && value.logoUrl !== defaults.logoUrl) {
+      let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
+      if (!link) {
+        link = document.createElement("link");
+        link.rel = "icon";
+        document.head.appendChild(link);
+      }
+      link.href = value.logoUrl;
+      link.type = "image/png";
+    } else {
+      // Restore default favicon
+      const link = document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
+      if (link) link.href = "/favicon.ico";
+    }
+  }, [value.logoUrl]);
+
+  // Dynamic meta tags (title, OG)
+  useEffect(() => {
+    const name = value.brandName;
+    // Update OG meta tags
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) ogTitle.setAttribute("content", `${name} — AI Outbound Call Center`);
+    const twitterTitle = document.querySelector('meta[name="twitter:title"]');
+    if (twitterTitle) twitterTitle.setAttribute("content", `${name} — AI Outbound Call Center`);
+    const ogDesc = document.querySelector('meta[property="og:description"]');
+    if (ogDesc) ogDesc.setAttribute("content", `Automate calls, manage leads, and scale your sales with ${name}.`);
+    const twitterDesc = document.querySelector('meta[name="twitter:description"]');
+    if (twitterDesc) twitterDesc.setAttribute("content", `Automate calls, manage leads, and scale your sales with ${name}.`);
+    // JSON-LD
+    const jsonLd = document.querySelector('script[type="application/ld+json"]');
+    if (jsonLd) {
+      try {
+        const data = JSON.parse(jsonLd.textContent || "{}");
+        data.name = name;
+        data.description = `${name} — AI-powered outbound call center platform.`;
+        jsonLd.textContent = JSON.stringify(data);
+      } catch {}
+    }
+  }, [value.brandName]);
 
   return (
     <BrandingContext.Provider value={value}>
