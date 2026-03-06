@@ -65,6 +65,7 @@ export function WhiteLabelSettings() {
         terms_url: s.terms_url || "",
         privacy_url: s.privacy_url || "",
         docs_url: s.docs_url || "",
+        custom_domain: s.custom_domain || "",
       });
     }
   }, [activeSubAccount]);
