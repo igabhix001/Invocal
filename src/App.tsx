@@ -89,12 +89,6 @@ const queryClient = new QueryClient({
 
 const PageFallback = () => <LoadingSplash />;
 
-const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { user, loading } = useAuth();
-  if (loading) return <PageFallback />;
-  if (!user) return <Navigate to="/auth" replace />;
-  return <>{children}</>;
-};
 
 const AuthRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
