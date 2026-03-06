@@ -20,7 +20,7 @@ serve(async (req) => {
       );
     }
 
-    const { to_email, to_name, subject, body, template_id } = await req.json();
+    const { to_email, to_name, subject, body, template_id, brand_name, support_email } = await req.json();
 
     if (!to_email || !subject || !body) {
       return new Response(JSON.stringify({ error: "Missing to_email, subject, or body" }), {

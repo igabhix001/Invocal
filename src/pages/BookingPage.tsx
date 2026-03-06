@@ -171,10 +171,15 @@ const BookingPage = () => {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <Card className="w-full max-w-2xl">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Calendar className="h-5 w-5 text-primary" />
-            Book an Appointment
-          </CardTitle>
+          <div className="flex items-center gap-3 mb-1">
+            {branding?.logo_url && (
+              <img src={branding.logo_url} alt={brandName} className="h-8 w-8 rounded-lg object-contain" />
+            )}
+            <CardTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-primary" />
+              {brandName}
+            </CardTitle>
+          </div>
           <p className="text-sm text-muted-foreground">Select a date and time for your {SLOT_DURATION}-minute appointment</p>
         </CardHeader>
         <CardContent className="space-y-6">
