@@ -10,6 +10,13 @@ import { Calendar, Clock, CheckCircle2, ChevronLeft, ChevronRight } from "lucide
 import { format, addDays } from "date-fns";
 import { toast } from "sonner";
 
+interface BookingBranding {
+  brand_name: string | null;
+  logo_url: string | null;
+  accent_color: string | null;
+  support_email: string | null;
+}
+
 const SLOT_DURATION = 30;
 
 const BookingPage = () => {
