@@ -54,7 +54,8 @@ export const useNotifications = () => {
           // Browser push notification
           const n = payload.new as AppNotification;
           if (Notification.permission === "granted") {
-            new Notification(n.title, { body: n.body || undefined, icon: "/favicon.ico" });
+            const brandIcon = getCachedBranding()?.logoUrl || "/favicon.ico";
+            new Notification(n.title, { body: n.body || undefined, icon: brandIcon });
           }
         }
       )
