@@ -15,29 +15,29 @@ const invoices = [
 
 const plans = [
   {
-    name: "Starter",
-    price: "$97",
-    minuteRate: "$0.12",
-    included: "500 mins",
-    seats: 3,
-    features: ["3 Team Seats", "500 Included Minutes", "$0.12/min overage", "2 GB Storage", "Basic Analytics"],
-  },
-  {
-    name: "Business",
-    price: "$297",
+    name: "Growth",
+    price: "$497",
     minuteRate: "$0.09",
     included: "2,000 mins",
-    seats: 10,
-    features: ["10 Team Seats", "2,000 Included Minutes", "$0.09/min overage", "10 GB Storage", "Full AI + SMS", "Call Coaching"],
+    seats: 5,
+    features: ["5 Team Seats", "2,000 Included Minutes", "$0.09/min overage", "10 GB Storage", "AI Call Summaries", "Basic Analytics"],
+  },
+  {
+    name: "Scale",
+    price: "$1,497",
+    minuteRate: "$0.06",
+    included: "10,000 mins",
+    seats: 25,
+    features: ["25 Team Seats", "10,000 Included Minutes", "$0.06/min overage", "50 GB Storage", "Full AI + SMS", "Call Coaching", "Conversation Intelligence"],
     current: true,
   },
   {
-    name: "Agency",
-    price: "$597",
-    minuteRate: "$0.06",
-    included: "10,000 mins",
-    seats: 50,
-    features: ["50 Team Seats", "10,000 Included Minutes", "$0.06/min overage", "50 GB Storage", "White-Label Branding", "Sub-Accounts", "Priority Support"],
+    name: "Enterprise",
+    price: "$4,997",
+    minuteRate: "$0.03",
+    included: "50,000 mins",
+    seats: 100,
+    features: ["Unlimited Seats", "50,000 Included Minutes", "$0.03/min overage", "Unlimited Storage", "White-Label Branding", "Sub-Accounts", "Dedicated Success Manager", "Custom Integrations"],
   },
 ];
 
