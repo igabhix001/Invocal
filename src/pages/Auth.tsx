@@ -102,6 +102,10 @@ const Auth = () => {
   const displayLogo = branding?.logo_url || logoDark;
   const displayName = branding?.brand_name || "Black Box Agent";
 
+  // Login background color from branding or cached
+  const loginBgColor = branding?.login_bg_color || (getCachedBranding() as any)?.loginBgColor || null;
+  const loginBgStyle = loginBgColor ? { background: `linear-gradient(135deg, ${loginBgColor}, ${loginBgColor}dd)` } : undefined;
+
   const validatePassword = (val: string) => {
     const result = passwordSchema.safeParse(val);
     setPasswordErrors(result.success ? [] : result.error.issues.map((i) => i.message));
