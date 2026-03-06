@@ -61,7 +61,10 @@ export function WhiteLabelSettings() {
       setSettings({
         brand_name: s.brand_name || "",
         accent_color: s.accent_color || "#6366f1",
+        secondary_color: s.secondary_color || "",
+        border_radius: s.border_radius || "",
         logo_url: s.logo_url || "",
+        logo_dark_url: s.logo_dark_url || "",
         support_email: s.support_email || "",
         font_family: s.font_family || "System",
         sidebar_tint: !!s.sidebar_tint,
