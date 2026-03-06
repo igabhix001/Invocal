@@ -24,27 +24,52 @@ Deno.serve(async (req) => {
 
     const url = new URL(req.url);
     const accountId = url.searchParams.get("account_id");
-
-    // Validate account_id is a UUID to prevent injection
-    if (!accountId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId)) {
-      return new Response(
-        JSON.stringify({ error: "Valid account_id (UUID) is required" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+    const hostname = url.searchParams.get("hostname");
 
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { data, error } = await supabase
-      .from("sub_accounts")
-      .select("settings, name")
-      .eq("id", accountId)
-      .single();
+    let data: any = null;
 
-    if (error || !data) {
+    // Priority 1: lookup by account_id (UUID)
+    if (accountId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId)) {
+        return new Response(
+          JSON.stringify({ error: "Valid account_id (UUID) is required" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const result = await supabase
+        .from("sub_accounts")
+        .select("settings, name")
+        .eq("id", accountId)
+        .single();
+      if (!result.error) data = result.data;
+    }
+    // Priority 2: lookup by hostname (custom_domain in settings JSON)
+    else if (hostname) {
+      // Sanitize hostname: only allow valid domain characters
+      const cleanHostname = hostname.toLowerCase().replace(/[^a-z0-9.\-]/g, "");
+      if (cleanHostname && cleanHostname.length <= 253) {
+        const result = await supabase
+          .from("sub_accounts")
+          .select("settings, name")
+          .eq("status", "active");
+
+        if (!result.error && result.data) {
+          // Find the sub-account whose settings.custom_domain matches the hostname
+          data = result.data.find((row: any) => {
+            const s = row.settings as Record<string, any> | null;
+            if (!s?.custom_domain) return false;
+            return s.custom_domain.toLowerCase() === cleanHostname;
+          }) || null;
+        }
+      }
+    }
+
+    if (!data) {
       return new Response(
         JSON.stringify({ error: "Account not found" }),
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -67,6 +92,13 @@ Deno.serve(async (req) => {
         : null,
       logo_url: logoUrl,
       support_email: settings.support_email || null,
+      login_bg_color: settings.login_bg_color && /^#[0-9a-fA-F]{6}$/.test(settings.login_bg_color)
+        ? settings.login_bg_color
+        : null,
+      font_family: settings.font_family || null,
+      terms_url: settings.terms_url || null,
+      privacy_url: settings.privacy_url || null,
+      docs_url: settings.docs_url || null,
     };
 
     return new Response(JSON.stringify(branding), {

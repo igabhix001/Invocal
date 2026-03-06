@@ -24,6 +24,7 @@ const brandingSchema = z.object({
   terms_url: optionalUrl,
   privacy_url: optionalUrl,
   docs_url: optionalUrl,
+  custom_domain: z.string().regex(/^[a-z0-9][a-z0-9.\-]*\.[a-z]{2,}$/i, "Must be a valid domain (e.g. app.yourbrand.com)").optional().or(z.literal("")),
 });
 
 interface BrandingSettings {
@@ -37,6 +38,7 @@ interface BrandingSettings {
   terms_url?: string;
   privacy_url?: string;
   docs_url?: string;
+  custom_domain?: string;
 }
 
 const FONT_OPTIONS = ["System", "Poppins", "Roboto", "Montserrat", "Raleway", "Open Sans", "Lato"];
@@ -63,6 +65,7 @@ export function WhiteLabelSettings() {
         terms_url: s.terms_url || "",
         privacy_url: s.privacy_url || "",
         docs_url: s.docs_url || "",
+        custom_domain: s.custom_domain || "",
       });
     }
   }, [activeSubAccount]);
@@ -77,6 +80,7 @@ export function WhiteLabelSettings() {
       terms_url: settings.terms_url || undefined,
       privacy_url: settings.privacy_url || undefined,
       docs_url: settings.docs_url || undefined,
+      custom_domain: settings.custom_domain || undefined,
     });
     if (result.success) {
       setErrors({});
@@ -127,11 +131,11 @@ export function WhiteLabelSettings() {
     const defaultSettings: BrandingSettings = {
       brand_name: "", accent_color: "", logo_url: "", support_email: "",
       font_family: "System", sidebar_tint: false, login_bg_color: "",
-      terms_url: "", privacy_url: "", docs_url: "",
+      terms_url: "", privacy_url: "", docs_url: "", custom_domain: "",
     };
     setSettings(defaultSettings);
     const currentSettings = (activeSubAccount.settings || {}) as Record<string, any>;
-    const { brand_name, accent_color, logo_url, support_email, font_family, sidebar_tint, login_bg_color, terms_url, privacy_url, docs_url, ...rest } = currentSettings;
+    const { brand_name, accent_color, logo_url, support_email, font_family, sidebar_tint, login_bg_color, terms_url, privacy_url, docs_url, custom_domain, ...rest } = currentSettings;
     const { error } = await supabase
       .from("sub_accounts")
       .update({ settings: rest })
@@ -259,6 +263,19 @@ export function WhiteLabelSettings() {
             </Field>
             <Field label="Help / Docs URL" error={errors.docs_url}>
               <Input value={settings.docs_url || ""} onChange={(e) => setSettings({ ...settings, docs_url: e.target.value })} placeholder="https://docs.yourbrand.com" />
+            </Field>
+          </div>
+        </div>
+
+        {/* Custom Domain */}
+        <div>
+          <h4 className="text-sm font-medium mb-3">Custom Domain</h4>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Custom Domain" error={errors.custom_domain}>
+              <Input value={settings.custom_domain || ""} onChange={(e) => setSettings({ ...settings, custom_domain: e.target.value.toLowerCase() })} placeholder="app.yourbrand.com" />
+              <p className="text-xs text-muted-foreground mt-1">
+                When users visit this domain, the login page will auto-apply your branding. Configure DNS separately in project settings.
+              </p>
             </Field>
           </div>
         </div>

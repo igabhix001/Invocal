@@ -56,23 +56,37 @@ const Auth = () => {
   const [passwordErrors, setPasswordErrors] = useState<string[]>([]);
   const [branding, setBranding] = useState<AuthBranding | null>(null);
 
-  // Load branding: URL param first, then localStorage fallback
+  // Load branding: URL param → hostname detection → localStorage fallback
   useEffect(() => {
     const accountId = searchParams.get("account");
+    const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+    const baseUrl = `https://${projectId}.supabase.co/functions/v1/get-branding`;
 
     if (accountId) {
-      // Fetch branding from edge function
-      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-      fetch(
-        `https://${projectId}.supabase.co/functions/v1/get-branding?account_id=${accountId}`
-      )
+      // Fetch branding by account ID
+      fetch(`${baseUrl}?account_id=${accountId}`)
         .then((r) => r.json())
-        .then((data) => {
-          if (data && !data.error) setBranding(data);
-        })
+        .then((data) => { if (data && !data.error) setBranding(data); })
         .catch(() => {});
     } else {
-      // Fall back to cached branding from last session
+      // Try hostname-based detection for custom domains
+      const hostname = window.location.hostname;
+      const isDefaultDomain = hostname.endsWith(".lovable.app") || hostname === "localhost" || hostname === "127.0.0.1";
+
+      if (!isDefaultDomain) {
+        fetch(`${baseUrl}?hostname=${encodeURIComponent(hostname)}`)
+          .then((r) => r.json())
+          .then((data) => { if (data && !data.error) setBranding(data); })
+          .catch(() => {
+            // Fall back to cached branding
+            applyCache();
+          });
+      } else {
+        applyCache();
+      }
+    }
+
+    function applyCache() {
       const cached = getCachedBranding();
       if (cached) {
         setBranding({
@@ -80,6 +94,7 @@ const Auth = () => {
           accent_color: cached.accentColor || null,
           logo_url: cached.logoUrl || null,
           support_email: cached.supportEmail || null,
+          login_bg_color: (cached as any).loginBgColor || null,
         });
       }
     }
