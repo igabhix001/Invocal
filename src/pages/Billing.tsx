@@ -7,10 +7,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CreditCard, Download, Check } from "lucide-react";
 
 const invoices = [
-  { id: "INV-2026-003", date: "Mar 1, 2026", amount: "$297.00", status: "Paid" },
-  { id: "INV-2026-002", date: "Feb 1, 2026", amount: "$297.00", status: "Paid" },
-  { id: "INV-2026-001", date: "Jan 1, 2026", amount: "$249.00", status: "Paid" },
-  { id: "INV-2025-012", date: "Dec 1, 2025", amount: "$249.00", status: "Paid" },
+  { id: "INV-2026-003", date: "Mar 1, 2026", amount: "$1,497.00", status: "Paid" },
+  { id: "INV-2026-002", date: "Feb 1, 2026", amount: "$1,497.00", status: "Paid" },
+  { id: "INV-2026-001", date: "Jan 1, 2026", amount: "$1,497.00", status: "Paid" },
+  { id: "INV-2025-012", date: "Dec 1, 2025", amount: "$997.00", status: "Paid" },
 ];
 
 const plans = [
