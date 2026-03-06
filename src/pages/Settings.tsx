@@ -9,15 +9,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { User, Shield, Bot, Calendar, CheckCircle, XCircle, Loader2, Bell, Webhook } from "lucide-react";
+import { User, Shield, Bot, Calendar, CheckCircle, XCircle, Loader2, Bell, Webhook, Paintbrush } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { NotificationSettings } from "@/components/settings/NotificationSettings";
 import { WebhookSettings } from "@/components/settings/WebhookSettings";
+import { WhiteLabelSettings } from "@/components/settings/WhiteLabelSettings";
 import { useAdmin } from "@/hooks/useAdmin";
+import { useSubAccount } from "@/hooks/useSubAccount";
 
 const Settings = () => {
   const { user, signOut } = useAuth();
   const { isAdmin } = useAdmin();
+  const { isAgencyOwner } = useSubAccount();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [fullName, setFullName] = useState("");
@@ -126,6 +129,7 @@ const Settings = () => {
               <TabsTrigger value="notifications"><Bell className="h-3.5 w-3.5 mr-1" />Notifications</TabsTrigger>
               <TabsTrigger value="integrations"><Bot className="h-3.5 w-3.5 mr-1" />Integrations</TabsTrigger>
               {isAdmin && <TabsTrigger value="webhooks"><Webhook className="h-3.5 w-3.5 mr-1" />Webhooks</TabsTrigger>}
+              {isAgencyOwner && <TabsTrigger value="whitelabel"><Paintbrush className="h-3.5 w-3.5 mr-1" />White-Label</TabsTrigger>}
             </TabsList>
 
             <TabsContent value="profile" className="space-y-6 mt-4">
@@ -232,6 +236,12 @@ const Settings = () => {
             {isAdmin && (
               <TabsContent value="webhooks" className="mt-4">
                 <WebhookSettings />
+              </TabsContent>
+            )}
+
+            {isAgencyOwner && (
+              <TabsContent value="whitelabel" className="mt-4">
+                <WhiteLabelSettings />
               </TabsContent>
             )}
           </Tabs>
