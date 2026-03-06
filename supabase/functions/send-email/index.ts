@@ -43,11 +43,11 @@ serve(async (req) => {
         messages: [
           {
             role: "system",
-            content: "You are an email formatter. Convert the given plain text email body into clean, professional HTML email markup. Keep it simple with inline styles. Return ONLY the HTML, no explanations.",
+            content: "You are an email formatter. Convert the given plain text email body into clean, professional HTML email markup. Keep it simple with inline styles. Include any provided brand name in the header and support email in the footer. Return ONLY the HTML, no explanations.",
           },
           {
             role: "user",
-            content: `Format this email body as HTML:\n\nTo: ${to_name || to_email}\nSubject: ${subject}\n\n${body}`,
+            content: `Format this email body as HTML:\n\nBrand: ${brand_name || "Black Box Agent"}\nTo: ${to_name || to_email}\nSubject: ${subject}\nSupport Email: ${support_email || ""}\n\n${body}`,
           },
         ],
       }),
