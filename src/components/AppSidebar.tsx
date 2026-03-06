@@ -135,7 +135,9 @@ export function AppSidebar() {
   const { isAdmin } = useAdmin();
   const { signOut } = useAuth();
   const { agency, isAgencyOwner } = useSubAccount();
-  const { logoUrl, brandName } = useBranding();
+  const { logoUrl, logoDarkUrl, brandName } = useBranding();
+  const { theme } = useTheme();
+  const currentLogo = theme === "dark" ? logoDarkUrl : logoUrl;
 
   const sections: NavSection[] = [];
 
