@@ -133,7 +133,10 @@ const App = () => (
               <CommandPalette />
               <OnboardingWizard />
             </Suspense>
-            <Suspense fallback={<PageFallback />}>
+            <Suspense fallback={<PageFallbackInline />}>
+              <Suspense fallback={<PageFallbackInline />}><PageFallback /></Suspense>
+            </Suspense>
+            <Suspense fallback={<PageFallbackInline />}>
               <Routes>
                 <Route path="/auth" element={<AuthRoute><Auth /></AuthRoute>} />
                 <Route path="/verify-email" element={<VerifyEmail />} />
