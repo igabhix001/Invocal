@@ -247,6 +247,32 @@ export function WhiteLabelSettings() {
               </label>
             </div>
           </Field>
+          <Field label="Dark Mode Logo">
+            <div className="flex gap-2 items-end">
+              <Input value={settings.logo_dark_url || ""} onChange={(e) => setSettings({ ...settings, logo_dark_url: e.target.value })} placeholder="https://... (optional dark variant)" className="flex-1" />
+              <label className="cursor-pointer">
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file || !activeSubAccount) return;
+                  setUploading(true);
+                  const ext = file.name.split(".").pop();
+                  const path = `${activeSubAccount.id}/logo-dark.${ext}`;
+                  const { error: upErr } = await supabase.storage.from("brand-assets").upload(path, file, { upsert: true });
+                  if (upErr) { toast.error("Upload failed: " + upErr.message); }
+                  else {
+                    const { data: pub } = supabase.storage.from("brand-assets").getPublicUrl(path);
+                    setSettings({ ...settings, logo_dark_url: pub.publicUrl });
+                    toast.success("Dark logo uploaded");
+                  }
+                  setUploading(false);
+                }} />
+                <Button variant="outline" size="sm" type="button" asChild disabled={uploading}>
+                  <span>{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}</span>
+                </Button>
+              </label>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">Optional logo for dark mode. Falls back to the main logo if not set.</p>
+          </Field>
           <Field label="Support Email" error={errors.support_email}>
             <Input type="email" value={settings.support_email || ""} onChange={(e) => setSettings({ ...settings, support_email: e.target.value })} placeholder="support@yourbrand.com" />
           </Field>
