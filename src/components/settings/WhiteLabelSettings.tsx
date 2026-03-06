@@ -3,6 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useSubAccount } from "@/hooks/useSubAccount";
 import { supabase } from "@/integrations/supabase/client";
 import { Paintbrush, Save, Loader2, RotateCcw, Eye, Upload } from "lucide-react";
@@ -10,11 +12,18 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { hexToHsl } from "@/hooks/useBranding";
 
+const optionalUrl = z.string().url("Must be a valid URL").optional().or(z.literal(""));
+const optionalHex = z.string().regex(/^#([0-9a-fA-F]{6})$/, "Must be a valid hex color (#RRGGBB)").optional().or(z.literal(""));
+
 const brandingSchema = z.object({
   brand_name: z.string().max(60, "Brand name must be under 60 characters").optional().or(z.literal("")),
-  accent_color: z.string().regex(/^#([0-9a-fA-F]{6})$/, "Must be a valid hex color (#RRGGBB)").optional().or(z.literal("")),
-  logo_url: z.string().url("Must be a valid URL").optional().or(z.literal("")),
+  accent_color: optionalHex,
+  logo_url: optionalUrl,
   support_email: z.string().email("Must be a valid email").optional().or(z.literal("")),
+  login_bg_color: optionalHex,
+  terms_url: optionalUrl,
+  privacy_url: optionalUrl,
+  docs_url: optionalUrl,
 });
 
 interface BrandingSettings {
@@ -22,7 +31,15 @@ interface BrandingSettings {
   accent_color?: string;
   logo_url?: string;
   support_email?: string;
+  font_family?: string;
+  sidebar_tint?: boolean;
+  login_bg_color?: string;
+  terms_url?: string;
+  privacy_url?: string;
+  docs_url?: string;
 }
+
+const FONT_OPTIONS = ["System", "Poppins", "Roboto", "Montserrat", "Raleway", "Open Sans", "Lato"];
 
 export function WhiteLabelSettings() {
   const { activeSubAccount, isAgencyOwner } = useSubAccount();
@@ -40,6 +57,12 @@ export function WhiteLabelSettings() {
         accent_color: s.accent_color || "#6366f1",
         logo_url: s.logo_url || "",
         support_email: s.support_email || "",
+        font_family: s.font_family || "System",
+        sidebar_tint: !!s.sidebar_tint,
+        login_bg_color: s.login_bg_color || "",
+        terms_url: s.terms_url || "",
+        privacy_url: s.privacy_url || "",
+        docs_url: s.docs_url || "",
       });
     }
   }, [activeSubAccount]);
@@ -50,6 +73,10 @@ export function WhiteLabelSettings() {
       accent_color: settings.accent_color || undefined,
       logo_url: settings.logo_url || undefined,
       support_email: settings.support_email || undefined,
+      login_bg_color: settings.login_bg_color || undefined,
+      terms_url: settings.terms_url || undefined,
+      privacy_url: settings.privacy_url || undefined,
+      docs_url: settings.docs_url || undefined,
     });
     if (result.success) {
       setErrors({});
@@ -71,7 +98,6 @@ export function WhiteLabelSettings() {
       return;
     }
     setSaving(true);
-    // Sanitize logo_url: only allow http(s) URLs
     const sanitized = { ...settings };
     if (sanitized.logo_url && !/^https?:\/\//i.test(sanitized.logo_url)) {
       toast.error("Logo URL must start with http:// or https://");
@@ -87,7 +113,6 @@ export function WhiteLabelSettings() {
       toast.error("Failed to save branding");
     } else {
       toast.success("Branding saved");
-      // Audit log
       supabase.from("audit_logs").insert({
         action: "branding_updated",
         target: activeSubAccount.id,
@@ -99,10 +124,14 @@ export function WhiteLabelSettings() {
 
   const handleReset = async () => {
     if (!activeSubAccount) return;
-    const defaults = { brand_name: "", accent_color: "", logo_url: "", support_email: "" };
-    setSettings(defaults);
+    const defaultSettings: BrandingSettings = {
+      brand_name: "", accent_color: "", logo_url: "", support_email: "",
+      font_family: "System", sidebar_tint: false, login_bg_color: "",
+      terms_url: "", privacy_url: "", docs_url: "",
+    };
+    setSettings(defaultSettings);
     const currentSettings = (activeSubAccount.settings || {}) as Record<string, any>;
-    const { brand_name, accent_color, logo_url, support_email, ...rest } = currentSettings;
+    const { brand_name, accent_color, logo_url, support_email, font_family, sidebar_tint, login_bg_color, terms_url, privacy_url, docs_url, ...rest } = currentSettings;
     const { error } = await supabase
       .from("sub_accounts")
       .update({ settings: rest })
@@ -125,6 +154,14 @@ export function WhiteLabelSettings() {
     ? settings.accent_color
     : "#6366f1";
 
+  const Field = ({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) => (
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      {children}
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
+  );
+
   return (
     <Card>
       <CardHeader>
@@ -136,90 +173,97 @@ export function WhiteLabelSettings() {
           </div>
         </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-6">
+        {/* Core Branding */}
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label>Brand Name</Label>
+          <Field label="Brand Name" error={errors.brand_name}>
             <Input
               value={settings.brand_name || ""}
               onChange={(e) => setSettings({ ...settings, brand_name: e.target.value })}
               placeholder="Your Brand"
             />
-            {errors.brand_name && <p className="text-xs text-destructive">{errors.brand_name}</p>}
-          </div>
-          <div className="space-y-2">
-            <Label>Accent Color</Label>
+          </Field>
+          <Field label="Accent Color" error={errors.accent_color}>
             <div className="flex gap-2">
-              <Input
-                type="color"
-                value={previewAccent}
-                onChange={(e) => setSettings({ ...settings, accent_color: e.target.value })}
-                className="w-12 h-9 p-1 cursor-pointer"
-              />
-              <Input
-                value={settings.accent_color || "#6366f1"}
-                onChange={(e) => setSettings({ ...settings, accent_color: e.target.value })}
-                placeholder="#6366f1"
-                className="flex-1"
-              />
+              <Input type="color" value={previewAccent} onChange={(e) => setSettings({ ...settings, accent_color: e.target.value })} className="w-12 h-9 p-1 cursor-pointer" />
+              <Input value={settings.accent_color || "#6366f1"} onChange={(e) => setSettings({ ...settings, accent_color: e.target.value })} placeholder="#6366f1" className="flex-1" />
             </div>
-            {errors.accent_color && <p className="text-xs text-destructive">{errors.accent_color}</p>}
-          </div>
-          <div className="space-y-2">
-            <Label>Logo</Label>
+          </Field>
+          <Field label="Logo" error={errors.logo_url}>
             <div className="flex gap-2 items-end">
-              <Input
-                value={settings.logo_url || ""}
-                onChange={(e) => setSettings({ ...settings, logo_url: e.target.value })}
-                placeholder="https://... or upload below"
-                className="flex-1"
-              />
+              <Input value={settings.logo_url || ""} onChange={(e) => setSettings({ ...settings, logo_url: e.target.value })} placeholder="https://... or upload" className="flex-1" />
               <label className="cursor-pointer">
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file || !activeSubAccount) return;
-                    setUploading(true);
-                    const ext = file.name.split(".").pop();
-                    const path = `${activeSubAccount.id}/logo.${ext}`;
-                    const { error: upErr } = await supabase.storage
-                      .from("brand-assets")
-                      .upload(path, file, { upsert: true });
-                    if (upErr) {
-                      toast.error("Upload failed: " + upErr.message);
-                    } else {
-                      const { data: pub } = supabase.storage.from("brand-assets").getPublicUrl(path);
-                      setSettings({ ...settings, logo_url: pub.publicUrl });
-                      toast.success("Logo uploaded");
-                    }
-                    setUploading(false);
-                  }}
-                />
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file || !activeSubAccount) return;
+                  setUploading(true);
+                  const ext = file.name.split(".").pop();
+                  const path = `${activeSubAccount.id}/logo.${ext}`;
+                  const { error: upErr } = await supabase.storage.from("brand-assets").upload(path, file, { upsert: true });
+                  if (upErr) { toast.error("Upload failed: " + upErr.message); }
+                  else {
+                    const { data: pub } = supabase.storage.from("brand-assets").getPublicUrl(path);
+                    setSettings({ ...settings, logo_url: pub.publicUrl });
+                    toast.success("Logo uploaded");
+                  }
+                  setUploading(false);
+                }} />
                 <Button variant="outline" size="sm" type="button" asChild disabled={uploading}>
-                  <span>
-                    {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                  </span>
+                  <span>{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}</span>
                 </Button>
               </label>
             </div>
-            {errors.logo_url && <p className="text-xs text-destructive">{errors.logo_url}</p>}
-          </div>
-          <div className="space-y-2">
-            <Label>Support Email</Label>
-            <Input
-              type="email"
-              value={settings.support_email || ""}
-              onChange={(e) => setSettings({ ...settings, support_email: e.target.value })}
-              placeholder="support@yourbrand.com"
-            />
-            {errors.support_email && <p className="text-xs text-destructive">{errors.support_email}</p>}
+          </Field>
+          <Field label="Support Email" error={errors.support_email}>
+            <Input type="email" value={settings.support_email || ""} onChange={(e) => setSettings({ ...settings, support_email: e.target.value })} placeholder="support@yourbrand.com" />
+          </Field>
+        </div>
+
+        {/* Theme & Appearance */}
+        <div>
+          <h4 className="text-sm font-medium mb-3">Theme & Appearance</h4>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Font Family">
+              <Select value={settings.font_family || "System"} onValueChange={(v) => setSettings({ ...settings, font_family: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {FONT_OPTIONS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Login Background Color" error={errors.login_bg_color}>
+              <div className="flex gap-2">
+                <Input type="color" value={settings.login_bg_color || "#09090b"} onChange={(e) => setSettings({ ...settings, login_bg_color: e.target.value })} className="w-12 h-9 p-1 cursor-pointer" />
+                <Input value={settings.login_bg_color || ""} onChange={(e) => setSettings({ ...settings, login_bg_color: e.target.value })} placeholder="#09090b" className="flex-1" />
+              </div>
+            </Field>
+            <div className="flex items-center justify-between sm:col-span-2">
+              <div>
+                <Label>Sidebar Brand Tint</Label>
+                <p className="text-xs text-muted-foreground">Tint sidebar background with accent color</p>
+              </div>
+              <Switch checked={!!settings.sidebar_tint} onCheckedChange={(v) => setSettings({ ...settings, sidebar_tint: v })} />
+            </div>
           </div>
         </div>
 
-        {/* Live Preview */}
+        {/* Links */}
+        <div>
+          <h4 className="text-sm font-medium mb-3">Legal & Help Links</h4>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Terms of Service URL" error={errors.terms_url}>
+              <Input value={settings.terms_url || ""} onChange={(e) => setSettings({ ...settings, terms_url: e.target.value })} placeholder="https://yourbrand.com/terms" />
+            </Field>
+            <Field label="Privacy Policy URL" error={errors.privacy_url}>
+              <Input value={settings.privacy_url || ""} onChange={(e) => setSettings({ ...settings, privacy_url: e.target.value })} placeholder="https://yourbrand.com/privacy" />
+            </Field>
+            <Field label="Help / Docs URL" error={errors.docs_url}>
+              <Input value={settings.docs_url || ""} onChange={(e) => setSettings({ ...settings, docs_url: e.target.value })} placeholder="https://docs.yourbrand.com" />
+            </Field>
+          </div>
+        </div>
+
+        {/* Preview */}
         <Button variant="outline" size="sm" onClick={() => setShowPreview(!showPreview)}>
           <Eye className="h-4 w-4 mr-1" />
           {showPreview ? "Hide Preview" : "Show Preview"}
@@ -231,31 +275,25 @@ export function WhiteLabelSettings() {
               <p className="text-xs text-muted-foreground mb-3">Live Preview</p>
               <div className="flex items-center gap-3 mb-3">
                 {settings.logo_url ? (
-                  <img
-                    src={settings.logo_url}
-                    alt="Logo preview"
-                    className="h-10 w-10 rounded-lg object-contain bg-muted"
-                    onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-                  />
+                  <img src={settings.logo_url} alt="Logo preview" className="h-10 w-10 rounded-lg object-contain bg-muted" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                 ) : (
                   <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center text-xs text-muted-foreground">Logo</div>
                 )}
-                <span className="font-semibold text-lg">{settings.brand_name || "Your Brand"}</span>
+                <span className="font-semibold text-lg" style={{ fontFamily: settings.font_family && settings.font_family !== "System" ? `"${settings.font_family}", sans-serif` : undefined }}>
+                  {settings.brand_name || "Your Brand"}
+                </span>
               </div>
               <div className="flex gap-2 items-center">
-                <div
-                  className="h-8 px-4 rounded-md text-white text-sm flex items-center font-medium"
-                  style={{ backgroundColor: previewAccent }}
-                >
-                  Primary Button
-                </div>
-                <div
-                  className="h-2 w-16 rounded-full"
-                  style={{ backgroundColor: previewAccent }}
-                />
+                <div className="h-8 px-4 rounded-md text-white text-sm flex items-center font-medium" style={{ backgroundColor: previewAccent }}>Primary Button</div>
+                <div className="h-2 w-16 rounded-full" style={{ backgroundColor: previewAccent }} />
               </div>
-              {settings.support_email && (
-                <p className="text-xs text-muted-foreground mt-3">Support: {settings.support_email}</p>
+              {settings.support_email && <p className="text-xs text-muted-foreground mt-3">Support: {settings.support_email}</p>}
+              {(settings.terms_url || settings.privacy_url) && (
+                <div className="flex gap-3 text-xs text-muted-foreground mt-2">
+                  {settings.terms_url && <span>Terms</span>}
+                  {settings.privacy_url && <span>Privacy</span>}
+                  {settings.docs_url && <span>Help</span>}
+                </div>
               )}
             </CardContent>
           </Card>

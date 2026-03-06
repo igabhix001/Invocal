@@ -212,6 +212,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="p-2 space-y-1">
+        <BrandedFooter collapsed={collapsed} className="pb-1" />
         <ThemeToggle collapsed={collapsed} />
         <Button
           variant="ghost"

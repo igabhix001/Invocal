@@ -164,7 +164,7 @@ const Auth = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4" style={loginBgStyle}>
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <img src={displayLogo} alt={displayName} className="h-14 mx-auto mb-4 rounded-lg" />
