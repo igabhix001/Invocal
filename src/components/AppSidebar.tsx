@@ -1,4 +1,5 @@
 import { useBranding } from "@/hooks/useBranding";
+import { BrandedFooter } from "@/components/BrandedFooter";
 import {
   Phone,
   BarChart3,
