@@ -15,6 +15,7 @@ import GlobalListeners from "@/components/GlobalListeners";
 import InboundCallAlert from "@/components/InboundCallAlert";
 import { ThemeProvider } from "next-themes";
 import { toast } from "sonner";
+import { DashboardShell } from "@/components/DashboardShell";
 
 // Lazy-loaded route pages for smaller initial bundle
 const Index = lazy(() => import("./pages/Index"));
