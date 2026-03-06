@@ -135,6 +135,10 @@ const SmsTexting = () => {
 
   const handleNewMsgSend = async () => {
     if (!newMsgBody.trim() || !newMsgSelectedLead) return;
+    if (!newMsgSelectedLead.phone) {
+      toast.error("Selected lead has no phone number.");
+      return;
+    }
     setNewMsgSending(true);
 
     const { data, error } = await supabase.functions.invoke("send-sms", {
