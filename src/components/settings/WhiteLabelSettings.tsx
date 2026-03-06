@@ -30,6 +30,7 @@ export function WhiteLabelSettings() {
   const [saving, setSaving] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     if (activeSubAccount?.settings) {
