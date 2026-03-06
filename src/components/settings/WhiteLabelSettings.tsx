@@ -107,8 +107,16 @@ export function WhiteLabelSettings() {
       .from("sub_accounts")
       .update({ settings: rest })
       .eq("id", activeSubAccount.id);
-    if (error) toast.error("Failed to reset branding");
-    else toast.success("Branding reset to defaults");
+    if (error) {
+      toast.error("Failed to reset branding");
+    } else {
+      toast.success("Branding reset to defaults");
+      supabase.from("audit_logs").insert({
+        action: "branding_reset",
+        target: activeSubAccount.id,
+        user_id: (await supabase.auth.getUser()).data.user?.id || null,
+      }).then(() => {});
+    }
   };
 
   if (!activeSubAccount || !isAgencyOwner) return null;
