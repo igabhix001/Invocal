@@ -129,7 +129,7 @@ const Settings = () => {
               <TabsTrigger value="notifications"><Bell className="h-3.5 w-3.5 mr-1" />Notifications</TabsTrigger>
               <TabsTrigger value="integrations"><Bot className="h-3.5 w-3.5 mr-1" />Integrations</TabsTrigger>
               {isAdmin && <TabsTrigger value="webhooks"><Webhook className="h-3.5 w-3.5 mr-1" />Webhooks</TabsTrigger>}
-              {isAgencyOwner && <TabsTrigger value="whitelabel"><Paintbrush className="h-3.5 w-3.5 mr-1" />White-Label</TabsTrigger>}
+              <TabsTrigger value="whitelabel"><Paintbrush className="h-3.5 w-3.5 mr-1" />White-Label</TabsTrigger>
             </TabsList>
 
             <TabsContent value="profile" className="space-y-6 mt-4">
@@ -239,11 +239,9 @@ const Settings = () => {
               </TabsContent>
             )}
 
-            {isAgencyOwner && (
-              <TabsContent value="whitelabel" className="mt-4">
-                <WhiteLabelSettings />
-              </TabsContent>
-            )}
+            <TabsContent value="whitelabel" className="mt-4">
+              <WhiteLabelSettings />
+            </TabsContent>
           </Tabs>
         </div>
       </div>

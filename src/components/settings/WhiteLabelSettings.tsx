@@ -152,7 +152,28 @@ export function WhiteLabelSettings() {
     }
   };
 
-  if (!activeSubAccount || !isAgencyOwner) return null;
+  if (!activeSubAccount) {
+    return (
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Paintbrush className="h-5 w-5 text-primary" />
+            <div>
+              <CardTitle className="text-base">White-Label Branding</CardTitle>
+              <CardDescription>Create or select a sub-account to configure branding.</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">
+            White-label branding is applied per sub-account. Head to the{" "}
+            <a href="/agency" className="text-primary underline">Agency Dashboard</a>{" "}
+            to create an agency and sub-account first.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
 
   const previewAccent = settings.accent_color && /^#[0-9a-fA-F]{6}$/.test(settings.accent_color)
     ? settings.accent_color
