@@ -83,8 +83,17 @@ export function WhiteLabelSettings() {
       .from("sub_accounts")
       .update({ settings: merged })
       .eq("id", activeSubAccount.id);
-    if (error) toast.error("Failed to save branding");
-    else toast.success("Branding saved");
+    if (error) {
+      toast.error("Failed to save branding");
+    } else {
+      toast.success("Branding saved");
+      // Audit log
+      supabase.from("audit_logs").insert({
+        action: "branding_updated",
+        target: activeSubAccount.id,
+        user_id: (await supabase.auth.getUser()).data.user?.id || null,
+      }).then(() => {});
+    }
     setSaving(false);
   };
 
