@@ -20,7 +20,7 @@ serve(async (req) => {
       );
     }
 
-    const { to, body, lead_id } = await req.json();
+    const { to, body, lead_id, brand_name } = await req.json();
 
     if (!to || !body) {
       return new Response(JSON.stringify({ error: "Missing 'to' or 'body'" }), {
