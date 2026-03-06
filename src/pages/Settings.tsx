@@ -238,6 +238,12 @@ const Settings = () => {
                 <WebhookSettings />
               </TabsContent>
             )}
+
+            {isAgencyOwner && (
+              <TabsContent value="whitelabel" className="mt-4">
+                <WhiteLabelSettings />
+              </TabsContent>
+            )}
           </Tabs>
         </div>
       </div>
