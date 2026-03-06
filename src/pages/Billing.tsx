@@ -56,12 +56,11 @@ const Billing = () => (
               <Button variant="outline" size="sm">Change Plan</Button>
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>Call Minutes</span><span className="text-muted-foreground">3,420 / 5,000 mins</span></div>
-              <Progress value={68} className="h-2" />
-              <p className="text-xs text-muted-foreground">Overage rate: $0.25/min</p>
+              <div className="flex justify-between text-sm"><span>Call Minutes Used</span><span className="text-muted-foreground">3,420 mins @ $0.25/min</span></div>
+              <p className="text-xs text-muted-foreground">Current month usage: $855.00</p>
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>Team Seats</span><span className="text-muted-foreground">6 / 10</span></div>
+              <div className="flex justify-between text-sm"><span>Team Seats</span><span className="text-muted-foreground">3 / 5</span></div>
               <Progress value={60} className="h-2" />
             </div>
             <div className="space-y-2">
