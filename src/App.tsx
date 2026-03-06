@@ -4,7 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { SubAccountProvider } from "@/hooks/useSubAccount";
 import { BrandingProvider } from "@/hooks/useBranding";
@@ -15,6 +15,7 @@ import GlobalListeners from "@/components/GlobalListeners";
 import InboundCallAlert from "@/components/InboundCallAlert";
 import { ThemeProvider } from "next-themes";
 import { toast } from "sonner";
+import { DashboardShell } from "@/components/DashboardShell";
 
 // Lazy-loaded route pages for smaller initial bundle
 const Index = lazy(() => import("./pages/Index"));
@@ -88,12 +89,6 @@ const queryClient = new QueryClient({
 
 const PageFallback = () => <LoadingSplash />;
 
-const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { user, loading } = useAuth();
-  if (loading) return <PageFallback />;
-  if (!user) return <Navigate to="/auth" replace />;
-  return <>{children}</>;
-};
 
 const AuthRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
@@ -102,13 +97,33 @@ const AuthRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
-const P = ({ children }: { children: React.ReactNode }) => (
-  <ProtectedRoute>{children}</ProtectedRoute>
-);
+const ProtectedShell = () => {
+  const { user, loading } = useAuth();
+  if (loading) return <PageFallback />;
+  if (!user) return <Navigate to="/auth" replace />;
+  return (
+    <DashboardShell>
+      <Suspense fallback={<PageFallback />}>
+        <Outlet />
+      </Suspense>
+    </DashboardShell>
+  );
+};
 
-const A = ({ children }: { children: React.ReactNode }) => (
-  <ProtectedRoute><AdminRoute>{children}</AdminRoute></ProtectedRoute>
-);
+const AdminShell = () => {
+  const { user, loading } = useAuth();
+  if (loading) return <PageFallback />;
+  if (!user) return <Navigate to="/auth" replace />;
+  return (
+    <DashboardShell>
+      <AdminRoute>
+        <Suspense fallback={<PageFallback />}>
+          <Outlet />
+        </Suspense>
+      </AdminRoute>
+    </DashboardShell>
+  );
+};
 
 const App = () => (
   <ErrorBoundary>
@@ -134,59 +149,61 @@ const App = () => (
                 <Route path="/verify-email" element={<VerifyEmail />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
-                {/* Core Operations */}
-                <Route path="/" element={<P><Index /></P>} />
-                <Route path="/dashboard" element={<P><Dashboard /></P>} />
-                <Route path="/campaigns" element={<P><Campaigns /></P>} />
-                <Route path="/campaigns/:id" element={<P><CampaignDetail /></P>} />
-                <Route path="/call-history" element={<P><CallHistory /></P>} />
-                <Route path="/call-queue" element={<P><CallQueue /></P>} />
-                <Route path="/active-calls" element={<P><ActiveCalls /></P>} />
-                <Route path="/voicemail-drops" element={<P><VoicemailDrops /></P>} />
-                <Route path="/voicemail-inbox" element={<P><VoicemailInbox /></P>} />
-                <Route path="/missed-calls" element={<P><MissedCalls /></P>} />
-                <Route path="/warm-transfer" element={<P><WarmTransfer /></P>} />
-                <Route path="/warm-leads" element={<P><WarmLeads /></P>} />
-                <Route path="/ring-groups" element={<P><RingGroups /></P>} />
-                <Route path="/agent-availability" element={<P><AgentAvailability /></P>} />
-                {/* Lead Management */}
-                <Route path="/leads/:id" element={<P><LeadDetail /></P>} />
-                <Route path="/lists" element={<P><Lists /></P>} />
-                <Route path="/tags" element={<P><Tags /></P>} />
-                <Route path="/dnc-list" element={<P><DncList /></P>} />
-                <Route path="/lead-scoring" element={<P><LeadScoring /></P>} />
-                {/* Communication & AI */}
-                <Route path="/sms" element={<P><SmsTexting /></P>} />
-                <Route path="/sms/sequences" element={<P><SmsSequences /></P>} />
-                <Route path="/email-templates" element={<P><EmailTemplates /></P>} />
-                <Route path="/calendar" element={<P><CalendarPage /></P>} />
-                <Route path="/follow-ups" element={<P><FollowUps /></P>} />
                 <Route path="/ai-agents" element={<Navigate to="/retell" replace />} />
-                <Route path="/retell" element={<P><RetellDashboard /></P>} />
-                <Route path="/workflows" element={<P><Workflows /></P>} />
-                <Route path="/triggers" element={<P><Triggers /></P>} />
-                <Route path="/training" element={<P><Training /></P>} />
-                {/* Reporting */}
-                <Route path="/analytics" element={<P><Analytics /></P>} />
-                <Route path="/reports" element={<P><Reports /></P>} />
-                <Route path="/leaderboard" element={<P><Leaderboard /></P>} />
-                <Route path="/conversions" element={<P><ConversionTracking /></P>} />
-                <Route path="/conversation-intelligence" element={<P><ConversationIntelligence /></P>} />
-                <Route path="/settings" element={<P><Settings /></P>} />
-                {/* Administration — admin only */}
-                <Route path="/admin" element={<A><AdminDashboard /></A>} />
-                <Route path="/admin/scripts" element={<A><ScriptManager /></A>} />
-                <Route path="/admin/team" element={<A><TeamMembers /></A>} />
-                <Route path="/admin/roles" element={<A><RolesPermissions /></A>} />
-                <Route path="/admin/integrations" element={<A><Integrations /></A>} />
-                <Route path="/admin/billing" element={<A><Billing /></A>} />
-                <Route path="/admin/audit-log" element={<A><AuditLog /></A>} />
-                {/* Agency */}
-                <Route path="/agency" element={<P><AgencyDashboard /></P>} />
-                <Route path="/agency/accounts" element={<P><SubAccountsList /></P>} />
-                <Route path="/agency/accounts/:id" element={<P><SubAccountDetail /></P>} />
-                {/* Public booking page */}
                 <Route path="/book/:userId" element={<BookingPage />} />
+
+                {/* All protected routes share a single DashboardShell */}
+                <Route element={<ProtectedShell />}>
+                  <Route path="/" element={<Index />} />
+                  <Route path="/dashboard" element={<Dashboard />} />
+                  <Route path="/campaigns" element={<Campaigns />} />
+                  <Route path="/campaigns/:id" element={<CampaignDetail />} />
+                  <Route path="/call-history" element={<CallHistory />} />
+                  <Route path="/call-queue" element={<CallQueue />} />
+                  <Route path="/active-calls" element={<ActiveCalls />} />
+                  <Route path="/voicemail-drops" element={<VoicemailDrops />} />
+                  <Route path="/voicemail-inbox" element={<VoicemailInbox />} />
+                  <Route path="/missed-calls" element={<MissedCalls />} />
+                  <Route path="/warm-transfer" element={<WarmTransfer />} />
+                  <Route path="/warm-leads" element={<WarmLeads />} />
+                  <Route path="/ring-groups" element={<RingGroups />} />
+                  <Route path="/agent-availability" element={<AgentAvailability />} />
+                  <Route path="/leads/:id" element={<LeadDetail />} />
+                  <Route path="/lists" element={<Lists />} />
+                  <Route path="/tags" element={<Tags />} />
+                  <Route path="/dnc-list" element={<DncList />} />
+                  <Route path="/lead-scoring" element={<LeadScoring />} />
+                  <Route path="/sms" element={<SmsTexting />} />
+                  <Route path="/sms/sequences" element={<SmsSequences />} />
+                  <Route path="/email-templates" element={<EmailTemplates />} />
+                  <Route path="/calendar" element={<CalendarPage />} />
+                  <Route path="/follow-ups" element={<FollowUps />} />
+                  <Route path="/retell" element={<RetellDashboard />} />
+                  <Route path="/workflows" element={<Workflows />} />
+                  <Route path="/triggers" element={<Triggers />} />
+                  <Route path="/training" element={<Training />} />
+                  <Route path="/analytics" element={<Analytics />} />
+                  <Route path="/reports" element={<Reports />} />
+                  <Route path="/leaderboard" element={<Leaderboard />} />
+                  <Route path="/conversions" element={<ConversionTracking />} />
+                  <Route path="/conversation-intelligence" element={<ConversationIntelligence />} />
+                  <Route path="/settings" element={<Settings />} />
+                  <Route path="/agency" element={<AgencyDashboard />} />
+                  <Route path="/agency/accounts" element={<SubAccountsList />} />
+                  <Route path="/agency/accounts/:id" element={<SubAccountDetail />} />
+                </Route>
+
+                {/* Admin routes share a single DashboardShell with admin guard */}
+                <Route element={<AdminShell />}>
+                  <Route path="/admin" element={<AdminDashboard />} />
+                  <Route path="/admin/scripts" element={<ScriptManager />} />
+                  <Route path="/admin/team" element={<TeamMembers />} />
+                  <Route path="/admin/roles" element={<RolesPermissions />} />
+                  <Route path="/admin/integrations" element={<Integrations />} />
+                  <Route path="/admin/billing" element={<Billing />} />
+                  <Route path="/admin/audit-log" element={<AuditLog />} />
+                </Route>
+
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
