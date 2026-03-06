@@ -297,10 +297,10 @@ export function WhiteLabelSettings() {
               </div>
             </Field>
             <Field label="Border Radius">
-              <Select value={settings.border_radius || ""} onValueChange={(v) => setSettings({ ...settings, border_radius: v })}>
+              <Select value={settings.border_radius || "default"} onValueChange={(v) => setSettings({ ...settings, border_radius: v === "default" ? "" : v })}>
                 <SelectTrigger><SelectValue placeholder="Default" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Default</SelectItem>
+                  <SelectItem value="default">Default</SelectItem>
                   {RADIUS_OPTIONS.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
                 </SelectContent>
               </Select>
