@@ -195,6 +195,7 @@ const App = () => (
             </Suspense>
           </BrowserRouter>
         </TooltipProvider>
+        </BrandingProvider>
         </SubAccountProvider>
       </AuthProvider>
     </QueryClientProvider>
