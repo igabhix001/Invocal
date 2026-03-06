@@ -143,7 +143,7 @@ export function WhiteLabelSettings() {
     };
     setSettings(defaultSettings);
     const currentSettings = (activeSubAccount.settings || {}) as Record<string, any>;
-    const { brand_name, accent_color, logo_url, support_email, font_family, sidebar_tint, login_bg_color, terms_url, privacy_url, docs_url, custom_domain, ...rest } = currentSettings;
+    const { brand_name, accent_color, secondary_color, border_radius, logo_url, logo_dark_url, support_email, font_family, sidebar_tint, login_bg_color, terms_url, privacy_url, docs_url, custom_domain, ...rest } = currentSettings;
     const { error } = await supabase
       .from("sub_accounts")
       .update({ settings: rest })
