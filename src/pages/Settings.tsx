@@ -20,6 +20,7 @@ import { useSubAccount } from "@/hooks/useSubAccount";
 const Settings = () => {
   const { user, signOut } = useAuth();
   const { isAdmin } = useAdmin();
+  const { isAgencyOwner } = useSubAccount();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [fullName, setFullName] = useState("");
