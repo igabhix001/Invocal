@@ -50,8 +50,8 @@ const Billing = () => (
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-2xl font-bold font-display">Business Plan</p>
-                <p className="text-sm text-muted-foreground">$297/month · Billed monthly</p>
+                <p className="text-2xl font-bold font-display">Scale Plan</p>
+                <p className="text-sm text-muted-foreground">$1,497/month · Billed monthly</p>
               </div>
               <Button variant="outline" size="sm">Change Plan</Button>
             </div>
