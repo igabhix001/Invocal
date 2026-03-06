@@ -172,6 +172,7 @@ function exportToCsv(rows: any[], leadTagMap: Record<string, { name: string }[]>
 }
 
 const CallHistory = () => {
+  const { activeSubAccountId } = useSubAccount();
   const [selected, setSelected] = useState<any>(null);
   const [page, setPage] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
