@@ -119,6 +119,7 @@ const App = () => (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <SubAccountProvider>
+        <BrandingProvider>
         <TooltipProvider>
           <Toaster />
           <Sonner />
