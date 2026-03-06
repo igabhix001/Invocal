@@ -30,7 +30,10 @@ const brandingSchema = z.object({
 interface BrandingSettings {
   brand_name?: string;
   accent_color?: string;
+  secondary_color?: string;
+  border_radius?: string;
   logo_url?: string;
+  logo_dark_url?: string;
   support_email?: string;
   font_family?: string;
   sidebar_tint?: boolean;
@@ -42,6 +45,7 @@ interface BrandingSettings {
 }
 
 const FONT_OPTIONS = ["System", "Poppins", "Roboto", "Montserrat", "Raleway", "Open Sans", "Lato"];
+const RADIUS_OPTIONS = ["0rem", "0.25rem", "0.5rem", "0.75rem", "1rem", "1.5rem"];
 
 export function WhiteLabelSettings() {
   const { activeSubAccount, isAgencyOwner } = useSubAccount();
