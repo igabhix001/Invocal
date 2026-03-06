@@ -14,7 +14,7 @@ interface AuthBranding {
   accent_color: string | null;
   logo_url: string | null;
   support_email: string | null;
-  login_bg_color: string | null;
+  login_bg_color?: string | null;
 }
 
 const passwordSchema = z
