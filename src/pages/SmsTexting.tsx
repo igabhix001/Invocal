@@ -113,6 +113,10 @@ const SmsTexting = () => {
 
   const handleSend = async () => {
     if (!body.trim() || !selectedConvo) return;
+    if (!selectedConvo.phone) {
+      toast.error("This lead has no phone number. Cannot send SMS.");
+      return;
+    }
     setSending(true);
 
     const { data, error } = await supabase.functions.invoke("send-sms", {
