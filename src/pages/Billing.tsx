@@ -89,18 +89,17 @@ const Billing = () => (
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-2xl font-bold font-display">Scale Plan</p>
-                <p className="text-sm text-muted-foreground">$1,497/month · Billed monthly</p>
+                <p className="text-2xl font-bold font-display">AI Sales Team</p>
+                <p className="text-sm text-muted-foreground">$6,997/month · Billed monthly</p>
               </div>
               <Button variant="outline" size="sm">Change Plan</Button>
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>Call Minutes Used</span><span className="text-muted-foreground">3,420 mins @ $0.25/min</span></div>
-              <p className="text-xs text-muted-foreground">Current month usage: $855.00</p>
+              <div className="flex justify-between text-sm"><span>AI Voice Agents</span><span className="text-muted-foreground">3 Active</span></div>
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>Team Seats</span><span className="text-muted-foreground">3 / 5</span></div>
-              <Progress value={60} className="h-2" />
+              <div className="flex justify-between text-sm"><span>Calls This Month</span><span className="text-muted-foreground">4,820 calls</span></div>
+              <p className="text-xs text-muted-foreground">Usage rate: $0.09 – $0.18/call · Estimated: $627.00</p>
             </div>
             <div className="space-y-2">
               <div className="flex justify-between text-sm"><span>Storage</span><span className="text-muted-foreground">18.6 GB / 50 GB</span></div>
@@ -123,24 +122,26 @@ const Billing = () => (
 
       {/* Pricing Plans */}
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Available Plans</CardTitle></CardHeader>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">AI Revenue Call Center Plans</CardTitle></CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             {plans.map((plan) => (
               <div
                 key={plan.name}
                 className={`rounded-lg border p-4 space-y-3 ${plan.current ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border"}`}
               >
                 <div className="flex items-center justify-between">
-                  <h3 className="font-semibold text-lg">{plan.name}</h3>
+                  <h3 className="font-semibold text-sm">{plan.name}</h3>
                   {plan.current && <Badge className="bg-primary text-primary-foreground text-[10px]">Current</Badge>}
                 </div>
                 <div>
-                  <span className="text-3xl font-bold">{plan.price}</span>
+                  <span className="text-2xl font-bold">{plan.price}</span>
                   <span className="text-sm text-muted-foreground">/mo</span>
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  {plan.included} included · then {plan.minuteRate}/min
+                <div className="text-xs text-muted-foreground space-y-1">
+                  <p>Deployment: {plan.deployment}</p>
+                  <p>{plan.agents} AI Voice Agent{plan.agents > 1 ? "s" : ""}</p>
+                  <p>Usage: {plan.usageRange}</p>
                 </div>
                 <ul className="space-y-1.5">
                   {plan.features.map((f) => (
@@ -156,7 +157,7 @@ const Billing = () => (
               </div>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground mt-4 text-center">Need unlimited minutes or custom pricing? <Button variant="link" className="text-xs p-0 h-auto">Contact Sales</Button></p>
+          <p className="text-xs text-muted-foreground mt-4 text-center">Need a custom deployment? <Button variant="link" className="text-xs p-0 h-auto">Contact Sales</Button></p>
         </CardContent>
       </Card>
 
