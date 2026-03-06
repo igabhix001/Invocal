@@ -17,6 +17,8 @@ const makeSteps = (brandName: string) => [
 
 const OnboardingWizard = () => {
   const { user } = useAuth();
+  const { brandName } = useBranding();
+  const steps = makeSteps(brandName);
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const [checked, setChecked] = useState(false);
