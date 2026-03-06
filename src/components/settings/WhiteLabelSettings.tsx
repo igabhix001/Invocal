@@ -80,6 +80,7 @@ export function WhiteLabelSettings() {
       terms_url: settings.terms_url || undefined,
       privacy_url: settings.privacy_url || undefined,
       docs_url: settings.docs_url || undefined,
+      custom_domain: settings.custom_domain || undefined,
     });
     if (result.success) {
       setErrors({});
