@@ -32,6 +32,38 @@ const BookingPage = () => {
   const [bookedDetails, setBookedDetails] = useState<any>(null);
   const [weekOffset, setWeekOffset] = useState(0);
   const [error, setError] = useState("");
+  const [branding, setBranding] = useState<BookingBranding | null>(null);
+
+  // Fetch branding for the user's sub-account
+  useEffect(() => {
+    if (!userId) return;
+    // Try to find the user's sub-account and fetch branding
+    const fetchBranding = async () => {
+      try {
+        const { data: members } = await supabase
+          .from("sub_account_members")
+          .select("sub_account_id")
+          .eq("user_id", userId)
+          .limit(1);
+        if (members && members.length > 0) {
+          const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+          const res = await fetch(
+            `https://${projectId}.supabase.co/functions/v1/get-branding?account_id=${members[0].sub_account_id}`
+          );
+          const data = await res.json();
+          if (data && !data.error) setBranding(data);
+        }
+      } catch {}
+    };
+    fetchBranding();
+  }, [userId]);
+
+  const brandName = branding?.brand_name || "Book an Appointment";
+  const [booking, setBooking] = useState(false);
+  const [booked, setBooked] = useState(false);
+  const [bookedDetails, setBookedDetails] = useState<any>(null);
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [error, setError] = useState("");
 
   const fetchSlots = useCallback(async () => {
     if (!userId) return;
