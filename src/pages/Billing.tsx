@@ -61,8 +61,8 @@ const Billing = () => (
               <p className="text-xs text-muted-foreground">Overage rate: $0.06/min</p>
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>Team Seats</span><span className="text-muted-foreground">6 / 10</span></div>
-              <Progress value={60} className="h-2" />
+              <div className="flex justify-between text-sm"><span>Team Seats</span><span className="text-muted-foreground">12 / 25</span></div>
+              <Progress value={48} className="h-2" />
             </div>
             <div className="space-y-2">
               <div className="flex justify-between text-sm"><span>Storage</span><span className="text-muted-foreground">4.2 GB / 10 GB</span></div>
