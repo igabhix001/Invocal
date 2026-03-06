@@ -267,6 +267,19 @@ export function WhiteLabelSettings() {
           </div>
         </div>
 
+        {/* Custom Domain */}
+        <div>
+          <h4 className="text-sm font-medium mb-3">Custom Domain</h4>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Custom Domain" error={errors.custom_domain}>
+              <Input value={settings.custom_domain || ""} onChange={(e) => setSettings({ ...settings, custom_domain: e.target.value.toLowerCase() })} placeholder="app.yourbrand.com" />
+              <p className="text-xs text-muted-foreground mt-1">
+                When users visit this domain, the login page will auto-apply your branding. Configure DNS separately in project settings.
+              </p>
+            </Field>
+          </div>
+        </div>
+
         {/* Preview */}
         <Button variant="outline" size="sm" onClick={() => setShowPreview(!showPreview)}>
           <Eye className="h-4 w-4 mr-1" />
