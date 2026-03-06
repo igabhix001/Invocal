@@ -18,26 +18,26 @@ const plans = [
     name: "Growth",
     price: "$497",
     minuteRate: "$0.35",
-    included: "1,000 mins",
-    seats: 3,
-    features: ["3 Team Seats", "1,000 Included Minutes", "$0.35/min overage", "10 GB Storage", "AI Call Summaries", "Basic Analytics"],
+    included: "Pay per use",
+    seats: 2,
+    features: ["2 Team Seats", "$0.35/min usage", "5 GB Storage", "AI Call Summaries", "Basic Analytics"],
   },
   {
     name: "Scale",
     price: "$1,497",
     minuteRate: "$0.25",
-    included: "5,000 mins",
-    seats: 10,
-    features: ["10 Team Seats", "5,000 Included Minutes", "$0.25/min overage", "50 GB Storage", "Full AI + SMS", "Call Coaching", "Conversation Intelligence"],
+    included: "Pay per use",
+    seats: 5,
+    features: ["5 Team Seats", "$0.25/min usage", "25 GB Storage", "Full AI + SMS", "Call Coaching", "Conversation Intelligence"],
     current: true,
   },
   {
     name: "Enterprise",
     price: "$4,997",
     minuteRate: "$0.15",
-    included: "25,000 mins",
-    seats: 25,
-    features: ["25 Team Seats", "25,000 Included Minutes", "$0.15/min overage", "500 GB Storage", "White-Label Branding", "Sub-Accounts", "Dedicated Success Manager", "Custom Integrations"],
+    included: "Pay per use",
+    seats: 15,
+    features: ["15 Team Seats", "$0.15/min usage", "250 GB Storage", "White-Label Branding", "Sub-Accounts", "Dedicated Success Manager", "Custom Integrations"],
   },
 ];
 
@@ -56,12 +56,11 @@ const Billing = () => (
               <Button variant="outline" size="sm">Change Plan</Button>
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>Call Minutes</span><span className="text-muted-foreground">3,420 / 5,000 mins</span></div>
-              <Progress value={68} className="h-2" />
-              <p className="text-xs text-muted-foreground">Overage rate: $0.25/min</p>
+              <div className="flex justify-between text-sm"><span>Call Minutes Used</span><span className="text-muted-foreground">3,420 mins @ $0.25/min</span></div>
+              <p className="text-xs text-muted-foreground">Current month usage: $855.00</p>
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>Team Seats</span><span className="text-muted-foreground">6 / 10</span></div>
+              <div className="flex justify-between text-sm"><span>Team Seats</span><span className="text-muted-foreground">3 / 5</span></div>
               <Progress value={60} className="h-2" />
             </div>
             <div className="space-y-2">
