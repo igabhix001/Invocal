@@ -65,8 +65,8 @@ const Billing = () => (
               <Progress value={48} className="h-2" />
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>Storage</span><span className="text-muted-foreground">4.2 GB / 10 GB</span></div>
-              <Progress value={42} className="h-2" />
+              <div className="flex justify-between text-sm"><span>Storage</span><span className="text-muted-foreground">18.6 GB / 50 GB</span></div>
+              <Progress value={37} className="h-2" />
             </div>
           </CardContent>
         </Card>
