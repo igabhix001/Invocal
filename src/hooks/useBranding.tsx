@@ -21,7 +21,10 @@ export interface BrandingContextValue {
 const defaults: BrandingContextValue = {
   brandName: "Black Box Agent",
   logoUrl: logoDarkDefault,
+  logoDarkUrl: logoDarkDefault,
   accentColor: null,
+  secondaryColor: null,
+  borderRadius: null,
   supportEmail: null,
   fontFamily: null,
   sidebarTint: false,
