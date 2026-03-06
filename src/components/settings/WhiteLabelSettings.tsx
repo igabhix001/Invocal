@@ -149,12 +149,45 @@ export function WhiteLabelSettings() {
             {errors.accent_color && <p className="text-xs text-destructive">{errors.accent_color}</p>}
           </div>
           <div className="space-y-2">
-            <Label>Logo URL</Label>
-            <Input
-              value={settings.logo_url || ""}
-              onChange={(e) => setSettings({ ...settings, logo_url: e.target.value })}
-              placeholder="https://..."
-            />
+            <Label>Logo</Label>
+            <div className="flex gap-2 items-end">
+              <Input
+                value={settings.logo_url || ""}
+                onChange={(e) => setSettings({ ...settings, logo_url: e.target.value })}
+                placeholder="https://... or upload below"
+                className="flex-1"
+              />
+              <label className="cursor-pointer">
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file || !activeSubAccount) return;
+                    setUploading(true);
+                    const ext = file.name.split(".").pop();
+                    const path = `${activeSubAccount.id}/logo.${ext}`;
+                    const { error: upErr } = await supabase.storage
+                      .from("brand-assets")
+                      .upload(path, file, { upsert: true });
+                    if (upErr) {
+                      toast.error("Upload failed: " + upErr.message);
+                    } else {
+                      const { data: pub } = supabase.storage.from("brand-assets").getPublicUrl(path);
+                      setSettings({ ...settings, logo_url: pub.publicUrl });
+                      toast.success("Logo uploaded");
+                    }
+                    setUploading(false);
+                  }}
+                />
+                <Button variant="outline" size="sm" type="button" asChild disabled={uploading}>
+                  <span>
+                    {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                  </span>
+                </Button>
+              </label>
+            </div>
             {errors.logo_url && <p className="text-xs text-destructive">{errors.logo_url}</p>}
           </div>
           <div className="space-y-2">
