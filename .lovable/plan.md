@@ -1,29 +1,50 @@
 
 
-## Plan: Phase 8 — Full Production Hardening (30 Items) ✅ COMPLETE
-(See previous plan for details — all 30+ items completed across 7 batches)
+## Remaining White-Label Items (8 of 30)
 
----
+Based on the implementation so far, these items have **not** been done:
 
-## Plan: Phase 9 — Multi-Tenant, Communication Hub & AI Enhancements
+### Doable Now
+| # | Item | Effort |
+|---|------|--------|
+| 7 | **PWA manifest** — dynamic `manifest.json` with brand name/icons for installable app | Medium |
+| 11 | **Custom font family** — add font_family field to branding settings, inject via CSS | Small |
+| 12 | **Sidebar background tint** — optional brand-tinted sidebar background from settings | Small |
+| 13 | **Login page background** — configurable gradient/background on auth page | Small |
+| 15 | **Custom terms/privacy links** — add URL fields to branding settings, display in footer | Small |
+| 18 | **Custom help/docs URL** — add docs_url field, use in help links | Small |
 
-### ✅ Batch 8: Foundation Features (COMPLETE)
-1. ✅ Email-based sub-account invites — replaced UUID input with email invite flow
-2. ✅ White-label branding per sub-account — brand name, accent color, logo, support email stored in settings JSON
-3. ✅ SMS quick-reply templates — sms_templates table + SmsTemplatesPicker component with create/select
-4. ✅ AI auto-call-summary — ai-call-summary edge function auto-generates summary, disposition, sentiment from transcript
-5. ✅ AI lead scoring function — ai-lead-score edge function scores leads 0-100 based on calls, SMS, and engagement data
+### Require External Infrastructure (deferred)
+| # | Item | Why Deferred |
+|---|------|-------------|
+| 19-20 | **Custom domain routing & per-domain branding** | Needs DNS verification logic + Lovable custom domain setup |
+| 21 | **Branded email sender domain** | Needs external email provider (SendGrid/SES) domain verification |
 
-### ✅ Batch 9: Advanced Multi-Tenant & Communication (COMPLETE)
-6. ✅ Sub-account usage tracking — usage limits (calls, SMS, leads) with progress bars per account in agency analytics
-7. ✅ Agency-wide analytics dashboard — cross-account comparison bar charts, disposition pie chart, KPI cards
-8. ✅ Omnichannel inbox — unified SMS + calls + events timeline per lead with filters
-9. ✅ SMS automation sequences — sms_sequences/steps/enrollments tables + visual step builder with delay scheduling
-10. ✅ SMS Sequences page + sidebar navigation
+### Implementation Plan for the 6 Doable Items
 
-### ✅ Batch 10: AI Enhancements (COMPLETE)
-11. ✅ Auto-trigger AI scoring after call completion — retell-webhook auto-invokes scoring for calls >10s
-12. ✅ AI-powered call coaching suggestions — ai-coaching edge function returns grade, strengths, improvements, suggested phrases
-13. ✅ Predictive best-time-to-call — ai-best-time edge function analyzes historical patterns for optimal contact windows
-14. ✅ AI smart lead routing based on agent skills — ai-lead-router matches leads to best-fit agents and auto-assigns
-15. ✅ Conversation intelligence dashboard — new page with sentiment trends, intent distribution, keyword extraction, disconnect analysis
+**1. Add new branding fields to `WhiteLabelSettings.tsx`:**
+- `font_family` (dropdown: Inter, Poppins, Roboto, System)
+- `terms_url`, `privacy_url`, `docs_url` (URL inputs)
+- `sidebar_tint` (boolean toggle)
+- `login_bg_color` (hex color picker, like accent)
+
+**2. Update `useBranding.tsx`:**
+- Read new fields from sub-account settings
+- Inject `--font-sans` CSS variable when custom font set
+- Inject `--sidebar-bg-tint` variable when enabled
+- Load Google Font dynamically via `<link>` tag if non-system font
+
+**3. Update `Auth.tsx`:**
+- Apply `login_bg_color` as page background gradient when set
+
+**4. Add footer component with terms/privacy/support links:**
+- Small `BrandedFooter` component used in sidebar bottom and auth page
+
+**5. PWA manifest:**
+- Create `/public/manifest.json` with defaults
+- Add `useEffect` in branding provider to dynamically update `<link rel="manifest">` href via a blob URL with brand name/icon
+
+**6. Update validation schema** in `WhiteLabelSettings` to cover new URL fields
+
+All changes touch 3-4 files with no database migrations needed (settings are stored in the existing JSON column).
+
