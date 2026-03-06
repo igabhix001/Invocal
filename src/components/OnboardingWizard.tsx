@@ -6,9 +6,10 @@ import { Label } from "@/components/ui/label";
 import { CheckCircle, Upload, Bot, Rocket } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useBranding } from "@/hooks/useBranding";
 
-const steps = [
-  { title: "Welcome to BlackBox Agent", icon: Rocket, description: "Let's get you set up in just a few steps." },
+const makeSteps = (brandName: string) => [
+  { title: `Welcome to ${brandName}`, icon: Rocket, description: "Let's get you set up in just a few steps." },
   { title: "Connect Your AI Agent", icon: Bot, description: "Enter your Retell API key to start making AI-powered calls." },
   { title: "Import Contacts", icon: Upload, description: "Upload a CSV or add contacts manually to get started." },
   { title: "You're All Set!", icon: CheckCircle, description: "Your workspace is ready. Start making calls and closing deals." },
@@ -16,6 +17,8 @@ const steps = [
 
 const OnboardingWizard = () => {
   const { user } = useAuth();
+  const { brandName } = useBranding();
+  const steps = makeSteps(brandName);
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const [checked, setChecked] = useState(false);

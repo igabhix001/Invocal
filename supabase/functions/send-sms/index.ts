@@ -20,7 +20,7 @@ serve(async (req) => {
       );
     }
 
-    const { to, body, lead_id } = await req.json();
+    const { to, body, lead_id, brand_name } = await req.json();
 
     if (!to || !body) {
       return new Response(JSON.stringify({ error: "Missing 'to' or 'body'" }), {
@@ -46,10 +46,12 @@ serve(async (req) => {
     if (!phone.startsWith("+")) phone = "+" + phone;
 
     const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`;
+    // Prefix message with brand name if provided
+    const messageBody = brand_name ? `[${brand_name}] ${body}` : body;
     const params = new URLSearchParams({
       To: phone,
       From: fromNumber,
-      Body: body,
+      Body: messageBody,
     });
 
     const twilioRes = await fetch(twilioUrl, {

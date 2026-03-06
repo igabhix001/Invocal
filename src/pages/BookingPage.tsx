@@ -10,6 +10,13 @@ import { Calendar, Clock, CheckCircle2, ChevronLeft, ChevronRight } from "lucide
 import { format, addDays } from "date-fns";
 import { toast } from "sonner";
 
+interface BookingBranding {
+  brand_name: string | null;
+  logo_url: string | null;
+  accent_color: string | null;
+  support_email: string | null;
+}
+
 const SLOT_DURATION = 30;
 
 const BookingPage = () => {
@@ -25,6 +32,33 @@ const BookingPage = () => {
   const [bookedDetails, setBookedDetails] = useState<any>(null);
   const [weekOffset, setWeekOffset] = useState(0);
   const [error, setError] = useState("");
+  const [branding, setBranding] = useState<BookingBranding | null>(null);
+
+  // Fetch branding for the user's sub-account
+  useEffect(() => {
+    if (!userId) return;
+    // Try to find the user's sub-account and fetch branding
+    const fetchBranding = async () => {
+      try {
+        const { data: members } = await supabase
+          .from("sub_account_members")
+          .select("sub_account_id")
+          .eq("user_id", userId)
+          .limit(1);
+        if (members && members.length > 0) {
+          const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+          const res = await fetch(
+            `https://${projectId}.supabase.co/functions/v1/get-branding?account_id=${members[0].sub_account_id}`
+          );
+          const data = await res.json();
+          if (data && !data.error) setBranding(data);
+        }
+      } catch {}
+    };
+    fetchBranding();
+  }, [userId]);
+
+  const brandName = branding?.brand_name || "Book an Appointment";
 
   const fetchSlots = useCallback(async () => {
     if (!userId) return;
@@ -137,10 +171,15 @@ const BookingPage = () => {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <Card className="w-full max-w-2xl">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Calendar className="h-5 w-5 text-primary" />
-            Book an Appointment
-          </CardTitle>
+          <div className="flex items-center gap-3 mb-1">
+            {branding?.logo_url && (
+              <img src={branding.logo_url} alt={brandName} className="h-8 w-8 rounded-lg object-contain" />
+            )}
+            <CardTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-primary" />
+              {brandName}
+            </CardTitle>
+          </div>
           <p className="text-sm text-muted-foreground">Select a date and time for your {SLOT_DURATION}-minute appointment</p>
         </CardHeader>
         <CardContent className="space-y-6">

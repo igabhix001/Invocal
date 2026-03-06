@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { getCachedBranding } from "@/hooks/useBranding";
 
 export interface AppNotification {
   id: string;
@@ -53,7 +54,8 @@ export const useNotifications = () => {
           // Browser push notification
           const n = payload.new as AppNotification;
           if (Notification.permission === "granted") {
-            new Notification(n.title, { body: n.body || undefined, icon: "/favicon.ico" });
+            const brandIcon = getCachedBranding()?.logoUrl || "/favicon.ico";
+            new Notification(n.title, { body: n.body || undefined, icon: brandIcon });
           }
         }
       )
