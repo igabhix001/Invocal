@@ -95,7 +95,7 @@ const PageFallbackInline = () => (
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
-  if (loading) return <PageFallback />;
+  if (loading) return <PageFallbackInline />;
   if (!user) return <Navigate to="/auth" replace />;
   return <>{children}</>;
 };
