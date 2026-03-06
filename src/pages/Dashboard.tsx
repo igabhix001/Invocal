@@ -8,11 +8,13 @@ import { KpiSkeleton, ChartSkeleton, TableSkeleton } from "@/components/Dashboar
 import { supabase } from "@/integrations/supabase/client";
 import { format, subDays, isToday, startOfDay, endOfDay } from "date-fns";
 import { useNavigate } from "react-router-dom";
+import { useSubAccount } from "@/hooks/useSubAccount";
 
 const COLORS = ["hsl(var(--primary))", "hsl(var(--muted-foreground))", "hsl(var(--accent-foreground))", "hsl(var(--destructive))", "hsl(var(--ring))"];
 
 const Dashboard = () => {
   const navigate = useNavigate();
+  const { activeSubAccountId } = useSubAccount();
 
   const { data: leads } = useQuery({
     queryKey: ["dashboard-leads"],
