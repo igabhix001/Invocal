@@ -7,37 +7,76 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CreditCard, Download, Check } from "lucide-react";
 
 const invoices = [
-  { id: "INV-2026-003", date: "Mar 1, 2026", amount: "$1,497.00", status: "Paid" },
-  { id: "INV-2026-002", date: "Feb 1, 2026", amount: "$1,497.00", status: "Paid" },
-  { id: "INV-2026-001", date: "Jan 1, 2026", amount: "$1,497.00", status: "Paid" },
-  { id: "INV-2025-012", date: "Dec 1, 2025", amount: "$997.00", status: "Paid" },
+  { id: "INV-2026-003", date: "Mar 1, 2026", amount: "$6,997.00", status: "Paid" },
+  { id: "INV-2026-002", date: "Feb 1, 2026", amount: "$6,997.00", status: "Paid" },
+  { id: "INV-2026-001", date: "Jan 1, 2026", amount: "$6,997.00", status: "Paid" },
+  { id: "INV-2025-012", date: "Dec 1, 2025", amount: "$8,000.00", status: "Paid" },
 ];
 
 const plans = [
   {
-    name: "Growth",
-    price: "$497",
-    minuteRate: "$0.35",
-    included: "Pay per use",
-    seats: 2,
-    features: ["2 Team Seats", "$0.35/min usage", "5 GB Storage", "AI Call Summaries", "Basic Analytics"],
+    name: "AI Sales Agent",
+    deployment: "$5,000",
+    price: "$3,997",
+    agents: 1,
+    usageRange: "$0.10 – $0.20/call",
+    features: [
+      "1 Dedicated AI Voice Sales Agent",
+      "Inbound or Outbound Call Handling",
+      "Lead Qualification Flows",
+      "Appointment Booking Automation",
+      "CRM Integration",
+      "Call Transcripts & Summaries",
+      "Analytics Dashboard",
+    ],
   },
   {
-    name: "Scale",
-    price: "$1,497",
-    minuteRate: "$0.25",
-    included: "Pay per use",
-    seats: 5,
-    features: ["5 Team Seats", "$0.25/min usage", "25 GB Storage", "Full AI + SMS", "Call Coaching", "Conversation Intelligence"],
+    name: "AI Sales Team",
+    deployment: "$8,000",
+    price: "$6,997",
+    agents: 3,
+    usageRange: "$0.09 – $0.18/call",
     current: true,
+    features: [
+      "3 AI Voice Agents",
+      "Inbound & Outbound Campaigns",
+      "Automated Lead Qualification",
+      "Appointment Booking Automation",
+      "SMS Follow-Up Automation",
+      "CRM Pipeline Automation",
+      "Performance Analytics Dashboard",
+    ],
   },
   {
-    name: "Enterprise",
-    price: "$4,997",
-    minuteRate: "$0.15",
-    included: "Pay per use",
-    seats: 15,
-    features: ["15 Team Seats", "$0.15/min usage", "250 GB Storage", "White-Label Branding", "Sub-Accounts", "Dedicated Success Manager", "Custom Integrations"],
+    name: "AI Revenue Engine",
+    deployment: "$15,000",
+    price: "$11,997",
+    agents: 5,
+    usageRange: "$0.08 – $0.15/call",
+    features: [
+      "5 AI Voice Agents",
+      "Inbound Call Center Automation",
+      "Outbound Sales Campaigns",
+      "Automated Lead Nurturing",
+      "CRM Workflow Automation",
+      "Advanced Reporting & Optimization",
+    ],
+  },
+  {
+    name: "Enterprise AI Infrastructure",
+    deployment: "$25,000",
+    price: "$19,997",
+    agents: 10,
+    usageRange: "$0.07 – $0.14/call",
+    features: [
+      "10 AI Voice Agents",
+      "Enterprise Inbound Support",
+      "Outbound Sales Automation",
+      "Multi-Department Call Routing",
+      "Custom Call Workflows",
+      "Enterprise CRM Integration",
+      "Advanced Campaign Optimization",
+    ],
   },
 ];
 
@@ -50,18 +89,17 @@ const Billing = () => (
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-2xl font-bold font-display">Scale Plan</p>
-                <p className="text-sm text-muted-foreground">$1,497/month · Billed monthly</p>
+                <p className="text-2xl font-bold font-display">AI Sales Team</p>
+                <p className="text-sm text-muted-foreground">$6,997/month · Billed monthly</p>
               </div>
               <Button variant="outline" size="sm">Change Plan</Button>
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>Call Minutes Used</span><span className="text-muted-foreground">3,420 mins @ $0.25/min</span></div>
-              <p className="text-xs text-muted-foreground">Current month usage: $855.00</p>
+              <div className="flex justify-between text-sm"><span>AI Voice Agents</span><span className="text-muted-foreground">3 Active</span></div>
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span>Team Seats</span><span className="text-muted-foreground">3 / 5</span></div>
-              <Progress value={60} className="h-2" />
+              <div className="flex justify-between text-sm"><span>Calls This Month</span><span className="text-muted-foreground">4,820 calls</span></div>
+              <p className="text-xs text-muted-foreground">Usage rate: $0.09 – $0.18/call · Estimated: $627.00</p>
             </div>
             <div className="space-y-2">
               <div className="flex justify-between text-sm"><span>Storage</span><span className="text-muted-foreground">18.6 GB / 50 GB</span></div>
@@ -84,24 +122,26 @@ const Billing = () => (
 
       {/* Pricing Plans */}
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Available Plans</CardTitle></CardHeader>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">AI Revenue Call Center Plans</CardTitle></CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             {plans.map((plan) => (
               <div
                 key={plan.name}
                 className={`rounded-lg border p-4 space-y-3 ${plan.current ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border"}`}
               >
                 <div className="flex items-center justify-between">
-                  <h3 className="font-semibold text-lg">{plan.name}</h3>
+                  <h3 className="font-semibold text-sm">{plan.name}</h3>
                   {plan.current && <Badge className="bg-primary text-primary-foreground text-[10px]">Current</Badge>}
                 </div>
                 <div>
-                  <span className="text-3xl font-bold">{plan.price}</span>
+                  <span className="text-2xl font-bold">{plan.price}</span>
                   <span className="text-sm text-muted-foreground">/mo</span>
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  {plan.included} included · then {plan.minuteRate}/min
+                <div className="text-xs text-muted-foreground space-y-1">
+                  <p>Deployment: {plan.deployment}</p>
+                  <p>{plan.agents} AI Voice Agent{plan.agents > 1 ? "s" : ""}</p>
+                  <p>Usage: {plan.usageRange}</p>
                 </div>
                 <ul className="space-y-1.5">
                   {plan.features.map((f) => (
@@ -117,7 +157,7 @@ const Billing = () => (
               </div>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground mt-4 text-center">Need unlimited minutes or custom pricing? <Button variant="link" className="text-xs p-0 h-auto">Contact Sales</Button></p>
+          <p className="text-xs text-muted-foreground mt-4 text-center">Need a custom deployment? <Button variant="link" className="text-xs p-0 h-auto">Contact Sales</Button></p>
         </CardContent>
       </Card>
 
