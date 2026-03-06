@@ -16,9 +16,11 @@ const defaults: BrandingContextValue = {
   supportEmail: null,
 };
 
+const STORAGE_KEY = "whitelabel_branding";
+
 const BrandingContext = createContext<BrandingContextValue>(defaults);
 
-/** Convert hex color to HSL string (space-separated, no commas) for CSS variables */
+/** Convert hex color to HSL string (space-separated) for CSS variables */
 function hexToHsl(hex: string): string | null {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   if (!result) return null;
@@ -54,6 +56,18 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     };
   }, [activeSubAccount]);
 
+  // Persist branding to localStorage for the auth page
+  useEffect(() => {
+    if (value.brandName !== defaults.brandName || value.logoUrl !== defaults.logoUrl || value.accentColor) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        brandName: value.brandName,
+        logoUrl: value.logoUrl,
+        accentColor: value.accentColor,
+        supportEmail: value.supportEmail,
+      }));
+    }
+  }, [value]);
+
   // Inject accent color as CSS custom property
   useEffect(() => {
     const root = document.documentElement;
@@ -61,7 +75,6 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       const hsl = hexToHsl(value.accentColor);
       if (hsl) {
         root.style.setProperty("--primary", hsl);
-        // Generate a lighter foreground for contrast on the accent
         root.style.setProperty("--primary-foreground", "0 0% 100%");
       }
     } else {
@@ -83,4 +96,14 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
 
 export function useBranding() {
   return useContext(BrandingContext);
+}
+
+/** Read cached branding from localStorage (for unauthenticated pages) */
+export function getCachedBranding(): Partial<BrandingContextValue> | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
 }
