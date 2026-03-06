@@ -86,13 +86,7 @@ const queryClient = new QueryClient({
   },
 });
 
-const PageFallback = lazy(() => import("@/components/LoadingSplash").then(m => ({ default: m.LoadingSplash })));
-
-const PageFallbackInline = () => (
-  <div className="flex min-h-screen items-center justify-center bg-background">
-    <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-  </div>
-);
+const PageFallback = () => <LoadingSplash />;
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
