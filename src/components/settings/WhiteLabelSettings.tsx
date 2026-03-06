@@ -131,11 +131,11 @@ export function WhiteLabelSettings() {
     const defaultSettings: BrandingSettings = {
       brand_name: "", accent_color: "", logo_url: "", support_email: "",
       font_family: "System", sidebar_tint: false, login_bg_color: "",
-      terms_url: "", privacy_url: "", docs_url: "",
+      terms_url: "", privacy_url: "", docs_url: "", custom_domain: "",
     };
     setSettings(defaultSettings);
     const currentSettings = (activeSubAccount.settings || {}) as Record<string, any>;
-    const { brand_name, accent_color, logo_url, support_email, font_family, sidebar_tint, login_bg_color, terms_url, privacy_url, docs_url, ...rest } = currentSettings;
+    const { brand_name, accent_color, logo_url, support_email, font_family, sidebar_tint, login_bg_color, terms_url, privacy_url, docs_url, custom_domain, ...rest } = currentSettings;
     const { error } = await supabase
       .from("sub_accounts")
       .update({ settings: rest })
