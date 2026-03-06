@@ -39,13 +39,15 @@ const Dashboard = () => {
   });
 
   const { data: recentCalls } = useQuery({
-    queryKey: ["dashboard-recent-calls"],
+    queryKey: ["dashboard-recent-calls", activeSubAccountId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let q = supabase
         .from("calls")
         .select("*, leads(first_name, last_name)")
         .order("created_at", { ascending: false })
         .limit(6);
+      if (activeSubAccountId) q = q.eq("sub_account_id", activeSubAccountId);
+      const { data, error } = await q;
       if (error) throw error;
       return data;
     },
