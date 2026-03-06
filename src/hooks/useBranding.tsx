@@ -5,7 +5,10 @@ import logoDarkDefault from "@/assets/logo-dark.png";
 export interface BrandingContextValue {
   brandName: string;
   logoUrl: string;
+  logoDarkUrl: string;
   accentColor: string | null;
+  secondaryColor: string | null;
+  borderRadius: string | null;
   supportEmail: string | null;
   fontFamily: string | null;
   sidebarTint: boolean;
