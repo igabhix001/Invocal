@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Bot, Mail, Lock, User, CheckCircle2 } from "lucide-react";
+import { Mail, Lock, User, CheckCircle2 } from "lucide-react";
+import logoDark from "@/assets/logo-dark.png";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -84,14 +85,9 @@ const Auth = () => {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <Bot className="h-6 w-6 text-primary" />
-            <span className="text-sm font-medium tracking-wider uppercase text-muted-foreground">
-              AI Voice Agent
-            </span>
-          </div>
+          <img src={logoDark} alt="Black Box Agent" className="h-14 mx-auto mb-4 rounded-lg" />
           <h1 className="text-4xl font-bold font-display text-gradient mb-2">
-            Outbound Caller
+            Black Box Agent
           </h1>
           <p className="text-muted-foreground">
             {isLogin ? "Sign in to your account" : "Create your account"}

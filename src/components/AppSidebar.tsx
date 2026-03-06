@@ -1,4 +1,4 @@
-import logoDark from "@/assets/logo-dark.png";
+import { useBranding } from "@/hooks/useBranding";
 import {
   Phone,
   BarChart3,
@@ -134,6 +134,7 @@ export function AppSidebar() {
   const { isAdmin } = useAdmin();
   const { signOut } = useAuth();
   const { agency, isAgencyOwner } = useSubAccount();
+  const { logoUrl } = useBranding();
 
   const sections: NavSection[] = [];
 
@@ -174,8 +175,8 @@ export function AppSidebar() {
         {/* Brand */}
         <div className={`flex items-center justify-center px-4 pt-5 pb-2`}>
           <img
-            src={logoDark}
-            alt="Black Box Agent"
+            src={logoUrl}
+            alt="Logo"
             className={`object-contain rounded-lg ${collapsed ? "h-8 w-8" : "h-14 w-auto"}`}
           />
         </div>

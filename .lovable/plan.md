@@ -1,40 +1,29 @@
 
 
-## White-Label Gap Analysis & Implementation Plan
+## Plan: Phase 8 — Full Production Hardening (30 Items) ✅ COMPLETE
+(See previous plan for details — all 30+ items completed across 7 batches)
 
-### What exists today
-- **WhiteLabelSettings UI** collects brand_name, accent_color, logo_url, support_email, custom_domain and saves to `sub_accounts.settings` JSON
-- None of these saved values are consumed anywhere in the frontend
+---
 
-### What's missing (4 items)
+## Plan: Phase 9 — Multi-Tenant, Communication Hub & AI Enhancements
 
-**1. Branding context provider (`useBranding` hook)**
-Create a hook/context that reads the active sub-account's branding settings and exposes them app-wide: `brandName`, `accentColor`, `logoUrl`, `supportEmail`. Falls back to defaults ("Black Box Agent", logo-dark.png, etc.) when no sub-account or no settings exist.
+### ✅ Batch 8: Foundation Features (COMPLETE)
+1. ✅ Email-based sub-account invites — replaced UUID input with email invite flow
+2. ✅ White-label branding per sub-account — brand name, accent color, logo, support email stored in settings JSON
+3. ✅ SMS quick-reply templates — sms_templates table + SmsTemplatesPicker component with create/select
+4. ✅ AI auto-call-summary — ai-call-summary edge function auto-generates summary, disposition, sentiment from transcript
+5. ✅ AI lead scoring function — ai-lead-score edge function scores leads 0-100 based on calls, SMS, and engagement data
 
-**2. Dynamic logo in sidebar**
-In `AppSidebar.tsx`, replace the hardcoded `logo-dark.png` import with the `logoUrl` from branding context. If `logoUrl` is set, use it; otherwise fall back to the default asset.
+### ✅ Batch 9: Advanced Multi-Tenant & Communication (COMPLETE)
+6. ✅ Sub-account usage tracking — usage limits (calls, SMS, leads) with progress bars per account in agency analytics
+7. ✅ Agency-wide analytics dashboard — cross-account comparison bar charts, disposition pie chart, KPI cards
+8. ✅ Omnichannel inbox — unified SMS + calls + events timeline per lead with filters
+9. ✅ SMS automation sequences — sms_sequences/steps/enrollments tables + visual step builder with delay scheduling
+10. ✅ SMS Sequences page + sidebar navigation
 
-**3. Accent color CSS injection**
-In the branding provider (or a top-level component), inject CSS custom properties onto `:root` when `accentColor` is set — override `--primary` HSL values dynamically so buttons, links, and active states all reflect the sub-account's chosen color.
-
-**4. Dynamic document title**
-Update `useDocumentTitle.ts` to pull `brandName` from the branding context instead of the hardcoded `"Black Box Agent"` constant. Also update the `<title>` in `index.html`'s fallback.
-
-**5. Branded auth page**
-Update `Auth.tsx` to show the branding logo and brand name instead of the default Bot icon and "AI Voice Agent" text. This requires reading branding from the URL or a public lookup (since the user isn't authenticated yet) — simplest approach: use the default branding on the auth page and only apply sub-account branding post-login.
-
-### Implementation order
-1. Create `src/hooks/useBranding.tsx` — context provider reading from `useSubAccount().activeSubAccount.settings`
-2. Wrap app with `BrandingProvider` in `App.tsx`
-3. Update `AppSidebar.tsx` — dynamic logo
-4. Update `useDocumentTitle.ts` — dynamic app name
-5. Add CSS variable injection for accent color in branding provider
-6. Update `Auth.tsx` — show logo/brand name post-login fallback
-
-### Files to create/edit
-- **New**: `src/hooks/useBranding.tsx`
-- **Edit**: `src/App.tsx` (wrap with provider)
-- **Edit**: `src/components/AppSidebar.tsx` (dynamic logo)
-- **Edit**: `src/hooks/useDocumentTitle.ts` (dynamic brand name)
-- **Edit**: `src/pages/Auth.tsx` (optional branded login)
-
+### ✅ Batch 10: AI Enhancements (COMPLETE)
+11. ✅ Auto-trigger AI scoring after call completion — retell-webhook auto-invokes scoring for calls >10s
+12. ✅ AI-powered call coaching suggestions — ai-coaching edge function returns grade, strengths, improvements, suggested phrases
+13. ✅ Predictive best-time-to-call — ai-best-time edge function analyzes historical patterns for optimal contact windows
+14. ✅ AI smart lead routing based on agent skills — ai-lead-router matches leads to best-fit agents and auto-assigns
+15. ✅ Conversation intelligence dashboard — new page with sentiment trends, intent distribution, keyword extraction, disconnect analysis
