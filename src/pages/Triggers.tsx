@@ -17,7 +17,18 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { formatDistanceToNow, format } from "date-fns";
 
-const events = ["lead.created", "lead.updated", "call.completed", "call.missed", "lead.converted", "lead.interested"];
+const events = [
+  "lead.created", 
+  "lead.updated", 
+  "call.completed", 
+  "call.missed", 
+  "lead.converted", 
+  "lead.interested",
+  "appointment.booked",
+  "appointment.updated",
+  "appointment.cancelled",
+  "appointment.completed"
+];
 const actions = ["Send SMS", "Send Email", "Create Follow-up", "Add Tag", "Move to List", "Notify Team"];
 
 const Triggers = () => {

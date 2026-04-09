@@ -15,7 +15,18 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 
-const triggerEvents = ["Manual", "lead.created", "lead.updated", "call.completed", "call.missed", "lead.converted"];
+const triggerEvents = [
+  "Manual", 
+  "lead.created", 
+  "lead.updated", 
+  "call.completed", 
+  "call.missed", 
+  "lead.converted",
+  "appointment.booked",
+  "appointment.updated",
+  "appointment.cancelled",
+  "appointment.completed"
+];
 const actionTypes = [
   { value: "send_sms", label: "Send SMS", icon: "📱" },
   { value: "send_email", label: "Send Email", icon: "📧" },

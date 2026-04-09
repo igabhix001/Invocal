@@ -79,7 +79,7 @@ const ConfigTab = () => {
     onError: (e: any) => toast.error(e.message),
   });
 
-  const webhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/retell-call`;
+  const webhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/retell-webhook`;
 
   const copyWebhook = () => {
     navigator.clipboard.writeText(webhookUrl);

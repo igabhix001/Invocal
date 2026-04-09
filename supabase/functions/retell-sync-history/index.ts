@@ -115,6 +115,40 @@ serve(async (req) => {
 
         if (existing) {
           totalSkipped++;
+          
+          // Still update lead status for existing calls if they're completed
+          const leadId = findLeadByPhone(call.from_number, call.to_number);
+          if (leadId && call.call_status === 'ended') {
+            const durationMs = call.end_timestamp && call.start_timestamp
+              ? call.end_timestamp - call.start_timestamp
+              : 0;
+            const durationSeconds = Math.round(durationMs / 1000)
+              || (call.duration_ms ? Math.round(call.duration_ms / 1000) : 0);
+            
+            const disconnectReason = call.disconnection_reason || '';
+            const answeredByMachine =
+              call.answering_machine_detected === true ||
+              disconnectReason === 'voicemail_reached' ||
+              disconnectReason === 'answering_machine_detected';
+            
+            const leadUpdate: Record<string, any> = {
+              status: answeredByMachine ? 'Voicemail' : 'Called',
+              reached: answeredByMachine ? 'false' : (durationSeconds > 5 ? 'true' : 'false'),
+            };
+
+            if (!answeredByMachine && durationSeconds > 30) {
+              leadUpdate.status = 'Contacted';
+            }
+
+            if (call.call_analysis?.custom_analysis_data?.booked === true ||
+                call.call_analysis?.call_summary?.toLowerCase().includes('orientation booked') ||
+                call.call_analysis?.call_summary?.toLowerCase().includes('appointment booked')) {
+              leadUpdate.status = 'Booked';
+            }
+
+            await supabase.from('leads').update(leadUpdate).eq('id', leadId);
+          }
+          
           continue;
         }
 
@@ -244,6 +278,28 @@ serve(async (req) => {
           console.error(`Failed to insert call ${retellCallId}:`, insertError.message);
         } else {
           totalSynced++;
+          
+          // Update lead status based on call outcome
+          if (leadId && callStatus === 'ended') {
+            const leadUpdate: Record<string, any> = {
+              status: answeredByMachine ? 'Voicemail' : 'Called',
+              reached: answeredByMachine ? 'false' : (durationSeconds > 5 ? 'true' : 'false'),
+            };
+
+            // If call was successful and long enough, mark as Contacted
+            if (!answeredByMachine && durationSeconds > 30) {
+              leadUpdate.status = 'Contacted';
+            }
+
+            // If booking was detected in call analysis
+            if (call.call_analysis?.custom_analysis_data?.booked === true ||
+                call.call_analysis?.call_summary?.toLowerCase().includes('orientation booked') ||
+                call.call_analysis?.call_summary?.toLowerCase().includes('appointment booked')) {
+              leadUpdate.status = 'Booked';
+            }
+
+            await supabase.from('leads').update(leadUpdate).eq('id', leadId);
+          }
         }
       }
 

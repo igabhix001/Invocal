@@ -40,6 +40,9 @@ export interface Lead {
   followUp: string;
   note: string;
   source?: string;
+  childName?: string;
+  childAge?: string;
+  childGender?: string;
   address?: string;
   city?: string;
   state?: string;
@@ -81,12 +84,20 @@ const PAGE_SIZE = 100;
 const StatusBadge = ({ status }: { status: string }) => {
   const variants: Record<string, string> = {
     "Waiting": "bg-[hsl(var(--status-waiting))]/10 text-[hsl(var(--status-waiting))] border-[hsl(var(--status-waiting))]/20",
+    "New": "bg-blue-500/10 text-blue-600 border-blue-500/20",
+    "Calling": "bg-primary/10 text-primary border-primary/20 animate-pulse",
     "Calling...": "bg-primary/10 text-primary border-primary/20 animate-pulse",
     "Called": "bg-[hsl(var(--status-success))]/10 text-[hsl(var(--status-success))] border-[hsl(var(--status-success))]/20",
+    "Contacted": "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
+    "Interested": "bg-amber-500/10 text-amber-600 border-amber-500/20",
+    "Booked": "bg-violet-500/10 text-violet-600 border-violet-500/20",
+    "Enrolled": "bg-green-600/10 text-green-700 border-green-600/20",
+    "Not Interested": "bg-gray-400/10 text-gray-500 border-gray-400/20",
+    "Voicemail": "bg-orange-400/10 text-orange-500 border-orange-400/20",
     "Failed": "bg-[hsl(var(--status-failed))]/10 text-[hsl(var(--status-failed))] border-[hsl(var(--status-failed))]/20",
   };
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${variants[status] || variants["Waiting"]}`}>
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${variants[status] || "bg-secondary/50 text-secondary-foreground border-border"}`}>
       {status}
     </span>
   );
@@ -106,8 +117,11 @@ const ALL_COLUMNS = [
   { key: "lastName", label: "Last Name", width: "w-28", editable: true },
   { key: "phone", label: "Phone 1", width: "w-32", editable: true },
   { key: "email", label: "Email", width: "w-40", editable: true },
-  { key: "companyName", label: "Company", width: "w-36", editable: true },
-  { key: "title", label: "Title", width: "w-28", editable: true },
+  { key: "childName", label: "Child Name", width: "w-28", editable: true },
+  { key: "childAge", label: "Child Age", width: "w-20", editable: true },
+  { key: "childGender", label: "Child Gender", width: "w-24", editable: true, defaultVisible: false },
+  { key: "companyName", label: "Company", width: "w-36", editable: true, defaultVisible: false },
+  { key: "title", label: "Title", width: "w-28", editable: true, defaultVisible: false },
   { key: "status", label: "Status", width: "w-40", editable: true },
   { key: "lists", label: "Lists", width: "w-36", editable: false },
   { key: "tags", label: "Tags", width: "w-36", editable: false },
@@ -152,6 +166,8 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
   const handleClickToCall = async (lead: Lead) => {
     if (!lead.phone || callingLeadId) return;
     setCallingLeadId(lead.id);
+    // Update status to Calling immediately
+    onUpdateLead?.(lead.id, "status", "Calling");
     try {
       const { data, error } = await supabase.functions.invoke("retell-call", {
         body: {
@@ -168,6 +184,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
       toast.success(`Calling ${lead.firstName} ${lead.lastName}…`);
     } catch (err: any) {
       toast.error(`Call failed: ${err.message}`);
+      onUpdateLead?.(lead.id, "status", "Failed");
     } finally {
       setCallingLeadId(null);
     }
@@ -918,8 +935,15 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
             <Select value={bulkStatus} onValueChange={setBulkStatus}>
               <SelectTrigger><SelectValue placeholder="Select new status" /></SelectTrigger>
               <SelectContent>
+                <SelectItem value="New">New</SelectItem>
                 <SelectItem value="Waiting">Waiting</SelectItem>
                 <SelectItem value="Called">Called</SelectItem>
+                <SelectItem value="Contacted">Contacted</SelectItem>
+                <SelectItem value="Interested">Interested</SelectItem>
+                <SelectItem value="Booked">Booked</SelectItem>
+                <SelectItem value="Enrolled">Enrolled</SelectItem>
+                <SelectItem value="Not Interested">Not Interested</SelectItem>
+                <SelectItem value="Voicemail">Voicemail</SelectItem>
                 <SelectItem value="Failed">Failed</SelectItem>
               </SelectContent>
             </Select>

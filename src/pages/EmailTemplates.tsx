@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Mail, Copy, Trash2, Send, Loader2 } from "lucide-react";
+import { Plus, Mail, Copy, Trash2, Send, Loader2, Users } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -33,6 +33,11 @@ const EmailTemplates = () => {
   const [sendName, setSendName] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [leadSearch, setLeadSearch] = useState("");
+  
+  // Bulk send dialog
+  const [bulkSendOpen, setBulkSendOpen] = useState(false);
+  const [bulkTemplate, setBulkTemplate] = useState<any>(null);
+  const [selectedList, setSelectedList] = useState("");
 
   const { data: templates } = useQuery({
     queryKey: ["email-templates"],
@@ -53,6 +58,19 @@ const EmailTemplates = () => {
       return data;
     },
     enabled: sendOpen,
+  });
+
+  const { data: contactLists } = useQuery({
+    queryKey: ["contact-lists"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("contact_lists")
+        .select("id, name")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+    enabled: bulkSendOpen,
   });
 
   const save = useMutation({
@@ -89,6 +107,7 @@ const EmailTemplates = () => {
   const openEdit = (t: any) => { setEditing(t); setName(t.name); setSubject(t.subject); setBody(t.body || ""); setCategory(t.category || "General"); setOpen(true); };
 
   const openSend = (t: any) => { setSendTemplate(t); setSendEmail(""); setSendName(""); setLeadSearch(""); setSendOpen(true); };
+  const openBulkSend = (t: any) => { setBulkTemplate(t); setSelectedList(""); setBulkSendOpen(true); };
 
   const handleSendEmail = async () => {
     if (!sendEmail.trim() || !sendTemplate) return;
@@ -117,6 +136,28 @@ const EmailTemplates = () => {
   const selectLead = (lead: any) => {
     setSendEmail(lead.email);
     setSendName(`${lead.first_name} ${lead.last_name}`);
+  };
+
+  const handleBulkSend = async () => {
+    if (!selectedList || !bulkTemplate) return;
+    setIsSending(true);
+
+    const { data, error } = await supabase.functions.invoke("send-bulk-email", {
+      body: {
+        list_id: selectedList,
+        template_id: bulkTemplate.id,
+        subject: bulkTemplate.subject,
+      },
+    });
+
+    if (error || data?.error) {
+      toast.error(data?.error || "Failed to send bulk emails");
+    } else {
+      toast.success(data?.message || `Sent ${data?.sent || 0} emails successfully`);
+      qc.invalidateQueries({ queryKey: ["email-templates"] });
+      setBulkSendOpen(false);
+    }
+    setIsSending(false);
   };
 
   const allTemplates = templates || [];
@@ -151,6 +192,7 @@ const EmailTemplates = () => {
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" className="flex-1 text-xs" onClick={() => openEdit(t)}>Edit</Button>
                     <Button size="sm" variant="default" className="text-xs" onClick={() => openSend(t)}><Send className="h-3.5 w-3.5 mr-1" />Send</Button>
+                    <Button size="sm" variant="secondary" className="text-xs" onClick={() => openBulkSend(t)}><Users className="h-3.5 w-3.5 mr-1" />Bulk</Button>
                     <Button size="sm" variant="ghost" className="text-xs" onClick={() => duplicate.mutate(t)}><Copy className="h-3.5 w-3.5" /></Button>
                   </div>
                 </CardContent>
@@ -210,6 +252,41 @@ const EmailTemplates = () => {
             <Button onClick={handleSendEmail} disabled={!sendEmail.trim() || isSending}>
               {isSending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Send className="h-4 w-4 mr-1" />}
               Send Email
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Send Dialog */}
+      <Dialog open={bulkSendOpen} onOpenChange={setBulkSendOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Send "{bulkTemplate?.name}" to Contact List</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Select Contact List</Label>
+              <Select value={selectedList} onValueChange={setSelectedList}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose a contact list" />
+                </SelectTrigger>
+                <SelectContent>
+                  {contactLists?.map((list) => (
+                    <SelectItem key={list.id} value={list.id}>
+                      {list.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="text-xs text-muted-foreground space-y-1">
+              <p>Subject: <span className="font-medium">{bulkTemplate?.subject}</span></p>
+              <p className="text-orange-600">⚠️ This will send emails to all contacts with email addresses in the selected list.</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBulkSendOpen(false)}>Cancel</Button>
+            <Button onClick={handleBulkSend} disabled={!selectedList || isSending}>
+              {isSending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Users className="h-4 w-4 mr-1" />}
+              Send to List
             </Button>
           </DialogFooter>
         </DialogContent>

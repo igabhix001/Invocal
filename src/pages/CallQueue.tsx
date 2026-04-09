@@ -220,11 +220,14 @@ const CallQueue = () => {
 
   const dialLead = async (lead: any) => {
     try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const jwt = sessionData?.session?.access_token;
       const { data, error } = await supabase.functions.invoke("retell-call", {
         body: {
           phone_number: lead.phone,
           metadata: { lead_id: lead.id, lead_name: `${lead.first_name} ${lead.last_name || ""}`.trim() },
         },
+        headers: jwt ? { Authorization: `Bearer ${jwt}` } : undefined,
       });
       if (error || data?.error) throw new Error(data?.error || error?.message);
       const retellCallId = data?.call?.call_id || null;
@@ -243,7 +246,12 @@ const CallQueue = () => {
 
   const cancelCall = async (callId: string) => {
     try {
-      await supabase.functions.invoke("retell-cancel-call", { body: { call_id: callId } });
+      const { data: sessionData } = await supabase.auth.getSession();
+      const jwt = sessionData?.session?.access_token;
+      await supabase.functions.invoke("retell-cancel-call", {
+        body: { call_id: callId },
+        headers: jwt ? { Authorization: `Bearer ${jwt}` } : undefined,
+      });
     } catch {}
   };
 

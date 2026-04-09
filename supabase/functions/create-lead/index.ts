@@ -1,0 +1,105 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+async function getDefaultUserId(supabase: any) {
+  // Try to find admin user
+  const { data } = await supabase
+    .from('user_roles')
+    .select('user_id')
+    .eq('role', 'admin')
+    .limit(1)
+    .maybeSingle();
+  
+  return data?.user_id || null;
+}
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  try {
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    );
+
+    const leadData = await req.json();
+
+    // Validate required fields
+    if (!leadData.phone) {
+      return new Response(
+        JSON.stringify({ error: 'Phone number required' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Check if lead already exists
+    const cleanPhone = leadData.phone.replace(/\D/g, '');
+    const { data: existing } = await supabase
+      .from('leads')
+      .select('id')
+      .or(`phone.eq.${leadData.phone},phone.eq.+${cleanPhone},phone.eq.${cleanPhone}`)
+      .limit(1)
+      .maybeSingle();
+
+    if (existing) {
+      return new Response(
+        JSON.stringify({ 
+          error: 'Lead already exists', 
+          leadId: existing.id,
+          message: 'Use updateLead to modify existing lead'
+        }),
+        { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Create new lead
+    const { data: newLead, error } = await supabase
+      .from('leads')
+      .insert({
+        first_name: leadData.firstName || leadData.first_name || 'New',
+        last_name: leadData.lastName || leadData.last_name || '',
+        phone: leadData.phone,
+        email: leadData.email || null,
+        city: leadData.city || null,
+        state: leadData.state || null,
+        address: leadData.address || null,
+        child_name: leadData.childName || leadData.child_name || null,
+        child_age: leadData.childAge || leadData.child_age || null,
+        child_gender: leadData.childGender || leadData.child_gender || null,
+        reason: leadData.reason || null,
+        source: leadData.source || 'inbound_call',
+        status: leadData.status || 'New',
+        note: leadData.note || null,
+        consent: leadData.consent !== undefined ? leadData.consent : true,
+        user_id: leadData.userId || leadData.user_id || await getDefaultUserId(supabase),
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    console.log('Lead created:', newLead.id);
+
+    return new Response(
+      JSON.stringify({ 
+        success: true, 
+        lead: newLead,
+        message: 'Lead created successfully'
+      }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  } catch (error) {
+    console.error('Error in create-lead:', error);
+    return new Response(
+      JSON.stringify({ error: error.message }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  }
+});

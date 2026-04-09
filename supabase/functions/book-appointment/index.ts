@@ -16,12 +16,79 @@ serve(async (req) => {
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    const { user_id, lead_id, date, start_time, title, source = 'manual' } = await req.json();
+    const body = await req.json();
+    
+    console.log('REQUEST KEYS:', Object.keys(body).join(', '));
+    
+    // Retell sends parameters in body.args (not body.arguments!)
+    let phone, date, start_time, source, user_id, lead_id, title;
+    
+    if (body.args) {
+      // Retell format: { call: {...}, name: "bookAppointment", args: { date, phone, ... } }
+      ({ phone, date, start_time, source, user_id, lead_id, title } = body.args);
+      console.log('EXTRACTED FROM: body.args');
+    } else if (body.arguments) {
+      // Alternative format
+      ({ phone, date, start_time, source, user_id, lead_id, title } = body.arguments);
+      console.log('EXTRACTED FROM: body.arguments');
+    } else if (body.date || body.phone) {
+      // Direct in body
+      ({ phone, date, start_time, source, user_id, lead_id, title } = body);
+      console.log('EXTRACTED FROM: body (direct)');
+    } else {
+      console.log('ERROR: Could not find parameters in body.args, body.arguments, or body');
+    }
+    
+    source = source || 'manual';
+    
+    console.log('FINAL PARAMS:', JSON.stringify({ user_id, lead_id, phone, date, start_time, title, source }, null, 2));
 
-    if (!user_id || !date || !start_time) {
-      return new Response(JSON.stringify({ error: 'user_id, date, and start_time are required' }), {
+    if (!date || !start_time) {
+      return new Response(JSON.stringify({ error: 'date and start_time are required' }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
+    }
+
+    // Auto-resolve user_id if not provided (use first admin or any user)
+    let resolvedUserId = user_id;
+    if (!resolvedUserId) {
+      const { data: adminUser } = await supabase
+        .from('user_roles')
+        .select('user_id')
+        .eq('role', 'admin')
+        .limit(1)
+        .maybeSingle();
+      
+      if (adminUser) {
+        resolvedUserId = adminUser.user_id;
+      } else {
+        // Fallback to any user
+        const { data: anyUser } = await supabase
+          .from('profiles')
+          .select('id')
+          .limit(1)
+          .maybeSingle();
+        resolvedUserId = anyUser?.id;
+      }
+    }
+
+    if (!resolvedUserId) {
+      return new Response(JSON.stringify({ error: 'No user found to assign appointment' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Auto-resolve lead_id from phone if provided
+    let resolvedLeadId = lead_id;
+    if (!resolvedLeadId && phone) {
+      const normalizedPhone = phone.replace(/\D/g, '');
+      const { data: lead } = await supabase
+        .from('leads')
+        .select('id')
+        .or(`phone.eq.${phone},phone.eq.+${normalizedPhone},phone.ilike.%${normalizedPhone}`)
+        .limit(1)
+        .maybeSingle();
+      resolvedLeadId = lead?.id;
     }
 
     const SLOT_DURATION_MIN = 30;
@@ -33,7 +100,7 @@ serve(async (req) => {
     const { data: conflicts } = await supabase
       .from('calendar_events')
       .select('id')
-      .eq('user_id', user_id)
+      .eq('user_id', resolvedUserId)
       .lt('start_time', slotEnd.toISOString())
       .gt('end_time', slotStart.toISOString());
 
@@ -41,7 +108,7 @@ serve(async (req) => {
     const { data: noEndConflicts } = await supabase
       .from('calendar_events')
       .select('id, start_time')
-      .eq('user_id', user_id)
+      .eq('user_id', resolvedUserId)
       .is('end_time', null)
       .gte('start_time', new Date(slotStart.getTime() - SLOT_DURATION_MIN * 60000).toISOString())
       .lte('start_time', slotStart.toISOString());
@@ -63,23 +130,26 @@ serve(async (req) => {
     const bookingToken = crypto.randomUUID();
 
     // Look up lead name if lead_id provided
-    let eventTitle = title || 'Appointment';
-    if (lead_id && !title) {
-      const { data: lead } = await supabase.from('leads').select('first_name, last_name').eq('id', lead_id).single();
-      if (lead) eventTitle = `Appointment with ${lead.first_name} ${lead.last_name || ''}`.trim();
+    let eventTitle = title || 'Orientation Appointment';
+    if (resolvedLeadId && !title) {
+      const { data: lead } = await supabase.from('leads').select('first_name, last_name, child_name').eq('id', resolvedLeadId).single();
+      if (lead) {
+        const childPart = lead.child_name ? ` - ${lead.child_name}` : '';
+        eventTitle = `Orientation: ${lead.first_name} ${lead.last_name || ''}${childPart}`.trim();
+      }
     }
 
     // Create the calendar event
     const { data: event, error: insertErr } = await supabase
       .from('calendar_events')
       .insert({
-        user_id,
+        user_id: resolvedUserId,
         title: eventTitle,
         event_type: 'meeting',
         start_time: slotStart.toISOString(),
         end_time: slotEnd.toISOString(),
-        lead_id: lead_id || null,
-        booked_by_lead_id: lead_id || null,
+        lead_id: resolvedLeadId || null,
+        booked_by_lead_id: resolvedLeadId || null,
         booking_source: source,
         is_booking: true,
         booking_token: bookingToken,
@@ -87,7 +157,10 @@ serve(async (req) => {
       .select()
       .single();
 
-    if (insertErr) throw insertErr;
+    if (insertErr) {
+      console.error('INSERT ERROR:', insertErr);
+      throw insertErr;
+    }
 
     return new Response(JSON.stringify({
       success: true,

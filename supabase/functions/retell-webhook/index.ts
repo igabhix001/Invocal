@@ -437,12 +437,104 @@ serve(async (req) => {
           .delete()
           .eq('retell_call_id', retellCallId);
 
-        // If AMD detected, update lead status
-        if (answeredByMachine && leadId) {
+        // Update lead with post-call data
+        if (leadId) {
+          const leadUpdate: Record<string, any> = {
+            status: answeredByMachine ? 'Voicemail' : 'Called',
+            reached: answeredByMachine ? 'false' : (durationSeconds > 5 ? 'true' : 'false'),
+          };
+
+          // Save sentiment to lead
+          if (updatePayload.sentiment_score) {
+            // no direct column on leads for sentiment, but we track via calls
+          }
+
+          // Save detected intent
+          if (updatePayload.detected_intent) {
+            leadUpdate.note = (leadUpdate.note || '') + `\n[AI Intent: ${updatePayload.detected_intent}]`;
+          }
+
+          // If call was successful and long enough, mark as Contacted
+          if (!answeredByMachine && durationSeconds > 30) {
+            leadUpdate.status = 'Contacted';
+          }
+
+          // If booking was detected in call analysis
+          if (callData.call_analysis?.custom_analysis_data?.booked === true ||
+              callData.call_analysis?.call_summary?.toLowerCase().includes('orientation booked') ||
+              callData.call_analysis?.call_summary?.toLowerCase().includes('appointment booked')) {
+            leadUpdate.status = 'Booked';
+          }
+
+          await supabase.from('leads').update(leadUpdate).eq('id', leadId);
+          console.log(`Lead ${leadId} updated: status=${leadUpdate.status}, reached=${leadUpdate.reached}`);
+        } else if (answeredByMachine && leadId) {
           await supabase
             .from('leads')
             .update({ status: 'Voicemail' })
             .eq('id', leadId);
+        }
+
+        // ─── Auto-create Follow-up if call analysis says follow_up_needed ───
+        if (leadId && !answeredByMachine && durationSeconds > 10) {
+          try {
+            const followUpNeeded =
+              callData.call_analysis?.custom_analysis_data?.follow_up_needed === true ||
+              callData.call_analysis?.custom_analysis_data?.follow_up_needed === 'true';
+
+            if (followUpNeeded) {
+              // Schedule follow-up 2 days from now at 10:00 AM
+              const followUpDate = new Date();
+              followUpDate.setDate(followUpDate.getDate() + 2);
+              followUpDate.setHours(10, 0, 0, 0);
+
+              // Get lead's assigned user or first admin
+              const { data: leadForFollowup } = await supabase
+                .from('leads')
+                .select('user_id, first_name, last_name, child_name')
+                .eq('id', leadId)
+                .maybeSingle();
+
+              let assignedUserId = leadForFollowup?.user_id;
+              if (!assignedUserId) {
+                const { data: adminUser } = await supabase
+                  .from('user_roles')
+                  .select('user_id')
+                  .eq('role', 'admin')
+                  .limit(1)
+                  .maybeSingle();
+                assignedUserId = adminUser?.user_id;
+              }
+              if (!assignedUserId) {
+                const { data: anyUser } = await supabase
+                  .from('profiles')
+                  .select('id')
+                  .limit(1)
+                  .maybeSingle();
+                assignedUserId = anyUser?.id;
+              }
+
+              if (assignedUserId) {
+                const parentName = [leadForFollowup?.first_name, leadForFollowup?.last_name].filter(Boolean).join(' ') || 'Lead';
+                const childName = leadForFollowup?.child_name || '';
+                const summaryNote = callData.call_analysis?.call_summary || 'Follow-up needed after AI call';
+
+                await supabase.from('follow_ups').insert({
+                  lead_id: leadId,
+                  user_id: assignedUserId,
+                  due_date: followUpDate.toISOString(),
+                  type: 'call',
+                  title: `Follow-up: ${parentName}${childName ? ' (re: ' + childName + ')' : ''}`,
+                  notes: summaryNote,
+                  status: 'pending',
+                  priority: 'medium',
+                });
+                console.log(`Auto-created follow-up for lead ${leadId}, due ${followUpDate.toISOString()}`);
+              }
+            }
+          } catch (fuErr) {
+            console.warn("Auto follow-up creation error (non-fatal):", fuErr);
+          }
         }
 
         // ─── Fire Triggers ───

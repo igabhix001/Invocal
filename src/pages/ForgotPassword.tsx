@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import { Mail, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "react-router-dom";
-import logoDark from "@/assets/logo-dark.png";
 import { getCachedBranding } from "@/hooks/useBranding";
 
 const ForgotPassword = () => {
@@ -14,8 +13,7 @@ const ForgotPassword = () => {
   const [sent, setSent] = useState(false);
 
   const cached = getCachedBranding();
-  const displayLogo = cached?.logoUrl || logoDark;
-  const displayName = cached?.brandName || "Black Box Agent";
+  const displayName = cached?.brandName || "INVOCAL";
   const loginBgColor = (cached as any)?.loginBgColor || null;
   const loginBgStyle = loginBgColor ? { background: `linear-gradient(135deg, ${loginBgColor}, ${loginBgColor}dd)` } : undefined;
 
@@ -40,8 +38,11 @@ const ForgotPassword = () => {
     <div className="min-h-screen bg-background flex items-center justify-center p-4" style={loginBgStyle}>
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <img src={displayLogo} alt={displayName} className="h-14 mx-auto mb-4 rounded-lg" />
-          <h1 className="text-3xl font-bold font-display mb-2">Reset Password</h1>
+          <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent tracking-tight mb-2">
+            {displayName}
+          </h1>
+          <p className="text-sm text-muted-foreground font-medium mb-4">The New Era of Voice Automation</p>
+          <h2 className="text-2xl font-bold font-display mb-2">Reset Password</h2>
           <p className="text-muted-foreground">
             Enter your email and we'll send you a reset link
           </p>

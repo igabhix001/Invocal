@@ -75,6 +75,13 @@ export const useAutoDialer = (
     if (!lead.phone) return { success: false };
 
     try {
+      // Set status to Calling before the call starts
+      onLeadStatusUpdate?.(lead.id, "status", "Calling");
+
+      // Include user JWT for functions with verify_jwt enabled
+      const { data: sessionData } = await supabase.auth.getSession();
+      const jwt = sessionData?.session?.access_token;
+
       const { data, error } = await supabase.functions.invoke("retell-call", {
         body: {
           phone_number: lead.phone,
@@ -83,10 +90,12 @@ export const useAutoDialer = (
             lead_name: `${lead.firstName} ${lead.lastName}`.trim(),
           },
         },
+        headers: jwt ? { Authorization: `Bearer ${jwt}` } : undefined,
       });
 
       if (error || data?.error) {
         console.error("Call failed for", lead.phone, error || data?.error);
+        onLeadStatusUpdate?.(lead.id, "status", "Failed");
         return { success: false };
       }
 
@@ -102,8 +111,6 @@ export const useAutoDialer = (
           retell_call_id: call.call_id || null,
           call_status: "initiated",
         });
-
-        onLeadStatusUpdate?.(lead.id, "status", "Called");
       }
 
       return { success: true, callId: call?.call_id };
@@ -115,8 +122,11 @@ export const useAutoDialer = (
 
   const cancelCall = async (callId: string) => {
     try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const jwt = sessionData?.session?.access_token;
       await supabase.functions.invoke("retell-cancel-call", {
         body: { call_id: callId },
+        headers: jwt ? { Authorization: `Bearer ${jwt}` } : undefined,
       });
     } catch (err) {
       console.error("Cancel call error:", err);

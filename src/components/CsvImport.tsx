@@ -41,13 +41,12 @@ const LEAD_FIELDS = [
   { key: "lastName", label: "Last Name", column: "last_name" },
   { key: "phone", label: "Phone", column: "phone", required: true },
   { key: "email", label: "Email", column: "email" },
-  { key: "companyName", label: "Company Name", column: "company_name" },
-  { key: "title", label: "Title", column: "title" },
-  { key: "website", label: "Website", column: "website" },
-  { key: "companyType", label: "Company Type", column: "company_type" },
-  { key: "companyState", label: "Company State", column: "company_state" },
-  { key: "linkedinUrl", label: "LinkedIn URL", column: "linkedin_url" },
-  { key: "directPhone2", label: "Direct Phone 2", column: "direct_phone_2" },
+  { key: "childName", label: "Child Name", column: "child_name" },
+  { key: "childAge", label: "Child Age", column: "child_age" },
+  { key: "childGender", label: "Child Gender", column: "child_gender" },
+  { key: "city", label: "City", column: "city" },
+  { key: "state", label: "State", column: "state" },
+  { key: "address", label: "Address", column: "address" },
   { key: "reason", label: "Reason", column: "reason" },
   { key: "consent", label: "Consent", column: "consent" },
   { key: "status", label: "Status", column: "status" },
@@ -56,6 +55,14 @@ const LEAD_FIELDS = [
   { key: "timePreference", label: "Time Preference", column: "time_preference" },
   { key: "followUp", label: "Follow Up", column: "follow_up" },
   { key: "note", label: "Note", column: "note" },
+  { key: "source", label: "Source", column: "source" },
+  { key: "companyName", label: "Company Name", column: "company_name" },
+  { key: "title", label: "Title", column: "title" },
+  { key: "website", label: "Website", column: "website" },
+  { key: "companyType", label: "Company Type", column: "company_type" },
+  { key: "companyState", label: "Company State", column: "company_state" },
+  { key: "linkedinUrl", label: "LinkedIn URL", column: "linkedin_url" },
+  { key: "directPhone2", label: "Direct Phone 2", column: "direct_phone_2" },
 ] as const;
 
 const SKIP = "__skip__";
@@ -109,10 +116,18 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
 
       LEAD_FIELDS.forEach((f) => {
         const lower = f.label.toLowerCase().replace(/\s+/g, "");
+        const colName = f.column.toLowerCase();
         const match = headers.findIndex(
-          (h) =>
-            h.toLowerCase().replace(/\s+/g, "").includes(lower) ||
-            h.toLowerCase().replace(/\s+/g, "").includes(f.key.toLowerCase())
+          (h) => {
+            const norm = h.toLowerCase().replace(/\s+/g, "");
+            const snake = h.toLowerCase().trim();
+            return norm === lower ||
+              norm.includes(lower) ||
+              norm === f.key.toLowerCase() ||
+              norm.includes(f.key.toLowerCase()) ||
+              snake === colName ||
+              snake.includes(colName);
+          }
         );
         if (match >= 0) {
           autoMap[f.key] = String(match);
@@ -210,6 +225,12 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
           last_name: get(cols, "lastName"),
           phone: isValidPhone(rawPhone) ? normalizePhone(rawPhone) : rawPhone,
           email: get(cols, "email"),
+          child_name: get(cols, "childName"),
+          child_age: get(cols, "childAge"),
+          child_gender: get(cols, "childGender"),
+          city: get(cols, "city"),
+          state: get(cols, "state"),
+          address: get(cols, "address"),
           company_name: get(cols, "companyName"),
           title: get(cols, "title"),
           website: get(cols, "website"),
@@ -225,6 +246,7 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
           time_preference: get(cols, "timePreference"),
           follow_up: get(cols, "followUp"),
           note: get(cols, "note"),
+          source: get(cols, "source") || "csv_upload",
           user_id: user.id,
           ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
         };

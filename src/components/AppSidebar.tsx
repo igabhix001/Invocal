@@ -19,10 +19,8 @@ import {
   Voicemail,
   PhoneCall,
   Radio,
-  
   List,
   Tag,
-  
   Ban,
   Star,
   Flame,
@@ -30,7 +28,6 @@ import {
   Mail,
   Calendar,
   Clock,
-  
   GitBranch,
   Zap,
   GraduationCap,
@@ -47,11 +44,13 @@ import {
   Wifi,
   Moon,
   Sun,
+  Globe,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAuth } from "@/hooks/useAuth";
 import { useSubAccount } from "@/hooks/useSubAccount";
+import { usePlatformAdmin } from "@/hooks/usePlatformAdmin";
 import { AccountSwitcher } from "@/components/AccountSwitcher";
 import { useTheme } from "next-themes";
 import {
@@ -99,6 +98,7 @@ const commAi = [
   { title: "Calendar", url: "/calendar", icon: Calendar },
   { title: "Follow-Ups", url: "/follow-ups", icon: Clock },
   { title: "AI Voice Agent", url: "/retell", icon: Bot },
+  { title: "AI Chatbot Agent", url: "/chatbot-agent", icon: MessageSquare },
   { title: "Workflows", url: "/workflows", icon: GitBranch },
   { title: "Triggers", url: "/triggers", icon: Zap },
 ];
@@ -127,12 +127,34 @@ const agencyNav = [
   { title: "Sub-Accounts", url: "/agency/accounts", icon: Users },
 ];
 
-type NavSection = { label: string; items: typeof coreOps };
+const superAdminNav = [
+  { title: "Platform Overview", url: "/super-admin", icon: Globe },
+  { title: "Organizations", url: "/super-admin/orgs", icon: Building2 },
+];
+
+type NavSection = { label: string; items: typeof coreOps; badge?: string };
+
+const ThemeToggle = ({ collapsed }: { collapsed: boolean }) => {
+  const { theme, setTheme } = useTheme();
+  const isDark = theme === "dark";
+  return (
+    <Button
+      variant="ghost"
+      size={collapsed ? "icon" : "sm"}
+      className={`w-full ${collapsed ? "" : "justify-start"} text-muted-foreground hover:text-foreground`}
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+    >
+      {isDark ? <Sun className={`h-4 w-4 ${collapsed ? "" : "mr-2"}`} /> : <Moon className={`h-4 w-4 ${collapsed ? "" : "mr-2"}`} />}
+      {!collapsed && <span>{isDark ? "Light Mode" : "Dark Mode"}</span>}
+    </Button>
+  );
+};
 
 export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const { isAdmin } = useAdmin();
+  const { isPlatformAdmin } = usePlatformAdmin();
   const { signOut } = useAuth();
   const { agency, isAgencyOwner } = useSubAccount();
   const { logoUrl, logoDarkUrl, brandName } = useBranding();
@@ -141,25 +163,14 @@ export function AppSidebar() {
 
   const sections: NavSection[] = [];
 
+  // Super Admin sees platform panel first
+  if (isPlatformAdmin) {
+    sections.push({ label: "Platform Admin", items: superAdminNav, badge: "SUPER" });
+  }
+
   if (agency && isAgencyOwner) {
     sections.push({ label: "Agency", items: agencyNav });
   }
-
-  const ThemeToggle = ({ collapsed }: { collapsed: boolean }) => {
-    const { theme, setTheme } = useTheme();
-    const isDark = theme === "dark";
-    return (
-      <Button
-        variant="ghost"
-        size={collapsed ? "icon" : "sm"}
-        className={`w-full ${collapsed ? "" : "justify-start"} text-muted-foreground hover:text-foreground`}
-        onClick={() => setTheme(isDark ? "light" : "dark")}
-      >
-        {isDark ? <Sun className={`h-4 w-4 ${collapsed ? "" : "mr-2"}`} /> : <Moon className={`h-4 w-4 ${collapsed ? "" : "mr-2"}`} />}
-        {!collapsed && <span>{isDark ? "Light Mode" : "Dark Mode"}</span>}
-      </Button>
-    );
-  };
 
   sections.push(
     { label: "Core Operations", items: coreOps },
@@ -177,15 +188,21 @@ export function AppSidebar() {
       <SidebarContent>
         {/* Brand */}
         <div className={`flex flex-col items-center justify-center px-4 pt-5 pb-2`}>
-          <img
-            src={currentLogo}
-            alt="Logo"
-            className={`object-contain rounded-lg ${collapsed ? "h-8 w-8" : "h-14 w-auto"}`}
-          />
-          {!collapsed && (
-            <span className="mt-1.5 text-sm font-semibold text-foreground truncate max-w-[180px]">
-              {brandName}
-            </span>
+          {currentLogo && !collapsed ? (
+            <img src={currentLogo} alt={brandName} className="h-10 w-auto object-contain" />
+          ) : collapsed ? (
+            <div className="text-2xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
+              IV
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-1">
+              <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent tracking-tight">
+                {brandName || "INVOCAL"}
+              </h1>
+              <p className="text-[10px] text-muted-foreground font-medium">
+                Voice Automation
+              </p>
+            </div>
           )}
         </div>
 
@@ -194,7 +211,14 @@ export function AppSidebar() {
 
         {sections.map((section) => (
           <SidebarGroup key={section.label}>
-            <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
+            <SidebarGroupLabel className="flex items-center justify-between">
+              <span>{section.label}</span>
+              {section.badge && !collapsed && (
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-white tracking-wider">
+                  {section.badge}
+                </span>
+              )}
+            </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {section.items.map((item) => (

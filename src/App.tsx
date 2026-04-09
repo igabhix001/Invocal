@@ -68,6 +68,9 @@ const MissedCalls = lazy(() => import("./pages/MissedCalls"));
 const RingGroups = lazy(() => import("./pages/RingGroups"));
 const AgentAvailability = lazy(() => import("./pages/AgentAvailability"));
 const ConversationIntelligence = lazy(() => import("./pages/ConversationIntelligence"));
+const ChatbotAgent = lazy(() => import("./pages/ChatbotAgent"));
+const SuperAdminDashboard = lazy(() => import("./pages/SuperAdminDashboard"));
+const SuperAdminOrgs = lazy(() => import("./pages/SuperAdminOrgs"));
 
 // Lazy-loaded non-critical global components
 const CommandPalette = lazy(() => import("@/components/CommandPalette"));
@@ -179,6 +182,7 @@ const App = () => (
                   <Route path="/calendar" element={<CalendarPage />} />
                   <Route path="/follow-ups" element={<FollowUps />} />
                   <Route path="/retell" element={<RetellDashboard />} />
+                  <Route path="/chatbot-agent" element={<ChatbotAgent />} />
                   <Route path="/workflows" element={<Workflows />} />
                   <Route path="/triggers" element={<Triggers />} />
                   <Route path="/training" element={<Training />} />
@@ -193,7 +197,7 @@ const App = () => (
                   <Route path="/agency/accounts/:id" element={<SubAccountDetail />} />
                 </Route>
 
-                {/* Admin routes share a single DashboardShell with admin guard */}
+                {/* Org Admin routes */}
                 <Route element={<AdminShell />}>
                   <Route path="/admin" element={<AdminDashboard />} />
                   <Route path="/admin/scripts" element={<ScriptManager />} />
@@ -202,6 +206,12 @@ const App = () => (
                   <Route path="/admin/integrations" element={<Integrations />} />
                   <Route path="/admin/billing" element={<Billing />} />
                   <Route path="/admin/audit-log" element={<AuditLog />} />
+                </Route>
+
+                {/* Super Admin routes - platform operator only */}
+                <Route element={<ProtectedShell />}>
+                  <Route path="/super-admin" element={<SuperAdminDashboard />} />
+                  <Route path="/super-admin/orgs" element={<SuperAdminOrgs />} />
                 </Route>
 
                 <Route path="*" element={<NotFound />} />

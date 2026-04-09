@@ -55,7 +55,7 @@ const WarmLeads = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("leads")
-        .select("id, first_name, last_name, phone, email, status, ai_score, interested, company_name, note")
+        .select("id, first_name, last_name, phone, email, status, ai_score, interested, company_name, note, child_name, child_age, child_gender, city, state, address")
         .order("ai_score", { ascending: false, nullsFirst: false });
       if (error) throw error;
       return data;

@@ -9,11 +9,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { User, Shield, Bot, Calendar, CheckCircle, XCircle, Loader2, Bell, Webhook, Paintbrush } from "lucide-react";
+import { User, Shield, Bot, Calendar, CheckCircle, XCircle, Loader2, Bell, Webhook, Paintbrush, Building2, Key } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { NotificationSettings } from "@/components/settings/NotificationSettings";
 import { WebhookSettings } from "@/components/settings/WebhookSettings";
 import { WhiteLabelSettings } from "@/components/settings/WhiteLabelSettings";
+import { OrganizationSettings } from "@/components/OrganizationSettings";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useSubAccount } from "@/hooks/useSubAccount";
 
@@ -124,8 +125,9 @@ const Settings = () => {
       <div className="flex-1 overflow-auto p-6">
         <div className="max-w-2xl space-y-6">
           <Tabs defaultValue="profile">
-            <TabsList>
+            <TabsList className="flex-wrap h-auto gap-1">
               <TabsTrigger value="profile"><User className="h-3.5 w-3.5 mr-1" />Profile</TabsTrigger>
+              <TabsTrigger value="organization"><Building2 className="h-3.5 w-3.5 mr-1" />Organization</TabsTrigger>
               <TabsTrigger value="notifications"><Bell className="h-3.5 w-3.5 mr-1" />Notifications</TabsTrigger>
               <TabsTrigger value="integrations"><Bot className="h-3.5 w-3.5 mr-1" />Integrations</TabsTrigger>
               {isAdmin && <TabsTrigger value="webhooks"><Webhook className="h-3.5 w-3.5 mr-1" />Webhooks</TabsTrigger>}
@@ -169,6 +171,12 @@ const Settings = () => {
                   <Button variant="destructive" onClick={signOut}>Sign Out</Button>
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            <TabsContent value="organization" className="mt-4">
+              <div className="max-w-4xl">
+                <OrganizationSettings />
+              </div>
             </TabsContent>
 
             <TabsContent value="notifications" className="mt-4">

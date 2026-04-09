@@ -6,13 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Mail, Lock, User, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
-import logoDark from "@/assets/logo-dark.png";
+
 import { getCachedBranding } from "@/hooks/useBranding";
 
 interface AuthBranding {
   brand_name: string | null;
   accent_color: string | null;
-  logo_url: string | null;
   support_email: string | null;
   login_bg_color?: string | null;
 }
@@ -92,7 +91,6 @@ const Auth = () => {
         setBranding({
           brand_name: cached.brandName || null,
           accent_color: cached.accentColor || null,
-          logo_url: cached.logoUrl || null,
           support_email: cached.supportEmail || null,
           login_bg_color: (cached as any).loginBgColor || null,
         });
@@ -115,8 +113,7 @@ const Auth = () => {
     };
   }, [branding?.accent_color]);
 
-  const displayLogo = branding?.logo_url || logoDark;
-  const displayName = branding?.brand_name || "Black Box Agent";
+  const displayName = branding?.brand_name || "INVOCAL";
 
   // Login background color from branding or cached
   const loginBgColor = branding?.login_bg_color || (getCachedBranding() as any)?.loginBgColor || null;
@@ -163,8 +160,8 @@ const Auth = () => {
 
   if (signupSuccess) {
     return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4" style={loginBgStyle}>
-      <div className="w-full max-w-md text-center space-y-4">
+      <div className="min-h-screen bg-background flex items-center justify-center p-4" style={loginBgStyle}>
+        <div className="w-full max-w-md text-center space-y-4">
           <CheckCircle2 className="h-16 w-16 text-primary mx-auto" />
           <h1 className="text-2xl font-bold font-display">Check Your Email</h1>
           <p className="text-muted-foreground">
@@ -183,7 +180,7 @@ const Auth = () => {
     <div className="min-h-screen bg-background flex items-center justify-center p-4" style={loginBgStyle}>
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <img src={displayLogo} alt={displayName} className="h-14 mx-auto mb-4 rounded-lg" />
+  
           <h1 className="text-4xl font-bold font-display text-gradient mb-2">
             {displayName}
           </h1>

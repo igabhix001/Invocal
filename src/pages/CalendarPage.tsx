@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ChevronLeft, ChevronRight, Plus, Settings, Clock, Link as LinkIcon, Copy } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Settings, Clock, Link as LinkIcon, Copy, Edit, Trash2, MoreVertical } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { format, startOfWeek, addDays, isSameDay } from "date-fns";
@@ -38,6 +38,9 @@ const CalendarPage = () => {
   const [showAvailability, setShowAvailability] = useState(false);
   const [availability, setAvailability] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<any>(null);
+  const [selectedEvent, setSelectedEvent] = useState<any>(null);
+  const [showEventDetails, setShowEventDetails] = useState(false);
 
   const fetchEvents = useCallback(async () => {
     if (!user) return;
@@ -82,19 +85,49 @@ const CalendarPage = () => {
   const saveEvent = async () => {
     if (!user || !title.trim() || !startTime) return;
     setSaving(true);
-    const { data: evt, error } = await supabase.from("calendar_events").insert({
-      title, event_type: eventType, start_time: startTime, end_time: endTime || null, user_id: user.id,
-    }).select("id").single();
-    setSaving(false);
-    if (error) { toast.error(error.message); return; }
-    // Log the event creation
-    await supabase.from("audit_logs").insert({
-      user_id: user.id,
-      action: `Created calendar event: "${title}" (${eventType}) at ${new Date(startTime).toLocaleString()}`,
-      target: evt?.id || null,
-      level: "info",
-    });
-    toast.success("Event created");
+    
+    if (editingEvent) {
+      // Update existing event
+      const { error } = await supabase
+        .from("calendar_events")
+        .update({
+          title,
+          event_type: eventType,
+          start_time: startTime,
+          end_time: endTime || null,
+        })
+        .eq("id", editingEvent.id);
+      
+      setSaving(false);
+      if (error) { toast.error(error.message); return; }
+      
+      await supabase.from("audit_logs").insert({
+        user_id: user.id,
+        action: `Updated calendar event: "${title}" (${eventType})`,
+        target: editingEvent.id,
+        level: "info",
+      });
+      
+      toast.success("Event updated");
+    } else {
+      // Create new event
+      const { data: evt, error } = await supabase.from("calendar_events").insert({
+        title, event_type: eventType, start_time: startTime, end_time: endTime || null, user_id: user.id,
+      }).select("id").single();
+      
+      setSaving(false);
+      if (error) { toast.error(error.message); return; }
+      
+      await supabase.from("audit_logs").insert({
+        user_id: user.id,
+        action: `Created calendar event: "${title}" (${eventType}) at ${new Date(startTime).toLocaleString()}`,
+        target: evt?.id || null,
+        level: "info",
+      });
+      
+      toast.success("Event created");
+    }
+    
     closeDialog();
     fetchEvents();
   };
@@ -127,7 +160,53 @@ const CalendarPage = () => {
     ));
   };
 
-  const closeDialog = () => { setOpen(false); setTitle(""); setEventType("call"); setStartTime(""); setEndTime(""); };
+  const closeDialog = () => { 
+    setOpen(false); 
+    setTitle(""); 
+    setEventType("call"); 
+    setStartTime(""); 
+    setEndTime(""); 
+    setEditingEvent(null);
+  };
+
+  const editEvent = (event: any) => {
+    setEditingEvent(event);
+    setTitle(event.title);
+    setEventType(event.event_type || "call");
+    setStartTime(format(new Date(event.start_time), "yyyy-MM-dd'T'HH:mm"));
+    setEndTime(event.end_time ? format(new Date(event.end_time), "yyyy-MM-dd'T'HH:mm") : "");
+    setOpen(true);
+  };
+
+  const deleteEvent = async (eventId: string) => {
+    if (!confirm("Are you sure you want to delete this event?")) return;
+    
+    const { error } = await supabase
+      .from("calendar_events")
+      .delete()
+      .eq("id", eventId);
+    
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    
+    await supabase.from("audit_logs").insert({
+      user_id: user?.id,
+      action: `Deleted calendar event`,
+      target: eventId,
+      level: "info",
+    });
+    
+    toast.success("Event deleted");
+    setShowEventDetails(false);
+    fetchEvents();
+  };
+
+  const viewEventDetails = (event: any) => {
+    setSelectedEvent(event);
+    setShowEventDetails(true);
+  };
 
   const bookingUrl = user ? `${window.location.origin}/book/${user.id}` : "";
   const copyBookingLink = () => {
@@ -215,7 +294,11 @@ const CalendarPage = () => {
                     return (
                       <div key={`${d.toISOString()}-${h}`} className="p-1 border-b border-r min-h-[2.5rem]">
                         {dayEvents.map((ev: any) => (
-                          <div key={ev.id} className={`rounded px-1.5 py-0.5 text-[10px] font-medium mb-0.5 ${typeColor[ev.event_type || "call"] || typeColor.call}`}>
+                          <div 
+                            key={ev.id} 
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-medium mb-0.5 cursor-pointer hover:opacity-80 transition-opacity ${typeColor[ev.event_type || "call"] || typeColor.call}`}
+                            onClick={() => viewEventDetails(ev)}
+                          >
                             {ev.title}
                             {ev.is_booking && <Badge variant="outline" className="ml-1 text-[8px] px-1 py-0">Booked</Badge>}
                           </div>
@@ -231,10 +314,71 @@ const CalendarPage = () => {
         </Card>
       </div>
 
-      {/* New Event Dialog */}
+      {/* Event Details Dialog */}
+      <Dialog open={showEventDetails} onOpenChange={setShowEventDetails}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{selectedEvent?.title}</DialogTitle>
+          </DialogHeader>
+          {selectedEvent && (
+            <div className="space-y-4 py-2">
+              <div>
+                <Label className="text-xs text-muted-foreground">Type</Label>
+                <p className="text-sm font-medium capitalize">{selectedEvent.event_type}</p>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Start Time</Label>
+                <p className="text-sm font-medium">{format(new Date(selectedEvent.start_time), "PPp")}</p>
+              </div>
+              {selectedEvent.end_time && (
+                <div>
+                  <Label className="text-xs text-muted-foreground">End Time</Label>
+                  <p className="text-sm font-medium">{format(new Date(selectedEvent.end_time), "PPp")}</p>
+                </div>
+              )}
+              {selectedEvent.is_booking && (
+                <Badge variant="secondary">Booked via AI Agent</Badge>
+              )}
+              {selectedEvent.lead_id && (
+                <div>
+                  <Label className="text-xs text-muted-foreground">Lead</Label>
+                  <Button 
+                    variant="link" 
+                    className="h-auto p-0 text-sm"
+                    onClick={() => navigate(`/leads/${selectedEvent.lead_id}`)}
+                  >
+                    View Lead Details
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setShowEventDetails(false);
+                editEvent(selectedEvent);
+              }}
+            >
+              <Edit className="h-4 w-4 mr-1" />
+              Edit
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={() => deleteEvent(selectedEvent?.id)}
+            >
+              <Trash2 className="h-4 w-4 mr-1" />
+              Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* New/Edit Event Dialog */}
       <Dialog open={open} onOpenChange={(v) => { if (!v) closeDialog(); else setOpen(true); }}>
         <DialogContent>
-          <DialogHeader><DialogTitle>New Event</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editingEvent ? "Edit Event" : "New Event"}</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2"><Label>Title</Label><Input value={title} onChange={e => setTitle(e.target.value)} placeholder="Event title" /></div>
             <div className="space-y-2"><Label>Type</Label>
@@ -243,7 +387,7 @@ const CalendarPage = () => {
             <div className="space-y-2"><Label>Start Time</Label><Input type="datetime-local" value={startTime} onChange={e => setStartTime(e.target.value)} /></div>
             <div className="space-y-2"><Label>End Time (optional)</Label><Input type="datetime-local" value={endTime} onChange={e => setEndTime(e.target.value)} /></div>
           </div>
-          <DialogFooter><Button variant="outline" onClick={closeDialog}>Cancel</Button><Button onClick={saveEvent} disabled={!title.trim() || !startTime || saving}>{saving ? "Creating..." : "Create"}</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={closeDialog}>Cancel</Button><Button onClick={saveEvent} disabled={!title.trim() || !startTime || saving}>{saving ? (editingEvent ? "Updating..." : "Creating...") : (editingEvent ? "Update" : "Create")}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 

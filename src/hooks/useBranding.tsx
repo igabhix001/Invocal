@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, ReactNode } from "react";
 import { useSubAccount } from "@/hooks/useSubAccount";
-import logoDarkDefault from "@/assets/logo-dark.png";
 
 export interface BrandingContextValue {
   brandName: string;
@@ -19,9 +18,9 @@ export interface BrandingContextValue {
 }
 
 const defaults: BrandingContextValue = {
-  brandName: "Black Box Agent",
-  logoUrl: logoDarkDefault,
-  logoDarkUrl: logoDarkDefault,
+  brandName: "INVOCAL",
+  logoUrl: "",
+  logoDarkUrl: "",
   accentColor: null,
   secondaryColor: null,
   borderRadius: null,

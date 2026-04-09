@@ -1,53 +1,60 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isRateLimited } from "../_shared/rate-limit.ts";
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
-};
+import { getOrgContext, incrementUsage, checkUsageLimit } from "../_shared/org-context.ts";
+import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
+import { validatePhone, validateSmsBody } from "../_shared/validation.ts";
 
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
-  }
+  // Handle CORS preflight
+  const corsResponse = handleCors(req);
+  if (corsResponse) return corsResponse;
 
   try {
-    const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-    if (await isRateLimited('send-sms', clientIp, 30, 60)) {
-      return new Response(
-        JSON.stringify({ error: 'Too many requests. Please try again later.' }),
-        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+    // Get organization context
+    const ctx = await getOrgContext(req);
+    if (!ctx) {
+      return errorResponse("Unauthorized - please log in", 401, req);
+    }
+
+    // Check usage limits
+    if (!checkUsageLimit(ctx, 'sms')) {
+      return errorResponse("Monthly SMS limit reached. Please upgrade your plan.", 429, req);
+    }
+
+    // Rate limiting per org
+    if (await isRateLimited(`send-sms:${ctx.orgId}`, ctx.userId, 30, 60)) {
+      return errorResponse("Too many requests. Please try again later.", 429, req);
     }
 
     const { to, body, lead_id, brand_name } = await req.json();
 
-    if (!to || !body) {
-      return new Response(JSON.stringify({ error: "Missing 'to' or 'body'" }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    // Validate inputs
+    const phoneResult = validatePhone(to);
+    if (!phoneResult.success) {
+      return errorResponse(phoneResult.error!, 400, req);
     }
 
-    const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
-    const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
-    const fromNumber = Deno.env.get("TWILIO_PHONE_NUMBER");
+    const bodyResult = validateSmsBody(body);
+    if (!bodyResult.success) {
+      return errorResponse(bodyResult.error!, 400, req);
+    }
+
+    // Get Twilio credentials from org or fallback to env
+    const accountSid = ctx.apiKeys.twilio_account_sid;
+    const authToken = ctx.apiKeys.twilio_auth_token;
+    const fromNumber = ctx.apiKeys.twilio_phone_number;
 
     if (!accountSid || !authToken || !fromNumber) {
-      return new Response(JSON.stringify({ error: "Twilio credentials not configured" }), {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return errorResponse("Twilio credentials not configured. Please add your Twilio API keys in Organization Settings.", 400, req);
     }
 
-    // Normalize phone
-    let phone = to.replace(/\D/g, "");
-    if (phone.length === 10) phone = "1" + phone;
-    if (!phone.startsWith("+")) phone = "+" + phone;
+    // Use validated and normalized phone
+    const phone = phoneResult.data!;
 
     const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`;
     // Prefix message with brand name if provided
-    const messageBody = brand_name ? `[${brand_name}] ${body}` : body;
+    const messageBody = brand_name ? `[${brand_name}] ${bodyResult.data}` : bodyResult.data!;
     const params = new URLSearchParams({
       To: phone,
       From: fromNumber,
@@ -66,51 +73,29 @@ serve(async (req) => {
     const result = await twilioRes.json();
 
     if (!twilioRes.ok) {
-      return new Response(JSON.stringify({ error: result.message || "Twilio error" }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return errorResponse(result.message || "Twilio error", 400, req);
     }
 
-    // Save to DB
+    // Save to DB with org_id
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, serviceKey);
 
-    // Get user from auth header
-    const authHeader = req.headers.get("Authorization") || "";
-    const token = authHeader.replace("Bearer ", "");
-
-    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: { Authorization: `Bearer ${token}`, apikey: serviceKey },
+    await supabase.from("sms_messages").insert({
+      user_id: ctx.userId,
+      org_id: ctx.orgId,
+      lead_id: lead_id || null,
+      direction: "outbound",
+      body: bodyResult.data,
+      status: result.status || "sent",
     });
-    const userData = await userRes.json();
-    const userId = userData?.id;
 
-    if (userId) {
-      await fetch(`${supabaseUrl}/rest/v1/sms_messages`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`,
-        },
-        body: JSON.stringify({
-          user_id: userId,
-          lead_id: lead_id || null,
-          direction: "outbound",
-          body,
-          status: result.status || "sent",
-        }),
-      });
-    }
+    // Increment usage counter
+    await incrementUsage(ctx.orgId, 'sms');
 
-    return new Response(JSON.stringify({ success: true, sid: result.sid }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return jsonResponse({ success: true, sid: result.sid }, 200, req);
   } catch (e) {
-    return new Response(JSON.stringify({ error: e.message }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    const message = e instanceof Error ? e.message : "Unknown error";
+    return errorResponse(message, 500, req);
   }
 });
