@@ -49,9 +49,8 @@ import {
 import { NavLink } from "@/components/NavLink";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAuth } from "@/hooks/useAuth";
-import { useSubAccount } from "@/hooks/useSubAccount";
 import { usePlatformAdmin } from "@/hooks/usePlatformAdmin";
-import { AccountSwitcher } from "@/components/AccountSwitcher";
+// Legacy AccountSwitcher removed - using organizations model
 import { useTheme } from "next-themes";
 import {
   Sidebar,
@@ -122,10 +121,7 @@ const adminNav = [
   { title: "Audit Log", url: "/admin/audit-log", icon: ScrollText },
 ];
 
-const agencyNav = [
-  { title: "Agency Overview", url: "/agency", icon: Building2 },
-  { title: "Sub-Accounts", url: "/agency/accounts", icon: Users },
-];
+// Legacy agencyNav removed - using organizations model via super-admin
 
 const superAdminNav = [
   { title: "Platform Overview", url: "/super-admin", icon: Globe },
@@ -156,7 +152,6 @@ export function AppSidebar() {
   const { isAdmin } = useAdmin();
   const { isPlatformAdmin } = usePlatformAdmin();
   const { signOut } = useAuth();
-  const { agency, isAgencyOwner } = useSubAccount();
   const { logoUrl, logoDarkUrl, brandName } = useBranding();
   const { theme } = useTheme();
   const currentLogo = theme === "dark" ? logoDarkUrl : logoUrl;
@@ -168,9 +163,7 @@ export function AppSidebar() {
     sections.push({ label: "Platform Admin", items: superAdminNav, badge: "SUPER" });
   }
 
-  if (agency && isAgencyOwner) {
-    sections.push({ label: "Agency", items: agencyNav });
-  }
+  // Legacy agency nav removed - using organizations model
 
   sections.push(
     { label: "Core Operations", items: coreOps },
@@ -206,8 +199,7 @@ export function AppSidebar() {
           )}
         </div>
 
-        {/* Account Switcher */}
-        {agency && <AccountSwitcher collapsed={collapsed} />}
+        {/* Legacy AccountSwitcher removed - org context handled via settings */}
 
         {sections.map((section) => (
           <SidebarGroup key={section.label}>

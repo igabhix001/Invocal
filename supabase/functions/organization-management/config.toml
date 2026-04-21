@@ -1,0 +1,2 @@
+[functions.organization-management]
+verify_jwt = false

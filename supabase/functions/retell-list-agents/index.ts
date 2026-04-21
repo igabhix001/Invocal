@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -11,11 +12,49 @@ serve(async (req) => {
   }
 
   try {
-    const RETELL_API_KEY = Deno.env.get('RETELL_API_KEY');
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabase = createClient(supabaseUrl, supabaseKey);
+
+    // Get user from auth header
+    const authHeader = req.headers.get('Authorization') || '';
+    const token = authHeader.replace('Bearer ', '').trim();
+    
+    if (!token) {
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const { data: authData, error: authError } = await supabase.auth.getUser(token);
+    if (authError || !authData.user) {
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Get user's organization and API keys
+    const { data: membership } = await supabase
+      .from('organization_members')
+      .select('org_id, organizations(api_keys)')
+      .eq('user_id', authData.user.id)
+      .eq('is_active', true)
+      .limit(1)
+      .maybeSingle();
+
+    const orgApiKeys = (membership?.organizations as any)?.api_keys as Record<string, string> | null;
+    const RETELL_API_KEY = orgApiKeys?.retell_api_key;
+
     if (!RETELL_API_KEY) {
       return new Response(
-        JSON.stringify({ error: 'RETELL_API_KEY not configured' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({ 
+          error: 'Retell API key not configured',
+          message: 'Please configure your Retell API key in Settings → Integrations',
+          agents: [] 
+        }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 

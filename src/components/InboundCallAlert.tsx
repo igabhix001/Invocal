@@ -455,25 +455,26 @@ const InboundCallAlert = () => {
       )}
 
       {/* Persistent softphone button */}
-      <button
-        onClick={() => setExpanded(!expanded)}
+      <div
         className={`
-          relative flex items-center gap-2 rounded-full px-4 py-2.5 shadow-lg transition-all duration-200 hover:scale-105
+          relative flex items-center gap-2 rounded-full px-4 py-2.5 shadow-lg transition-all duration-200 hover:scale-105 cursor-pointer
           ${activeWebCall ? "bg-green-500 text-white shadow-green-500/30" : isRinging ? "bg-primary text-primary-foreground shadow-primary/30" : "bg-card text-foreground border border-border shadow-md"}
         `}
       >
-        <div className="relative">
-          <Phone className={`h-4 w-4 ${isRinging ? "animate-pulse" : ""}`} />
-          {isRinging && (
-            <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
-            </span>
-          )}
+        <div className="relative flex-1 flex items-center gap-2" onClick={() => setExpanded(!expanded)}>
+          <div className="relative">
+            <Phone className={`h-4 w-4 ${isRinging ? "animate-pulse" : ""}`} />
+            {isRinging && (
+              <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
+              </span>
+            )}
+          </div>
+          <span className="text-xs font-medium">
+            {activeWebCall ? `On Call ${formatTime(elapsed)}` : isRinging ? `${inboundCalls.length} Ringing` : "Softphone"}
+          </span>
         </div>
-        <span className="text-xs font-medium">
-          {activeWebCall ? `On Call ${formatTime(elapsed)}` : isRinging ? `${inboundCalls.length} Ringing` : "Softphone"}
-        </span>
         <button
           onClick={(e) => { e.stopPropagation(); setOnline(!online); toast.info(online ? "Softphone offline" : "Softphone online"); }}
           className={`ml-1 rounded-full p-1 transition-colors ${online ? "text-green-400 hover:text-green-300" : "text-muted-foreground hover:text-foreground"}`}
@@ -481,8 +482,10 @@ const InboundCallAlert = () => {
         >
           {online ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
         </button>
-        {expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronUp className="h-3 w-3" />}
-      </button>
+        <div onClick={() => setExpanded(!expanded)} className="cursor-pointer">
+          {expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronUp className="h-3 w-3" />}
+        </div>
+      </div>
     </div>
   );
 };

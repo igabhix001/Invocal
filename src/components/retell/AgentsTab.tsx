@@ -13,10 +13,13 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Bot, RefreshCw, Loader2, Globe, Volume2, Pencil, CheckCircle2, FileText } from "lucide-react";
+import { Bot, RefreshCw, Loader2, Globe, Volume2, Pencil, CheckCircle2, FileText, AlertCircle, Settings } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 
 type RetellAgent = {
   agent_id: string;
@@ -41,10 +44,13 @@ const AMBIENT_SOUNDS = ["none", "coffee-shop", "convention-hall", "summer-outdoo
 
 const AgentsTab = () => {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editTab, setEditTab] = useState("settings");
   const [loadingPrompt, setLoadingPrompt] = useState(false);
+  const [apiKeyMissing, setApiKeyMissing] = useState(false);
   const [editForm, setEditForm] = useState({
     agent_name: "",
     language: "en-US",
@@ -62,13 +68,25 @@ const AgentsTab = () => {
   const { data: rawAgents, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ["retell-live-agents"],
     queryFn: async () => {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session?.access_token) {
+        throw new Error("Not authenticated");
+      }
       const { data, error } = await supabase.functions.invoke("retell-list-agents", {
         body: {},
+        headers: { Authorization: `Bearer ${session.session.access_token}` },
       });
       if (error) throw new Error(error.message);
+      // Check if API key is missing
+      if (data?.error === 'Retell API key not configured') {
+        setApiKeyMissing(true);
+        return [] as RetellAgent[];
+      }
+      setApiKeyMissing(false);
       if (data?.error) throw new Error(data.error);
       return (data?.agents || []) as RetellAgent[];
     },
+    enabled: !authLoading && !!user,
   });
 
   // Deduplicate by agent_id, keeping highest version (latest)
@@ -196,11 +214,24 @@ const AgentsTab = () => {
         <div className="flex justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
+      ) : apiKeyMissing ? (
+        <Alert>
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Retell API Key Not Configured</AlertTitle>
+          <AlertDescription className="space-y-3">
+            <p>Your organization hasn't configured a Retell API key yet. To view and manage your Retell AI agents, please add your API key in the settings.</p>
+            <Button size="sm" onClick={() => navigate("/settings?tab=integrations")}>
+              <Settings className="h-4 w-4 mr-2" />
+              Configure API Key
+            </Button>
+          </AlertDescription>
+        </Alert>
       ) : agents.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
             <Bot className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
             <p className="text-sm text-muted-foreground">No agents found in your Retell AI account.</p>
+            <p className="text-xs text-muted-foreground mt-1">Create agents in your Retell dashboard to see them here.</p>
           </CardContent>
         </Card>
       ) : (

@@ -9,19 +9,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { User, Shield, Bot, Calendar, CheckCircle, XCircle, Loader2, Bell, Webhook, Paintbrush, Building2, Key } from "lucide-react";
+import { User, Shield, Bot, Calendar, CheckCircle, XCircle, Loader2, Bell, Webhook, Paintbrush, Building2 } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { NotificationSettings } from "@/components/settings/NotificationSettings";
 import { WebhookSettings } from "@/components/settings/WebhookSettings";
 import { WhiteLabelSettings } from "@/components/settings/WhiteLabelSettings";
-import { OrganizationSettings } from "@/components/OrganizationSettings";
+import { OrganizationWorkspaceSettings } from "@/components/settings/OrganizationWorkspaceSettings";
+import { RetellIntegrationSettings } from "@/components/settings/RetellIntegrationSettings";
 import { useAdmin } from "@/hooks/useAdmin";
-import { useSubAccount } from "@/hooks/useSubAccount";
 
 const Settings = () => {
   const { user, signOut } = useAuth();
   const { isAdmin } = useAdmin();
-  const { isAgencyOwner } = useSubAccount();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [fullName, setFullName] = useState("");
@@ -175,7 +174,7 @@ const Settings = () => {
 
             <TabsContent value="organization" className="mt-4">
               <div className="max-w-4xl">
-                <OrganizationSettings />
+                <OrganizationWorkspaceSettings />
               </div>
             </TabsContent>
 
@@ -220,25 +219,7 @@ const Settings = () => {
                 </CardContent>
               </Card>
 
-              <Card>
-                <CardHeader>
-                  <div className="flex items-center gap-2">
-                    <Bot className="h-5 w-5 text-primary" />
-                    <CardTitle className="text-lg">AI Calling</CardTitle>
-                  </div>
-                  <CardDescription>Retell AI is configured via secure backend secrets.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="rounded-lg bg-accent/50 border border-border p-4 text-sm text-muted-foreground">
-                    <p className="font-medium text-foreground mb-1">Current Configuration</p>
-                    <ul className="space-y-1">
-                      <li>• <span className="font-mono text-xs">RETELL_API_KEY</span> — Configured ✓</li>
-                      <li>• <span className="font-mono text-xs">RETELL_AGENT_ID</span> — Required for calls</li>
-                      <li>• <span className="font-mono text-xs">RETELL_FROM_NUMBER</span> — Required for calls</li>
-                    </ul>
-                  </div>
-                </CardContent>
-              </Card>
+              <RetellIntegrationSettings />
             </TabsContent>
 
             {isAdmin && (

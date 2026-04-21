@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useSubAccount } from "@/hooks/useSubAccount";
+import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Paintbrush, Save, Loader2, RotateCcw, Eye, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -48,34 +48,59 @@ const FONT_OPTIONS = ["System", "Poppins", "Roboto", "Montserrat", "Raleway", "O
 const RADIUS_OPTIONS = ["0rem", "0.25rem", "0.5rem", "0.75rem", "1rem", "1.5rem"];
 
 export function WhiteLabelSettings() {
-  const { activeSubAccount, isAgencyOwner } = useSubAccount();
+  const { user } = useAuth();
+  const [organization, setOrganization] = useState<{ id: string; name: string; settings: Record<string, any> | null } | null>(null);
   const [settings, setSettings] = useState<BrandingSettings>({});
   const [saving, setSaving] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
+  // Fetch user's organization
   useEffect(() => {
-    if (activeSubAccount?.settings) {
-      const s = activeSubAccount.settings as Record<string, any>;
-      setSettings({
-        brand_name: s.brand_name || "",
-        accent_color: s.accent_color || "#6366f1",
-        secondary_color: s.secondary_color || "",
-        border_radius: s.border_radius || "",
-        logo_url: s.logo_url || "",
-        logo_dark_url: s.logo_dark_url || "",
-        support_email: s.support_email || "",
-        font_family: s.font_family || "System",
-        sidebar_tint: !!s.sidebar_tint,
-        login_bg_color: s.login_bg_color || "",
-        terms_url: s.terms_url || "",
-        privacy_url: s.privacy_url || "",
-        docs_url: s.docs_url || "",
-        custom_domain: s.custom_domain || "",
-      });
+    if (!user) {
+      setOrganization(null);
+      setLoading(false);
+      return;
     }
-  }, [activeSubAccount]);
+
+    const fetchOrg = async () => {
+      setLoading(true);
+      const { data: membership } = await supabase
+        .from("organization_members")
+        .select("org_id, organizations(id, name, settings, primary_color, secondary_color, logo_url)")
+        .eq("user_id", user.id)
+        .eq("is_active", true)
+        .limit(1)
+        .maybeSingle();
+
+      if (membership?.organizations) {
+        const org = membership.organizations as any;
+        setOrganization({ id: org.id, name: org.name, settings: org.settings });
+        const s = org.settings || {};
+        setSettings({
+          brand_name: s.brand_name || org.name || "",
+          accent_color: s.accent_color || org.primary_color || "#6366f1",
+          secondary_color: s.secondary_color || org.secondary_color || "",
+          border_radius: s.border_radius || "",
+          logo_url: s.logo_url || org.logo_url || "",
+          logo_dark_url: s.logo_dark_url || "",
+          support_email: s.support_email || "",
+          font_family: s.font_family || "System",
+          sidebar_tint: !!s.sidebar_tint,
+          login_bg_color: s.login_bg_color || "",
+          terms_url: s.terms_url || "",
+          privacy_url: s.privacy_url || "",
+          docs_url: s.docs_url || "",
+          custom_domain: s.custom_domain || "",
+        });
+      }
+      setLoading(false);
+    };
+
+    fetchOrg();
+  }, [user]);
 
   const validate = (): boolean => {
     const result = brandingSchema.safeParse({
@@ -103,7 +128,7 @@ export function WhiteLabelSettings() {
   };
 
   const handleSave = async () => {
-    if (!activeSubAccount) return;
+    if (!organization) return;
     if (!validate()) {
       toast.error("Please fix validation errors before saving");
       return;
@@ -115,26 +140,21 @@ export function WhiteLabelSettings() {
       setSaving(false);
       return;
     }
-    const merged = { ...(activeSubAccount.settings || {}), ...sanitized };
+    const merged = { ...(organization.settings || {}), ...sanitized };
     const { error } = await supabase
-      .from("sub_accounts")
+      .from("organizations")
       .update({ settings: merged })
-      .eq("id", activeSubAccount.id);
+      .eq("id", organization.id);
     if (error) {
       toast.error("Failed to save branding");
     } else {
       toast.success("Branding saved");
-      supabase.from("audit_logs").insert({
-        action: "branding_updated",
-        target: activeSubAccount.id,
-        user_id: (await supabase.auth.getUser()).data.user?.id || null,
-      }).then(() => {});
     }
     setSaving(false);
   };
 
   const handleReset = async () => {
-    if (!activeSubAccount) return;
+    if (!organization) return;
     const defaultSettings: BrandingSettings = {
       brand_name: "", accent_color: "", secondary_color: "", border_radius: "",
       logo_url: "", logo_dark_url: "", support_email: "",
@@ -142,25 +162,33 @@ export function WhiteLabelSettings() {
       terms_url: "", privacy_url: "", docs_url: "", custom_domain: "",
     };
     setSettings(defaultSettings);
-    const currentSettings = (activeSubAccount.settings || {}) as Record<string, any>;
+    const currentSettings = (organization.settings || {}) as Record<string, any>;
     const { brand_name, accent_color, secondary_color, border_radius, logo_url, logo_dark_url, support_email, font_family, sidebar_tint, login_bg_color, terms_url, privacy_url, docs_url, custom_domain, ...rest } = currentSettings;
     const { error } = await supabase
-      .from("sub_accounts")
+      .from("organizations")
       .update({ settings: rest })
-      .eq("id", activeSubAccount.id);
+      .eq("id", organization.id);
     if (error) {
       toast.error("Failed to reset branding");
     } else {
       toast.success("Branding reset to defaults");
-      supabase.from("audit_logs").insert({
-        action: "branding_reset",
-        target: activeSubAccount.id,
-        user_id: (await supabase.auth.getUser()).data.user?.id || null,
-      }).then(() => {});
     }
   };
 
-  if (!activeSubAccount) {
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div className="flex items-center gap-2">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            <span className="text-sm text-muted-foreground">Loading branding settings...</span>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!organization) {
     return (
       <Card>
         <CardHeader>
@@ -168,15 +196,14 @@ export function WhiteLabelSettings() {
             <Paintbrush className="h-5 w-5 text-primary" />
             <div>
               <CardTitle className="text-base">White-Label Branding</CardTitle>
-              <CardDescription>Create or select a sub-account to configure branding.</CardDescription>
+              <CardDescription>Organization membership required to configure branding.</CardDescription>
             </div>
           </div>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">
-            White-label branding is applied per sub-account. Head to the{" "}
-            <a href="/agency" className="text-primary underline">Agency Dashboard</a>{" "}
-            to create an agency and sub-account first.
+            You need to be a member of an organization to customize branding settings.
+            Contact your administrator for access.
           </p>
         </CardContent>
       </Card>
@@ -202,7 +229,7 @@ export function WhiteLabelSettings() {
           <Paintbrush className="h-5 w-5 text-primary" />
           <div>
             <CardTitle className="text-base">White-Label Branding</CardTitle>
-            <CardDescription>Customize branding for {activeSubAccount.name}</CardDescription>
+            <CardDescription>Customize branding for {organization.name}</CardDescription>
           </div>
         </div>
       </CardHeader>
@@ -228,10 +255,10 @@ export function WhiteLabelSettings() {
               <label className="cursor-pointer">
                 <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={async (e) => {
                   const file = e.target.files?.[0];
-                  if (!file || !activeSubAccount) return;
+                  if (!file || !organization) return;
                   setUploading(true);
                   const ext = file.name.split(".").pop();
-                  const path = `${activeSubAccount.id}/logo.${ext}`;
+                  const path = `${organization.id}/logo.${ext}`;
                   const { error: upErr } = await supabase.storage.from("brand-assets").upload(path, file, { upsert: true });
                   if (upErr) { toast.error("Upload failed: " + upErr.message); }
                   else {
@@ -253,10 +280,10 @@ export function WhiteLabelSettings() {
               <label className="cursor-pointer">
                 <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={async (e) => {
                   const file = e.target.files?.[0];
-                  if (!file || !activeSubAccount) return;
+                  if (!file || !organization) return;
                   setUploading(true);
                   const ext = file.name.split(".").pop();
-                  const path = `${activeSubAccount.id}/logo-dark.${ext}`;
+                  const path = `${organization.id}/logo-dark.${ext}`;
                   const { error: upErr } = await supabase.storage.from("brand-assets").upload(path, file, { upsert: true });
                   if (upErr) { toast.error("Upload failed: " + upErr.message); }
                   else {

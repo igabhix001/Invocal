@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { usePlatformAdmin } from "@/hooks/usePlatformAdmin";
+import { invokeOrganizationManagement } from "@/lib/organizationManagement";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Building2, Plus, Search, MoreVertical, CheckCircle2, XCircle,
-  Users, Phone, MessageSquare, Edit, Ban, RefreshCw, Eye, Mail,
+  Users, Phone, MessageSquare, Edit, Ban, RefreshCw, Eye, Mail, Copy,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -42,13 +43,16 @@ interface Organization {
 }
 
 const PLANS = ["trial", "starter", "growth", "business", "enterprise"] as const;
+// -1 means unlimited
 const PLAN_LIMITS: Record<string, { max_users: number; max_leads: number; max_calls_per_month: number; max_sms_per_month: number }> = {
-  trial:      { max_users: 3,   max_leads: 1000,   max_calls_per_month: 500,   max_sms_per_month: 1000 },
-  starter:    { max_users: 3,   max_leads: 1000,   max_calls_per_month: 500,   max_sms_per_month: 1000 },
-  growth:     { max_users: 10,  max_leads: 10000,  max_calls_per_month: 2000,  max_sms_per_month: 5000 },
-  business:   { max_users: 25,  max_leads: 50000,  max_calls_per_month: 10000, max_sms_per_month: 20000 },
-  enterprise: { max_users: 999, max_leads: 999999, max_calls_per_month: 99999, max_sms_per_month: 99999 },
+  trial:      { max_users: 3,   max_leads: 1000,   max_calls_per_month: -1, max_sms_per_month: -1 },
+  starter:    { max_users: 5,   max_leads: 5000,   max_calls_per_month: -1, max_sms_per_month: -1 },
+  growth:     { max_users: 15,  max_leads: 25000,  max_calls_per_month: -1, max_sms_per_month: -1 },
+  business:   { max_users: 50,  max_leads: 100000, max_calls_per_month: -1, max_sms_per_month: -1 },
+  enterprise: { max_users: -1,  max_leads: -1,     max_calls_per_month: -1, max_sms_per_month: -1 },
 };
+
+const formatLimit = (value: number) => value === -1 ? "∞" : value.toLocaleString();
 
 const tierColor: Record<string, string> = {
   trial:      "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
@@ -67,6 +71,7 @@ export default function SuperAdminOrgs() {
   const [filterTier, setFilterTier] = useState<string>("all");
   const [createOpen, setCreateOpen] = useState(false);
   const [editOrg, setEditOrg] = useState<Organization | null>(null);
+  const [latestInvite, setLatestInvite] = useState<{ organizationName: string; email: string; inviteUrl: string | null; token: string } | null>(null);
 
   // Create org form state
   const [newOrgName, setNewOrgName] = useState("");
@@ -108,31 +113,29 @@ export default function SuperAdminOrgs() {
     setCreating(true);
 
     try {
-      const slug = newOrgName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-      const limits = PLAN_LIMITS[newOrgPlan];
-
-      const { data: org, error: orgError } = await supabase
-        .from("organizations")
-        .insert({
-          name: newOrgName.trim(),
-          slug: `${slug}-${Date.now()}`,
-          subscription_tier: newOrgPlan,
-          ...limits,
-        })
-        .select()
-        .single();
-
-      if (orgError) throw orgError;
-
-      // Log the action
-      await supabase.from("platform_audit_log" as any).insert({
-        action: "create_organization",
-        target_type: "organization",
-        target_id: org.id,
-        details: { name: newOrgName, plan: newOrgPlan, owner_email: newOrgEmail },
+      const data = await invokeOrganizationManagement<{
+        organization: { id: string; name: string };
+        invite: { email: string; invite_url: string | null; token: string };
+      }>({
+        action: "create_org",
+        name: newOrgName.trim(),
+        owner_email: newOrgEmail.trim(),
+        plan: newOrgPlan,
+        origin: window.location.origin,
       });
 
-      toast.success(`Organization "${newOrgName}" created! Send invite to ${newOrgEmail} to complete setup.`);
+      setLatestInvite({
+        organizationName: data.organization.name,
+        email: data.invite.email,
+        inviteUrl: data.invite.invite_url,
+        token: data.invite.token,
+      });
+
+      if (data.invite.invite_url) {
+        void navigator.clipboard?.writeText(data.invite.invite_url).catch(() => undefined);
+      }
+
+      toast.success(`Organization "${data.organization.name}" created. Invite link copied for ${data.invite.email}.`);
       setCreateOpen(false);
       setNewOrgName(""); setNewOrgEmail(""); setNewOrgPlan("trial");
       fetchOrgs();
@@ -196,6 +199,34 @@ export default function SuperAdminOrgs() {
     <DashboardLayout title="Organizations" subtitle={`${orgs.length} total · ${orgs.filter(o => o.is_active).length} active`}>
       <div className="flex-1 overflow-auto p-6 space-y-4">
 
+        {latestInvite && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Client Access Link Ready</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Share this link with <span className="font-medium text-foreground">{latestInvite.email}</span> to let them claim <span className="font-medium text-foreground">{latestInvite.organizationName}</span>.
+              </p>
+              <div className="flex gap-2">
+                <Input value={latestInvite.inviteUrl || latestInvite.token} readOnly />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={async () => {
+                    const value = latestInvite.inviteUrl || latestInvite.token;
+                    await navigator.clipboard?.writeText(value);
+                    toast.success("Invite link copied");
+                  }}
+                >
+                  <Copy className="mr-2 h-4 w-4" />
+                  Copy
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Toolbar */}
         <div className="flex items-center gap-3 flex-wrap">
           <div className="relative flex-1 min-w-[200px] max-w-sm">
@@ -234,8 +265,8 @@ export default function SuperAdminOrgs() {
                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-muted-foreground">Plan</th>
                   <th className="px-4 py-3 text-center text-xs font-semibold uppercase text-muted-foreground">Users</th>
                   <th className="px-4 py-3 text-center text-xs font-semibold uppercase text-muted-foreground">Leads</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold uppercase text-muted-foreground">Calls/mo</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold uppercase text-muted-foreground">SMS/mo</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold uppercase text-muted-foreground">Calls</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold uppercase text-muted-foreground">SMS</th>
                   <th className="px-4 py-3 text-center text-xs font-semibold uppercase text-muted-foreground">Status</th>
                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-muted-foreground">Created</th>
                   <th className="px-4 py-3 text-right text-xs font-semibold uppercase text-muted-foreground">Actions</th>
@@ -277,26 +308,22 @@ export default function SuperAdminOrgs() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span className="font-medium">{org.member_count}</span>
-                      <span className="text-muted-foreground">/{org.max_users}</span>
+                      <span className="text-muted-foreground">/{formatLimit(org.max_users)}</span>
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span className="font-medium">{org.lead_count?.toLocaleString()}</span>
                     </td>
                     <td className="px-4 py-3 text-center">
-                      <div className="flex flex-col items-center gap-0.5">
-                        <span className="font-medium">{org.current_month_calls}</span>
-                        <div className="w-16 h-1 bg-muted rounded-full overflow-hidden">
-                          <div className="h-full bg-orange-400 rounded-full" style={{ width: `${Math.min((org.current_month_calls / Math.max(org.max_calls_per_month, 1)) * 100, 100)}%` }} />
-                        </div>
-                      </div>
+                      <span className="font-medium">{org.current_month_calls.toLocaleString()}</span>
+                      {org.max_calls_per_month !== -1 && (
+                        <span className="text-muted-foreground text-xs"> / {formatLimit(org.max_calls_per_month)}</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-center">
-                      <div className="flex flex-col items-center gap-0.5">
-                        <span className="font-medium">{org.current_month_sms}</span>
-                        <div className="w-16 h-1 bg-muted rounded-full overflow-hidden">
-                          <div className="h-full bg-pink-400 rounded-full" style={{ width: `${Math.min((org.current_month_sms / Math.max(org.max_sms_per_month, 1)) * 100, 100)}%` }} />
-                        </div>
-                      </div>
+                      <span className="font-medium">{org.current_month_sms.toLocaleString()}</span>
+                      {org.max_sms_per_month !== -1 && (
+                        <span className="text-muted-foreground text-xs"> / {formatLimit(org.max_sms_per_month)}</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {org.is_active
@@ -381,11 +408,9 @@ export default function SuperAdminOrgs() {
                     {PLANS.map(p => (
                       <SelectItem key={p} value={p} className="capitalize">
                         <span className="capitalize font-medium">{p}</span>
-                        {p !== "trial" && p !== "enterprise" && (
-                          <span className="ml-2 text-muted-foreground text-xs">
-                            · {PLAN_LIMITS[p].max_users} users, {PLAN_LIMITS[p].max_calls_per_month.toLocaleString()} calls/mo
-                          </span>
-                        )}
+                        <span className="ml-2 text-muted-foreground text-xs">
+                          · {formatLimit(PLAN_LIMITS[p].max_users)} users, {formatLimit(PLAN_LIMITS[p].max_leads)} leads
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -434,22 +459,6 @@ export default function SuperAdminOrgs() {
                       onChange={(e) => setEditOrg({ ...editOrg, max_leads: parseInt(e.target.value) || 1000 })}
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label>Calls/Month</Label>
-                    <Input
-                      type="number"
-                      value={editOrg.max_calls_per_month}
-                      onChange={(e) => setEditOrg({ ...editOrg, max_calls_per_month: parseInt(e.target.value) || 500 })}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>SMS/Month</Label>
-                    <Input
-                      type="number"
-                      value={editOrg.max_sms_per_month}
-                      onChange={(e) => setEditOrg({ ...editOrg, max_sms_per_month: parseInt(e.target.value) || 1000 })}
-                    />
-                  </div>
                 </div>
               </div>
               <DialogFooter>
@@ -459,8 +468,6 @@ export default function SuperAdminOrgs() {
                     name: editOrg.name,
                     max_users: editOrg.max_users,
                     max_leads: editOrg.max_leads,
-                    max_calls_per_month: editOrg.max_calls_per_month,
-                    max_sms_per_month: editOrg.max_sms_per_month,
                   }).eq("id", editOrg.id);
                   if (error) { toast.error("Failed to update"); return; }
                   toast.success("Organization updated");

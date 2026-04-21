@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, ReactNode } from "react";
-import { useSubAccount } from "@/hooks/useSubAccount";
+import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 
 export interface BrandingContextValue {
   brandName: string;
@@ -69,10 +70,43 @@ function parseHsl(hsl: string): { h: number; s: number; l: number } | null {
 const GOOGLE_FONTS = ["Poppins", "Roboto", "Montserrat", "Raleway", "Open Sans", "Lato"];
 
 export function BrandingProvider({ children }: { children: ReactNode }) {
-  const { activeSubAccount } = useSubAccount();
+  const { user } = useAuth();
+  const [orgSettings, setOrgSettings] = useState<Record<string, any> | null>(null);
+
+  // Fetch org settings for branding
+  useEffect(() => {
+    if (!user) {
+      setOrgSettings(null);
+      return;
+    }
+
+    const fetchOrgSettings = async () => {
+      // Get user's org membership and org settings
+      const { data: membership } = await supabase
+        .from("organization_members")
+        .select("org_id, organizations(settings, primary_color, secondary_color, logo_url, name)")
+        .eq("user_id", user.id)
+        .eq("is_active", true)
+        .limit(1)
+        .maybeSingle();
+
+      if (membership?.organizations) {
+        const org = membership.organizations as any;
+        setOrgSettings({
+          brand_name: org.name || defaults.brandName,
+          logo_url: org.logo_url || "",
+          accent_color: org.primary_color || null,
+          secondary_color: org.secondary_color || null,
+          ...(org.settings || {}),
+        });
+      }
+    };
+
+    fetchOrgSettings();
+  }, [user]);
 
   const value = useMemo<BrandingContextValue>(() => {
-    const s = activeSubAccount?.settings as Record<string, any> | null;
+    const s = orgSettings;
     if (!s) return defaults;
     return {
       brandName: s.brand_name || defaults.brandName,
@@ -89,7 +123,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       privacyUrl: s.privacy_url || null,
       docsUrl: s.docs_url || null,
     };
-  }, [activeSubAccount]);
+  }, [orgSettings]);
 
   // Persist branding to localStorage for the auth page
   useEffect(() => {

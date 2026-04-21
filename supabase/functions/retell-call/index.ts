@@ -47,11 +47,47 @@ serve(async (req) => {
       );
     }
 
-    const RETELL_API_KEY = Deno.env.get('RETELL_API_KEY');
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabase = createClient(supabaseUrl, supabaseKey);
+
+    // Get user from auth header and fetch org-specific API keys
+    const authHeader = req.headers.get('Authorization') || '';
+    const token = authHeader.replace('Bearer ', '').trim();
+    
+    let RETELL_API_KEY: string | undefined;
+    let orgAgentId: string | undefined;
+    let orgFromNumber: string | undefined;
+    let orgId: string | undefined;
+
+    if (token) {
+      const { data: authData } = await supabase.auth.getUser(token);
+      if (authData?.user) {
+        const { data: membership } = await supabase
+          .from('organization_members')
+          .select('org_id, organizations(api_keys)')
+          .eq('user_id', authData.user.id)
+          .eq('is_active', true)
+          .limit(1)
+          .maybeSingle();
+
+        const orgApiKeys = (membership?.organizations as any)?.api_keys as Record<string, string> | null;
+        RETELL_API_KEY = orgApiKeys?.retell_api_key;
+        orgAgentId = orgApiKeys?.retell_agent_id;
+        orgFromNumber = orgApiKeys?.retell_from_number;
+        orgId = membership?.org_id;
+      }
+    }
+
+    // Fallback to env vars if no org-specific keys (for backward compatibility)
+    if (!RETELL_API_KEY) {
+      RETELL_API_KEY = Deno.env.get('RETELL_API_KEY');
+    }
+
     if (!RETELL_API_KEY) {
       return new Response(
-        JSON.stringify({ error: 'RETELL_API_KEY not configured' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({ error: 'Retell API key not configured. Please add your API key in Settings → Integrations.' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
@@ -97,27 +133,23 @@ serve(async (req) => {
       );
     }
 
-    // Resolve agent_id with minimal dependencies: body -> env -> (optional) DB
-    let retellAgentId = agent_id || Deno.env.get('RETELL_AGENT_ID') || '';
+    // Resolve agent_id: body -> org settings -> env -> (optional) DB
+    let retellAgentId = agent_id || orgAgentId || Deno.env.get('RETELL_AGENT_ID') || '';
     if (!retellAgentId) {
       try {
-        const supabaseUrl = Deno.env.get('SUPABASE_URL');
-        const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-        if (supabaseUrl && serviceKey) {
-          const sb = createClient(supabaseUrl, serviceKey);
-          const { data } = await sb
-            .from('app_settings')
-            .select('value')
-            .eq('key', 'retell_agent_id')
-            .maybeSingle();
-          retellAgentId = data?.value || '';
-        }
+        const { data } = await supabase
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'retell_agent_id')
+          .maybeSingle();
+        retellAgentId = data?.value || '';
       } catch (_) {
         // ignore optional DB lookup failures
       }
     }
 
-    const fromEnv = Deno.env.get('RETELL_AI_PHONE_NUMBER') || Deno.env.get('RETELL_FROM_NUMBER') || '';
+    // Resolve from number: org settings -> env
+    const fromEnv = orgFromNumber || Deno.env.get('RETELL_AI_PHONE_NUMBER') || Deno.env.get('RETELL_FROM_NUMBER') || '';
     let fromNumber: string | undefined = undefined;
     if (fromEnv) {
       const fd = fromEnv.replace(/\D/g, '');
@@ -128,7 +160,7 @@ serve(async (req) => {
 
     if (!retellAgentId) {
       return new Response(
-        JSON.stringify({ error: 'RETELL_AGENT_ID not configured. Set it in Admin > Settings.' }),
+        JSON.stringify({ error: 'Retell Agent ID not configured. Please add your Agent ID in Settings → Integrations.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }

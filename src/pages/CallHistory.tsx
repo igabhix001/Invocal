@@ -28,7 +28,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { format, isToday, isWithinInterval, startOfDay, endOfDay, subDays, startOfMonth } from "date-fns";
 import { useState, useMemo, useEffect, useCallback } from "react";
-import { useSubAccount } from "@/hooks/useSubAccount";
 import { cn } from "@/lib/utils";
 import { DateRange } from "react-day-picker";
 import { toast } from "sonner";
@@ -172,7 +171,6 @@ function exportToCsv(rows: any[], leadTagMap: Record<string, { name: string }[]>
 }
 
 const CallHistory = () => {
-  const { activeSubAccountId } = useSubAccount();
   const [selected, setSelected] = useState<any>(null);
   const [page, setPage] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
@@ -207,21 +205,20 @@ const CallHistory = () => {
 
   const queryClient = useQueryClient();
 
+  // RLS policies handle org filtering automatically
   const { data: calls, isLoading } = useQuery({
-    queryKey: ["call-history", activeSubAccountId],
+    queryKey: ["call-history"],
     queryFn: async () => {
       const PAGE = 1000;
       let all: any[] = [];
       let from = 0;
       let done = false;
       while (!done) {
-        let q = supabase
+        const { data, error } = await supabase
           .from("calls")
           .select("*, leads(id, first_name, last_name, phone, status, ai_summary, ai_score, note, reached, interested)")
           .order("created_at", { ascending: false })
           .range(from, from + PAGE - 1);
-        if (activeSubAccountId) q = q.eq("sub_account_id", activeSubAccountId);
-        const { data, error } = await q;
         if (error) throw error;
         if (!data || data.length === 0) done = true;
         else { all = all.concat(data); if (data.length < PAGE) done = true; else from += PAGE; }

@@ -127,11 +127,17 @@ export async function getOrgContext(req: Request): Promise<OrgContext | null> {
 
 /**
  * Check if organization has reached usage limit
+ * Returns true if within limits (or unlimited), false if limit exceeded
+ * -1 means unlimited
  */
 export function checkUsageLimit(ctx: OrgContext, type: 'calls' | 'sms'): boolean {
   if (type === 'calls') {
+    // -1 means unlimited
+    if (ctx.limits.maxCallsPerMonth === -1) return true;
     return ctx.limits.currentMonthCalls < ctx.limits.maxCallsPerMonth;
   } else if (type === 'sms') {
+    // -1 means unlimited
+    if (ctx.limits.maxSmsPerMonth === -1) return true;
     return ctx.limits.currentMonthSms < ctx.limits.maxSmsPerMonth;
   }
   return true;

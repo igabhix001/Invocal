@@ -4,9 +4,9 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
-import { SubAccountProvider } from "@/hooks/useSubAccount";
+// Legacy agency/sub-account provider removed - using organizations model
 import { BrandingProvider } from "@/hooks/useBranding";
 import { AdminRoute } from "@/components/AdminRoute";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -16,6 +16,7 @@ import InboundCallAlert from "@/components/InboundCallAlert";
 import { ThemeProvider } from "next-themes";
 import { toast } from "sonner";
 import { DashboardShell } from "@/components/DashboardShell";
+import { usePlatformAdmin } from "@/hooks/usePlatformAdmin";
 
 // Lazy-loaded route pages for smaller initial bundle
 const Index = lazy(() => import("./pages/Index"));
@@ -56,9 +57,7 @@ const Billing = lazy(() => import("./pages/Billing"));
 const AuditLog = lazy(() => import("./pages/AuditLog"));
 const RetellDashboard = lazy(() => import("./pages/RetellDashboard"));
 const BookingPage = lazy(() => import("./pages/BookingPage"));
-const AgencyDashboard = lazy(() => import("./pages/AgencyDashboard"));
-const SubAccountsList = lazy(() => import("./pages/SubAccountsList"));
-const SubAccountDetail = lazy(() => import("./pages/SubAccountDetail"));
+// Legacy agency pages removed - using organizations model via super-admin
 const CallQueue = lazy(() => import("./pages/CallQueue"));
 const ActiveCalls = lazy(() => import("./pages/ActiveCalls"));
 const WarmTransfer = lazy(() => import("./pages/WarmTransfer"));
@@ -95,8 +94,10 @@ const PageFallback = () => <LoadingSplash />;
 
 const AuthRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
+  const location = useLocation();
+  const hasInvite = new URLSearchParams(location.search).has("invite");
   if (loading) return null;
-  if (user) return <Navigate to="/" replace />;
+  if (user && !hasInvite) return <Navigate to="/" replace />;
   return <>{children}</>;
 };
 
@@ -128,12 +129,26 @@ const AdminShell = () => {
   );
 };
 
+const PlatformAdminShell = () => {
+  const { user, loading } = useAuth();
+  const { isPlatformAdmin, loading: platformLoading } = usePlatformAdmin();
+  if (loading || platformLoading) return <PageFallback />;
+  if (!user) return <Navigate to="/auth" replace />;
+  if (!isPlatformAdmin) return <Navigate to="/dashboard" replace />;
+  return (
+    <DashboardShell>
+      <Suspense fallback={<PageFallback />}>
+        <Outlet />
+      </Suspense>
+    </DashboardShell>
+  );
+};
+
 const App = () => (
   <ErrorBoundary>
   <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <SubAccountProvider>
         <BrandingProvider>
         <TooltipProvider>
           <Toaster />
@@ -192,9 +207,7 @@ const App = () => (
                   <Route path="/conversions" element={<ConversionTracking />} />
                   <Route path="/conversation-intelligence" element={<ConversationIntelligence />} />
                   <Route path="/settings" element={<Settings />} />
-                  <Route path="/agency" element={<AgencyDashboard />} />
-                  <Route path="/agency/accounts" element={<SubAccountsList />} />
-                  <Route path="/agency/accounts/:id" element={<SubAccountDetail />} />
+                  {/* Legacy agency routes removed - use /super-admin/orgs for org management */}
                 </Route>
 
                 {/* Org Admin routes */}
@@ -209,7 +222,7 @@ const App = () => (
                 </Route>
 
                 {/* Super Admin routes - platform operator only */}
-                <Route element={<ProtectedShell />}>
+                <Route element={<PlatformAdminShell />}>
                   <Route path="/super-admin" element={<SuperAdminDashboard />} />
                   <Route path="/super-admin/orgs" element={<SuperAdminOrgs />} />
                 </Route>
@@ -220,7 +233,6 @@ const App = () => (
           </BrowserRouter>
         </TooltipProvider>
         </BrandingProvider>
-        </SubAccountProvider>
       </AuthProvider>
     </QueryClientProvider>
   </ThemeProvider>

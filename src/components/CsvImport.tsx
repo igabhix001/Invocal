@@ -1,15 +1,15 @@
 import { useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import { Upload, Download, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { useSubAccount } from "@/hooks/useSubAccount";
 import { toast } from "sonner";
 
 interface CsvImportProps {
@@ -82,7 +82,6 @@ const isValidPhone = (phone: string): boolean => {
 
 const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
   const { user } = useAuth();
-  const { activeSubAccountId } = useSubAccount();
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
@@ -248,7 +247,6 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
           note: get(cols, "note"),
           source: get(cols, "source") || "csv_upload",
           user_id: user.id,
-          ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
         };
       });
 
@@ -335,6 +333,16 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
 
   const previewRows = csvRows.slice(0, 3);
 
+  const downloadTemplate = () => {
+    const link = document.createElement('a');
+    link.href = '/templates/contacts-template.csv';
+    link.download = 'contacts-template.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success("Template downloaded! Fill it out and import.");
+  };
+
   return (
     <>
       <input ref={inputRef} type="file" accept=".csv" className="hidden" onChange={handleFile} />
@@ -345,8 +353,24 @@ const CsvImport = ({ listId, onComplete }: CsvImportProps) => {
 
       <Dialog open={open} onOpenChange={(v) => { if (!v) { setOpen(false); setCsvHeaders([]); setCsvRows([]); setCustomFields([]); } }}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-auto">
-          <DialogHeader><DialogTitle>Map CSV Columns</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">{csvRows.length} rows detected. Match your CSV columns to contact fields.</p>
+          <DialogHeader>
+            <DialogTitle>Map CSV Columns</DialogTitle>
+            <DialogDescription>
+              {csvRows.length} rows detected. Match your CSV columns to contact fields.
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Download Template Alert */}
+          <Alert className="bg-muted/50">
+            <FileText className="h-4 w-4" />
+            <AlertDescription className="flex items-center justify-between">
+              <span className="text-sm">Need a template? Download our standard CSV format.</span>
+              <Button variant="outline" size="sm" className="ml-2 gap-1" onClick={downloadTemplate}>
+                <Download className="h-3 w-3" />
+                Template
+              </Button>
+            </AlertDescription>
+          </Alert>
 
           {/* Validation warnings */}
           {(validationWarnings.duplicates > 0 || validationWarnings.invalidPhones > 0) && (

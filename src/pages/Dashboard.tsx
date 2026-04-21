@@ -8,46 +8,39 @@ import { KpiSkeleton, ChartSkeleton, TableSkeleton } from "@/components/Dashboar
 import { supabase } from "@/integrations/supabase/client";
 import { format, subDays, isToday, startOfDay, endOfDay } from "date-fns";
 import { useNavigate } from "react-router-dom";
-import { useSubAccount } from "@/hooks/useSubAccount";
 
 const COLORS = ["hsl(var(--primary))", "hsl(var(--muted-foreground))", "hsl(var(--accent-foreground))", "hsl(var(--destructive))", "hsl(var(--ring))"];
 
 const Dashboard = () => {
   const navigate = useNavigate();
-  const { activeSubAccountId } = useSubAccount();
 
+  // RLS policies handle org filtering automatically
   const { data: leads } = useQuery({
-    queryKey: ["dashboard-leads", activeSubAccountId],
+    queryKey: ["dashboard-leads"],
     queryFn: async () => {
-      let q = supabase.from("leads").select("*");
-      if (activeSubAccountId) q = q.eq("sub_account_id", activeSubAccountId);
-      const { data, error } = await q;
+      const { data, error } = await supabase.from("leads").select("*");
       if (error) throw error;
       return data;
     },
   });
 
   const { data: calls } = useQuery({
-    queryKey: ["dashboard-calls", activeSubAccountId],
+    queryKey: ["dashboard-calls"],
     queryFn: async () => {
-      let q = supabase.from("calls").select("*");
-      if (activeSubAccountId) q = q.eq("sub_account_id", activeSubAccountId);
-      const { data, error } = await q;
+      const { data, error } = await supabase.from("calls").select("*");
       if (error) throw error;
       return data;
     },
   });
 
   const { data: recentCalls } = useQuery({
-    queryKey: ["dashboard-recent-calls", activeSubAccountId],
+    queryKey: ["dashboard-recent-calls"],
     queryFn: async () => {
-      let q = supabase
+      const { data, error } = await supabase
         .from("calls")
         .select("*, leads(first_name, last_name)")
         .order("created_at", { ascending: false })
         .limit(6);
-      if (activeSubAccountId) q = q.eq("sub_account_id", activeSubAccountId);
-      const { data, error } = await q;
       if (error) throw error;
       return data;
     },

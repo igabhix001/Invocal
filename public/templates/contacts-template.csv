@@ -1,0 +1,3 @@
+first_name,last_name,phone,email,company_name,title,website,company_type,company_state,linkedin_url,phone_2,reason,consent,status,reached,interested,time_preference,follow_up,note,child_name,child_age,child_gender,address,city,state,zip,source
+John,Doe,+15551234567,john.doe@example.com,Acme Corp,Sales Manager,https://acme.com,B2B,California,https://linkedin.com/in/johndoe,+15559876543,Interested in product demo,TRUE,Waiting to be called,,,Morning,,,,,,,San Francisco,CA,94102,csv_import
+Jane,Smith,+15552345678,jane.smith@example.com,Tech Solutions,CEO,https://techsolutions.io,SaaS,New York,https://linkedin.com/in/janesmith,,Follow up from webinar,TRUE,Waiting to be called,,,Afternoon,,,,,,,New York,NY,10001,csv_import

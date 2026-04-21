@@ -1,0 +1,2 @@
+[functions.retell-list-agents]
+verify_jwt = false

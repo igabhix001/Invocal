@@ -73,3 +73,16 @@ enabled = true
 
 [analytics]
 enabled = false
+
+# Edge Functions Configuration
+[functions.organization-management]
+verify_jwt = false
+
+[functions.retell-list-agents]
+verify_jwt = false
+
+[functions.retell-call]
+verify_jwt = false
+
+[functions.org-retell-webhook]
+verify_jwt = false

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { getCachedBranding } from "@/hooks/useBranding";
+import { useAuth } from "@/hooks/useAuth";
+import { invokeOrganizationManagement, type OrganizationInviteDetails } from "@/lib/organizationManagement";
 
 interface AuthBranding {
   brand_name: string | null;
@@ -23,7 +25,10 @@ const passwordSchema = z
   .regex(/[0-9]/, "At least 1 number")
   .regex(/[^A-Za-z0-9]/, "At least 1 special character");
 
-function hexToHsl(hex: string): string | null {
+function hexToHsl(hex?: string | null): string | null {
+  if (!hex) return null;
+  const m = hex.replace('#','');
+  if (!/^[0-9a-fA-F]{6}$/.test(m)) return null;
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   if (!result) return null;
   let r = parseInt(result[1], 16) / 255;
@@ -44,7 +49,22 @@ function hexToHsl(hex: string): string | null {
   return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
 }
 
+function getEmailRedirectTo() {
+  const configuredRedirect = import.meta.env.VITE_AUTH_REDIRECT_URL || import.meta.env.VITE_SITE_URL;
+  if (configuredRedirect) {
+    return configuredRedirect;
+  }
+
+  if (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost") {
+    return undefined;
+  }
+
+  return window.location.origin;
+}
+
 const Auth = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
@@ -54,6 +74,14 @@ const Auth = () => {
   const [signupSuccess, setSignupSuccess] = useState(false);
   const [passwordErrors, setPasswordErrors] = useState<string[]>([]);
   const [branding, setBranding] = useState<AuthBranding | null>(null);
+  const [invite, setInvite] = useState<OrganizationInviteDetails | null>(null);
+  const [inviteLoading, setInviteLoading] = useState(false);
+  const [inviteAccepted, setInviteAccepted] = useState(false);
+
+  const inviteToken = searchParams.get("invite") || "";
+  
+  // Signup is only allowed with a valid invite token
+  const canSignup = !!inviteToken && !!invite && !invite.accepted_at;
 
   // Load branding: URL param → hostname detection → localStorage fallback
   useEffect(() => {
@@ -98,6 +126,69 @@ const Auth = () => {
     }
   }, [searchParams]);
 
+  useEffect(() => {
+    if (!inviteToken) {
+      setInvite(null);
+      return;
+    }
+
+    let ignore = false;
+
+    const loadInvite = async () => {
+      setInviteLoading(true);
+      try {
+        const data = await invokeOrganizationManagement<{ invite: OrganizationInviteDetails }>({
+          action: "get_invite",
+          token: inviteToken,
+        });
+
+        if (!ignore) {
+          setInvite(data.invite);
+          if (data.invite?.email) {
+            setEmail(data.invite.email);
+          }
+        }
+      } catch (error: any) {
+        if (!ignore) {
+          toast.error(error.message || "Failed to load invite");
+        }
+      } finally {
+        if (!ignore) {
+          setInviteLoading(false);
+        }
+      }
+    };
+
+    void loadInvite();
+
+    return () => {
+      ignore = true;
+    };
+  }, [inviteToken]);
+
+  useEffect(() => {
+    if (!user || !inviteToken || inviteAccepted) {
+      return;
+    }
+
+    const acceptInvite = async () => {
+      try {
+        const data = await invokeOrganizationManagement<{ accepted: boolean; organization: { name: string } | null }>({
+          action: "accept_invite",
+          token: inviteToken,
+        });
+
+        setInviteAccepted(true);
+        toast.success(`Joined ${data.organization?.name || "organization"}`);
+        navigate("/settings", { replace: true });
+      } catch (error: any) {
+        toast.error(error.message || "Failed to accept invite");
+      }
+    };
+
+    void acceptInvite();
+  }, [user, inviteToken, inviteAccepted, navigate]);
+
   // Inject accent color for the auth page
   useEffect(() => {
     if (branding?.accent_color) {
@@ -124,6 +215,21 @@ const Auth = () => {
     setPasswordErrors(result.success ? [] : result.error.issues.map((i) => i.message));
   };
 
+  const acceptInviteAfterLogin = async () => {
+    if (!inviteToken) {
+      return;
+    }
+
+    const data = await invokeOrganizationManagement<{ accepted: boolean; organization: { name: string } | null }>({
+      action: "accept_invite",
+      token: inviteToken,
+    });
+
+    setInviteAccepted(true);
+    toast.success(`Joined ${data.organization?.name || "organization"}`);
+    navigate("/settings", { replace: true });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -132,20 +238,38 @@ const Auth = () => {
       if (isLogin) {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        if (inviteToken) {
+          await acceptInviteAfterLogin();
+        }
         toast.success("Welcome back!");
       } else {
+        // Signup requires a valid invite token
+        if (!canSignup) {
+          toast.error("Signup requires a valid invitation. Contact your administrator.");
+          setLoading(false);
+          return;
+        }
+        
+        // Email must match the invite
+        if (invite && email.toLowerCase() !== invite.email.toLowerCase()) {
+          toast.error("Email must match the invitation email");
+          setLoading(false);
+          return;
+        }
+        
         const result = passwordSchema.safeParse(password);
         if (!result.success) {
           toast.error("Password doesn't meet requirements");
           setLoading(false);
           return;
         }
+        const emailRedirectTo = getEmailRedirectTo();
         const { error } = await supabase.auth.signUp({
           email,
           password,
           options: {
             data: { full_name: fullName },
-            emailRedirectTo: window.location.origin,
+            ...(emailRedirectTo ? { emailRedirectTo } : {}),
           },
         });
         if (error) throw error;
@@ -180,6 +304,19 @@ const Auth = () => {
     <div className="min-h-screen bg-background flex items-center justify-center p-4" style={loginBgStyle}>
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
+          {invite && (
+            <div className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-4 text-left">
+              <p className="text-sm font-medium text-foreground">
+                You&rsquo;ve been invited to join {invite.organization?.name || "an organization"}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Continue with <span className="font-medium text-foreground">{invite.email}</span> to access this workspace.
+              </p>
+            </div>
+          )}
+          {inviteLoading && (
+            <p className="mb-4 text-sm text-muted-foreground">Loading invite details...</p>
+          )}
   
           <h1 className="text-4xl font-bold font-display text-gradient mb-2">
             {displayName}
@@ -249,15 +386,38 @@ const Auth = () => {
           </p>
         )}
 
-        <p className="text-center text-sm text-muted-foreground mt-3">
-          {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
-          <button
-            onClick={() => { setIsLogin(!isLogin); setPasswordErrors([]); }}
-            className="text-primary font-medium hover:underline"
-          >
-            {isLogin ? "Sign up" : "Sign in"}
-          </button>
-        </p>
+        {/* Only show signup option if user has valid invite */}
+        {isLogin && canSignup && (
+          <p className="text-center text-sm text-muted-foreground mt-3">
+            Don't have an account?{" "}
+            <button
+              onClick={() => { setIsLogin(false); setPasswordErrors([]); }}
+              className="text-primary font-medium hover:underline"
+            >
+              Sign up
+            </button>
+          </p>
+        )}
+        
+        {/* Show login link when on signup form */}
+        {!isLogin && (
+          <p className="text-center text-sm text-muted-foreground mt-3">
+            Already have an account?{" "}
+            <button
+              onClick={() => { setIsLogin(true); setPasswordErrors([]); }}
+              className="text-primary font-medium hover:underline"
+            >
+              Sign in
+            </button>
+          </p>
+        )}
+        
+        {/* Show message for users without invite trying to access */}
+        {isLogin && !inviteToken && (
+          <p className="text-center text-xs text-muted-foreground mt-6 px-4">
+            This platform is invite-only. Contact your administrator if you need access.
+          </p>
+        )}
       </div>
     </div>
   );
