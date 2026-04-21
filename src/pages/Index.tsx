@@ -107,6 +107,7 @@ const Index = () => {
     refreshLeadTags();
     refreshBookings();
     refreshPresets();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, refreshLists, refreshListMembers, refreshTags, refreshLeadTags, refreshBookings]);
 
   const refreshPresets = useCallback(async () => {
@@ -123,7 +124,7 @@ const Index = () => {
     setPresetName("");
     setSavePresetOpen(false);
     refreshPresets();
-  }, [presetName, user, search, statusFilter, consentFilter, tagFilter, listFilter, aiScoreRange, sentimentRange, dateRange, refreshPresets]);
+  }, [presetName, user, search, statusFilter, consentFilter, tagFilter, listFilter, sourceFilter, aiScoreRange, sentimentRange, dateRange, refreshPresets]);
 
   const applyPreset = useCallback((preset: any) => {
     const f = preset.filters || {};

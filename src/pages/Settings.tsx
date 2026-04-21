@@ -35,6 +35,7 @@ const Settings = () => {
       if (data?.full_name) setFullName(data.full_name);
     });
     checkGcalStatus();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   useEffect(() => {
@@ -46,6 +47,7 @@ const Settings = () => {
       searchParams.delete("state");
       setSearchParams(searchParams, { replace: true });
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, user]);
 
   const checkGcalStatus = async () => {

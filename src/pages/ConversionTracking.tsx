@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowRight } from "lucide-react";
@@ -8,7 +9,6 @@ import ExportButtons from "@/components/analytics/ExportButtons";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
-import { useMemo } from "react";
 
 const ConversionTracking = () => {
   const { data: leads } = useQuery({
@@ -20,8 +20,8 @@ const ConversionTracking = () => {
     queryFn: async () => { const { data } = await supabase.from("calls").select("*"); return data || []; },
   });
 
-  const allLeads = leads || [];
-  const allCalls = calls || [];
+  const allLeads = useMemo(() => leads || [], [leads]);
+  const allCalls = useMemo(() => calls || [], [calls]);
   const total = allLeads.length;
   const reached = allLeads.filter(l => l.reached === "Yes").length;
   const interested = allLeads.filter(l => l.interested === "Yes").length;

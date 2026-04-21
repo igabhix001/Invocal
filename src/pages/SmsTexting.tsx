@@ -102,6 +102,7 @@ const SmsTexting = () => {
     if (!selectedLeadId && conversations.length > 0) {
       setSelectedLeadId(conversations[0].leadId);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversations.length]);
 
   const selectedConvo = conversations.find((c) => c.leadId === selectedLeadId);

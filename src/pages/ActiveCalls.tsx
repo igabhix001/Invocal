@@ -277,8 +277,8 @@ const ActiveCalls = () => {
       try {
         const audio = new Audio("data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdG+Jk5WHbGB3cYqWl4Fxam6Bj5SMeW5zgIuTjXx0eIGKkIh9dniAiY+LfXZ4gImPi312eICJj4t9dniAiY+LfXZ4gImPi312eA==");
         audio.volume = 0.3;
-        audio.play().catch(() => {});
-      } catch {}
+        audio.play().catch(() => { /* autoplay blocked */ });
+      } catch { /* audio creation failed */ }
     }
     prevCallCountRef.current = calls.length;
   }, [activeCalls, notificationsEnabled]);
@@ -316,12 +316,12 @@ const ActiveCalls = () => {
               }
             }
           }
-        } catch {}
+        } catch { /* ignore malformed WS message */ }
       };
 
-      ws.onerror = () => {};
+      ws.onerror = () => { /* WS error handled by onclose */ };
       ws.onclose = () => { wsRef.current = null; };
-    } catch {}
+    } catch { /* WS connection failed */ }
 
     return () => {
       wsRef.current?.close();

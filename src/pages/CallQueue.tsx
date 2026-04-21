@@ -136,7 +136,7 @@ const CallQueue = () => {
     enabled: campaignFilter !== "all",
   });
 
-  const dncSet = dncNumbers || new Set<string>();
+  const dncSet = useMemo(() => dncNumbers || new Set<string>(), [dncNumbers]);
 
   // Filtered + sorted queue
   const queue = useMemo(() => {
@@ -252,7 +252,7 @@ const CallQueue = () => {
         body: { call_id: callId },
         headers: jwt ? { Authorization: `Bearer ${jwt}` } : undefined,
       });
-    } catch {}
+    } catch { /* ignore cancel-call errors */ }
   };
 
   /* ─── Concurrency guard: wait until active calls < cap ─── */

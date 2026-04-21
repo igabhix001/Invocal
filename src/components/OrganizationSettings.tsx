@@ -53,6 +53,7 @@ export function OrganizationSettings() {
     if (user) {
       fetchOrganization();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   const fetchOrganization = async () => {

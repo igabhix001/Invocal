@@ -224,6 +224,7 @@ export const useAutoDialer = (
     } else {
       toast.info(`Auto-dialer stopped after ${completed} calls`);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onLeadStatusUpdate]);
 
   const stopDialing = useCallback(() => {

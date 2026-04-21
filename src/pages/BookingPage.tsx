@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,7 +53,7 @@ const BookingPage = () => {
           const data = await res.json();
           if (data && !data.error) setBranding(data);
         }
-      } catch {}
+      } catch { /* ignore branding fetch errors on public page */ }
     };
     fetchBranding();
   }, [userId]);
@@ -86,7 +86,7 @@ const BookingPage = () => {
 
   useEffect(() => { fetchSlots(); }, [fetchSlots]);
 
-  const availableDates = [...new Set(slots.map(s => s.date))];
+  const availableDates = useMemo(() => [...new Set(slots.map(s => s.date))], [slots]);
   const slotsForDate = selectedDate ? slots.filter(s => s.date === selectedDate) : [];
 
   useEffect(() => {

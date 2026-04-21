@@ -83,6 +83,7 @@ export default function SuperAdminOrgs() {
     if (adminLoading) return;
     if (!isPlatformAdmin) { navigate("/"); return; }
     fetchOrgs();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlatformAdmin, adminLoading]);
 
   const fetchOrgs = async () => {

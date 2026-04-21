@@ -48,6 +48,7 @@ export function RetellIntegrationSettings() {
     if (user) {
       fetchOrgSettings();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   const buildWebhookUrl = (orgId: string) => {

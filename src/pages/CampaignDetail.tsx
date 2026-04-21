@@ -175,6 +175,7 @@ const CampaignDetail = () => {
     setCallStatus("");
     qc.invalidateQueries({ queryKey: ["campaign-leads", id] });
     if (!stopRef.current) toast.success("All campaign leads called!");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCalling, queueLeads, calledIds, campaign, id, updateLead, updateLeadLocal, addCall, makeOutboundCall, qc]);
 
   if (isLoading) {

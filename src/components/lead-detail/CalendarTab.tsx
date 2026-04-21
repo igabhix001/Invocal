@@ -39,6 +39,7 @@ const CalendarTab = ({ leadId }: CalendarTabProps) => {
     setLoading(false);
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { fetchEvents(); }, [leadId]);
 
   const handleSchedule = async () => {

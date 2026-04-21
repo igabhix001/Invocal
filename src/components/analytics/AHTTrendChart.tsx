@@ -18,9 +18,9 @@ const fmt = (s: number) => {
 const AHTTrendChart = ({ calls }: Props) => {
   const { trendData, overallAHT, inboundAHT, outboundAHT, longestCall } = useMemo(() => {
     const byDay: Record<string, { inDur: number[]; outDur: number[] }> = {};
-    let allDur: number[] = [];
-    let inDur: number[] = [];
-    let outDur: number[] = [];
+    const allDur: number[] = [];
+    const inDur: number[] = [];
+    const outDur: number[] = [];
     let longest = 0;
 
     calls.forEach((c) => {

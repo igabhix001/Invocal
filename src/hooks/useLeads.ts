@@ -6,7 +6,8 @@ import type { Lead } from "@/components/LeadsTable";
 import { toast } from "sonner";
 
 // Map DB row to Lead
-const mapRow = (row: any): Lead => ({
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const mapRow = (row: Record<string, any>): Lead => ({
   id: row.id,
   firstName: row.first_name,
   lastName: row.last_name || "",
@@ -45,7 +46,7 @@ const mapRow = (row: any): Lead => ({
 // Fetch all rows in pages of 1000 - RLS handles org filtering automatically
 async function fetchAllLeads() {
   const PAGE_SIZE = 1000;
-  let allData: any[] = [];
+  let allData: Record<string, unknown>[] = [];
   let from = 0;
   let done = false;
 
@@ -123,13 +124,13 @@ export const useLeads = () => {
           time_preference: lead.timePreference,
           follow_up: lead.followUp,
           note: lead.note,
-          child_name: (lead as any).childName || "",
-          child_age: (lead as any).childAge || "",
-          child_gender: (lead as any).childGender || "",
-          address: (lead as any).address || "",
-          city: (lead as any).city || "",
-          state: (lead as any).state || "",
-          zip: (lead as any).zip || "",
+          child_name: lead.childName || "",
+          child_age: lead.childAge || "",
+          child_gender: lead.childGender || "",
+          address: lead.address || "",
+          city: lead.city || "",
+          state: lead.state || "",
+          zip: lead.zip || "",
         })
         .select()
         .single();
@@ -142,7 +143,7 @@ export const useLeads = () => {
       setLeads((prev) => [...prev, newLead]);
       return newLead;
     },
-    [user]
+    [user, orgId]
   );
 
   const importLeads = useCallback(
@@ -170,13 +171,13 @@ export const useLeads = () => {
         time_preference: l.timePreference,
         follow_up: l.followUp,
         note: l.note,
-        child_name: (l as any).childName || "",
-        child_age: (l as any).childAge || "",
-        child_gender: (l as any).childGender || "",
-        address: (l as any).address || "",
-        city: (l as any).city || "",
-        state: (l as any).state || "",
-        zip: (l as any).zip || "",
+        child_name: l.childName || "",
+        child_age: l.childAge || "",
+        child_gender: l.childGender || "",
+        address: l.address || "",
+        city: l.city || "",
+        state: l.state || "",
+        zip: l.zip || "",
       }));
 
       const { data, error } = await supabase.from("leads").insert(rows).select();

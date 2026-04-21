@@ -57,6 +57,7 @@ const SmsTab = ({ leadId, leadPhone }: SmsTabProps) => {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leadId]);
 
   const handleSend = async () => {

@@ -35,7 +35,7 @@ const ConversationIntelligence = () => {
     },
   });
 
-  const allCalls = calls || [];
+  const allCalls = useMemo(() => calls || [], [calls]);
 
   // Sentiment over time (weekly buckets)
   const sentimentTrend = useMemo(() => {

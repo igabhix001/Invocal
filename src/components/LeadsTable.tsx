@@ -265,7 +265,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
     if (page >= totalPages) setPage(Math.max(0, totalPages - 1));
   }, [totalPages, page]);
 
-  const isEditable = (col: number) => columns[col]?.editable && !!onUpdateLead;
+  const isEditable = useCallback((col: number) => columns[col]?.editable && !!onUpdateLead, [columns, onUpdateLead]);
 
   const startEditing = useCallback((row: number, col: number, currentValue: string) => {
     if (!columns[col]?.editable || !onUpdateLead) return;
@@ -286,11 +286,11 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
 
   const cancelEdit = useCallback(() => { setEditing(null); }, []);
 
-  const getCellValue = (lead: Lead, col: number): string => {
+  const getCellValue = useCallback((lead: Lead, col: number): string => {
     const field = columns[col].key as keyof Lead;
-    if (field === "lists" as any) return "";
+    if (field === "lists" as string) return "";
     return String(lead[field] || "");
-  };
+  }, [columns]);
 
   const moveSelection = useCallback((dRow: number, dCol: number) => {
     setSelected(prev => {
@@ -341,7 +341,7 @@ const LeadsTable = ({ leads, currentCallId, onUpdateLead, onViewTranscript, onLe
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [selected, editing, pagedLeads, showAddRow, moveSelection, startEditing, commitEdit, cancelEdit, columns]);
+  }, [selected, editing, pagedLeads, showAddRow, moveSelection, startEditing, commitEdit, cancelEdit, columns, getCellValue, isEditable]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds(prev => {

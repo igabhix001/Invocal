@@ -63,6 +63,7 @@ const ScriptManager = () => {
       return;
     }
     fetchScripts();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin, adminLoading]);
 
   const fetchScripts = async () => {

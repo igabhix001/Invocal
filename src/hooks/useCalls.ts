@@ -70,7 +70,7 @@ export const useCalls = () => {
       setCalls((prev) => [record, ...prev]);
       return record;
     },
-    []
+    [orgId]
   );
 
   return { calls, setCalls, fetchCallsForLead, addCall };

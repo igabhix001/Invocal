@@ -213,13 +213,9 @@ const InboundCallAlert = () => {
     } catch { toast.error("Transfer failed"); }
   }, [activeWebCall]);
 
-  const handleDialKey = (key: string) => {
-    if (view === "dtmf") {
-      setDialInput(prev => prev + key);
-    } else {
-      setDialInput(prev => prev + key);
-    }
-  };
+  const handleDialKey = useCallback((key: string) => {
+    setDialInput(prev => prev + key);
+  }, []);
 
   // Keyboard support for physical keyboard
   useEffect(() => {
@@ -248,7 +244,7 @@ const InboundCallAlert = () => {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [expanded, view, activeWebCall, dialInput, handleDial]);
+  }, [expanded, view, activeWebCall, dialInput, handleDial, handleDialKey]);
 
   return (
     <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2" style={{ maxWidth: "340px" }}>

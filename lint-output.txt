@@ -1,0 +1,528 @@
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\App.tsx
+  85:24  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\ColumnVisibilityToggle.tsx
+  77:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\CsvImport.tsx
+  327:19  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\InboundCallAlert.tsx
+  109:42  error    Unexpected any. Specify a different type                                                                          @typescript-eslint/no-explicit-any
+  151:17  error    Unexpected any. Specify a different type                                                                          @typescript-eslint/no-explicit-any
+  185:17  error    Unexpected any. Specify a different type                                                                          @typescript-eslint/no-explicit-any
+  251:6   warning  React Hook useEffect has a missing dependency: 'handleDialKey'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  295:42  error    Unexpected any. Specify a different type                                                                          @typescript-eslint/no-explicit-any
+  403:48  error    Unexpected any. Specify a different type                                                                          @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\LeadMergeDialog.tsx
+   54:40  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  101:19  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\LeadTagPicker.tsx
+  77:10  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\LeadsTable.tsx
+  185:19   error    Unexpected any. Specify a different type                                                                                            @typescript-eslint/no-explicit-any
+  214:113  error    Unexpected any. Specify a different type                                                                                            @typescript-eslint/no-explicit-any
+  247:24   error    Unexpected any. Specify a different type                                                                                            @typescript-eslint/no-explicit-any
+  248:24   error    Unexpected any. Specify a different type                                                                                            @typescript-eslint/no-explicit-any
+  291:30   error    Unexpected any. Specify a different type                                                                                            @typescript-eslint/no-explicit-any
+  344:6    warning  React Hook useEffect has missing dependencies: 'getCellValue' and 'isEditable'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\OnboardingWizard.tsx
+  35:31  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  43:80  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\OrganizationSettings.tsx
+   19:28  error    Unexpected any. Specify a different type                                                                              @typescript-eslint/no-explicit-any
+   56:6   warning  React Hook useEffect has a missing dependency: 'fetchOrganization'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+   93:21  error    Unexpected any. Specify a different type                                                                              @typescript-eslint/no-explicit-any
+  118:21  error    Unexpected any. Specify a different type                                                                              @typescript-eslint/no-explicit-any
+  145:21  error    Unexpected any. Specify a different type                                                                              @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\analytics\AHTTrendChart.tsx
+   9:10  error  Unexpected any. Specify a different type           @typescript-eslint/no-explicit-any
+  21:9   error  'allDur' is never reassigned. Use 'const' instead  prefer-const
+  22:9   error  'inDur' is never reassigned. Use 'const' instead   prefer-const
+  23:9   error  'outDur' is never reassigned. Use 'const' instead  prefer-const
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\analytics\AgentPerformanceChart.tsx
+  13:10  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\analytics\CallVolumeHeatmap.tsx
+  6:10  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\analytics\ConversionFunnelChart.tsx
+  6:10  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  7:10  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\analytics\CostTrackingChart.tsx
+   9:10  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  10:10  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\analytics\DirectionTrendChart.tsx
+  9:10  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\analytics\ExportButtons.tsx
+  10:10  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  11:10  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  26:37  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  64:62  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\analytics\SentimentBreakdownChart.tsx
+  8:10  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\lead-detail\ActivityTab.tsx
+  17:31  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  95:41  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\lead-detail\AiTab.tsx
+  10:9   error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  11:24  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  11:32  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  27:22  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\lead-detail\CalendarTab.tsx
+  42:39  warning  React Hook useEffect has a missing dependency: 'fetchEvents'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\lead-detail\CallsTab.tsx
+  12:9   error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  13:24  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  13:32  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  19:67  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  31:22  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\lead-detail\LeadSidebar.tsx
+   14:9   error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   15:24  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   15:32  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   32:36  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  126:29  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\lead-detail\OmnichannelInbox.tsx
+  60:42  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  73:40  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  81:43  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\lead-detail\SmsTab.tsx
+  60:6  warning  React Hook useEffect has a missing dependency: 'fetchMessages'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\retell\AgentsTab.tsx
+  131:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  155:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  171:17  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\retell\CallLogTab.tsx
+  109:43  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\retell\ConfigTab.tsx
+  43:6   warning  React Hook useEffect has a missing dependency: 'fetchOrgConfig'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  53:88  error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+  90:13  error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\retell\LiveCallTab.tsx
+  15:48  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  32:17  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\retell\OverviewTab.tsx
+  119:19  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\retell\WebCallTab.tsx
+  44:36  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  46:51  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  54:17  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  70:29  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  72:29  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\settings\NotificationSettings.tsx
+  45:27  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  68:51  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\settings\OrganizationWorkspaceSettings.tsx
+  156:21  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  186:21  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  226:21  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\settings\RetellIntegrationSettings.tsx
+  51:6  warning  React Hook useEffect has a missing dependency: 'fetchOrgSettings'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\settings\WebhookSettings.tsx
+   40:23  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   52:12  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   68:88  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  160:42  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\settings\WhiteLabelSettings.tsx
+   27:53   error  Unnecessary escape character: \-          no-useless-escape
+   52:105  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   79:49   error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  165:77   error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\sms\SmsSequenceBuilder.tsx
+   54:32  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   66:39  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   87:58  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  135:17  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  141:36  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  182:44  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\sms\SmsTemplatesPicker.tsx
+  40:41  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  86:33  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\ui\badge.tsx
+  32:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\ui\button.tsx
+  48:18  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\ui\command.tsx
+  24:11  error  An interface declaring no members is equivalent to its supertype  @typescript-eslint/no-empty-object-type
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\ui\form.tsx
+  129:10  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\ui\navigation-menu.tsx
+  111:3  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\ui\sidebar.tsx
+  636:3  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\ui\sonner.tsx
+  27:19  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\ui\textarea.tsx
+  5:18  error  An interface declaring no members is equivalent to its supertype  @typescript-eslint/no-empty-object-type
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\components\ui\toggle.tsx
+  37:18  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\hooks\useAuth.tsx
+  20:14  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\hooks\useAutoDialer.ts
+  227:6  warning  React Hook useCallback has missing dependencies: 'dialLead' and 'waitForConcurrencySlot'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\hooks\useBranding.tsx
+   42:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+   45:7   error    'r' is never reassigned. Use 'const' instead                                                                                    prefer-const
+   46:7   error    'g' is never reassigned. Use 'const' instead                                                                                    prefer-const
+   47:7   error    'b' is never reassigned. Use 'const' instead                                                                                    prefer-const
+   74:65  error    Unexpected any. Specify a different type                                                                                        @typescript-eslint/no-explicit-any
+   94:49  error    Unexpected any. Specify a different type                                                                                        @typescript-eslint/no-explicit-any
+  269:15  error    Empty block statement                                                                                                           no-empty
+  306:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+  311:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\hooks\useCalls.ts
+  73:5  warning  React Hook useCallback has a missing dependency: 'orgId'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\hooks\useInboundSoundAlert.ts
+  23:46  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\hooks\useLeads.ts
+    9:22  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+   48:16  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  126:32  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  127:31  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  128:34  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  129:29  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  130:26  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  131:27  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  132:25  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  145:5   warning  React Hook useCallback has a missing dependency: 'orgId'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  173:27  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  174:26  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  175:29  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  176:24  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  177:21  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  178:22  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  179:20  error    Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\hooks\useNotifications.ts
+  72:67  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  78:67  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\hooks\usePlatformAdmin.ts
+  18:54  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\lib\organizationManagement.ts
+  26:28  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\ActiveCalls.tsx
+   273:38  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   281:15  error  Empty block statement                     no-empty
+   305:53  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   319:17  error  Empty block statement                     no-empty
+   324:13  error  Empty block statement                     no-empty
+   358:19  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   385:19  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   403:19  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   430:63  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   473:40  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   478:32  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   509:19  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   684:37  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   685:48  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   687:48  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   967:57  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1219:37  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\AdminDashboard.tsx
+  26:38  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  27:38  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  28:38  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  29:38  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  90:23  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\AgentAvailability.tsx
+   84:17  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  168:55  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\Analytics.tsx
+  43:38  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  44:38  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\Auth.tsx
+   34:7   error  'r' is never reassigned. Use 'const' instead  prefer-const
+   35:7   error  'g' is never reassigned. Use 'const' instead  prefer-const
+   36:7   error  'b' is never reassigned. Use 'const' instead  prefer-const
+  123:38  error  Unexpected any. Specify a different type      @typescript-eslint/no-explicit-any
+  151:23  error  Unexpected any. Specify a different type      @typescript-eslint/no-explicit-any
+  184:23  error  Unexpected any. Specify a different type      @typescript-eslint/no-explicit-any
+  210:76  error  Unexpected any. Specify a different type      @typescript-eslint/no-explicit-any
+  278:21  error  Unexpected any. Specify a different type      @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\BookingPage.tsx
+   32:54  error    Unexpected any. Specify a different type                                                                                                                                                     @typescript-eslint/no-explicit-any
+   56:15  error    Empty block statement                                                                                                                                                                        no-empty
+   79:19  error    Unexpected any. Specify a different type                                                                                                                                                     @typescript-eslint/no-explicit-any
+   89:9   warning  The 'availableDates' array makes the dependencies of useEffect Hook (at line 96) change on every render. To fix this, wrap the initialization of 'availableDates' in its own useMemo() Hook  react-hooks/exhaustive-deps
+  142:19  error    Unexpected any. Specify a different type                                                                                                                                                     @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\CalendarPage.tsx
+   39:40  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   41:52  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   43:52  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   44:54  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  159:68  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  174:29  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  208:36  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  295:57  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  298:45  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\CallHistory.tsx
+   113:57  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   115:26  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   125:28  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   174:44  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   213:16  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   500:19  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   525:26  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1054:39  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\CallQueue.tsx
+  139:9   warning  The 'dncSet' logical expression could make the dependencies of useMemo Hook (at line 190) change on every render. To fix this, wrap the initialization of 'dncSet' in its own useMemo() Hook  react-hooks/exhaustive-deps
+  166:15  error    Unexpected any. Specify a different type                                                                                                                                                      @typescript-eslint/no-explicit-any
+  166:24  error    Unexpected any. Specify a different type                                                                                                                                                      @typescript-eslint/no-explicit-any
+  221:33  error    Unexpected any. Specify a different type                                                                                                                                                      @typescript-eslint/no-explicit-any
+  240:19  error    Unexpected any. Specify a different type                                                                                                                                                      @typescript-eslint/no-explicit-any
+  255:13  error    Empty block statement                                                                                                                                                                         no-empty
+  663:86  error    Unexpected any. Specify a different type                                                                                                                                                      @typescript-eslint/no-explicit-any
+  664:83  error    Unexpected any. Specify a different type                                                                                                                                                      @typescript-eslint/no-explicit-any
+  665:84  error    Unexpected any. Specify a different type                                                                                                                                                      @typescript-eslint/no-explicit-any
+  666:82  error    Unexpected any. Specify a different type                                                                                                                                                      @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\CampaignDetail.tsx
+  108:53   error    Unexpected any. Specify a different type                                                                             @typescript-eslint/no-explicit-any
+  178:6    warning  React Hook useCallback has a missing dependency: 'calcIntervalMs'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  332:89   error    Unexpected any. Specify a different type                                                                             @typescript-eslint/no-explicit-any
+  333:86   error    Unexpected any. Specify a different type                                                                             @typescript-eslint/no-explicit-any
+  334:87   error    Unexpected any. Specify a different type                                                                             @typescript-eslint/no-explicit-any
+  335:85   error    Unexpected any. Specify a different type                                                                             @typescript-eslint/no-explicit-any
+  336:88   error    Unexpected any. Specify a different type                                                                             @typescript-eslint/no-explicit-any
+  339:89   error    Unexpected any. Specify a different type                                                                             @typescript-eslint/no-explicit-any
+  340:114  error    Unexpected any. Specify a different type                                                                             @typescript-eslint/no-explicit-any
+  341:89   error    Unexpected any. Specify a different type                                                                             @typescript-eslint/no-explicit-any
+  342:92   error    Unexpected any. Specify a different type                                                                             @typescript-eslint/no-explicit-any
+  343:90   error    Unexpected any. Specify a different type                                                                             @typescript-eslint/no-explicit-any
+  344:90   error    Unexpected any. Specify a different type                                                                             @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\Campaigns.tsx
+   36:42  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  113:22  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  141:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  153:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  157:27  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  179:24  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\ChatbotAgent.tsx
+  74:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\ConversationIntelligence.tsx
+  38:9  warning  The 'allCalls' logical expression could make the dependencies of useMemo Hook (at line 52) change on every render. To fix this, wrap the initialization of 'allCalls' in its own useMemo() Hook  react-hooks/exhaustive-deps
+  38:9  warning  The 'allCalls' logical expression could make the dependencies of useMemo Hook (at line 59) change on every render. To fix this, wrap the initialization of 'allCalls' in its own useMemo() Hook  react-hooks/exhaustive-deps
+  38:9  warning  The 'allCalls' logical expression could make the dependencies of useMemo Hook (at line 66) change on every render. To fix this, wrap the initialization of 'allCalls' in its own useMemo() Hook  react-hooks/exhaustive-deps
+  38:9  warning  The 'allCalls' logical expression could make the dependencies of useMemo Hook (at line 79) change on every render. To fix this, wrap the initialization of 'allCalls' in its own useMemo() Hook  react-hooks/exhaustive-deps
+  38:9  warning  The 'allCalls' logical expression could make the dependencies of useMemo Hook (at line 86) change on every render. To fix this, wrap the initialization of 'allCalls' in its own useMemo() Hook  react-hooks/exhaustive-deps
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\ConversionTracking.tsx
+  23:9  warning  The 'allLeads' logical expression could make the dependencies of useMemo Hook (at line 43) change on every render. To fix this, wrap the initialization of 'allLeads' in its own useMemo() Hook  react-hooks/exhaustive-deps
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\Dashboard.tsx
+  323:38  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\DncList.tsx
+  35:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  41:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\EmailTemplates.tsx
+   25:42  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   33:52  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   41:52  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   90:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   96:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  100:27  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  105:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  109:24  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  111:24  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  112:28  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  138:29  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\FollowUps.tsx
+   87:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  105:29  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  128:51  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  178:41  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\ForgotPassword.tsx
+  17:35  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  30:21  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\Index.tsx
+   53:42   error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+   65:38   error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+   66:50   error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+   67:36   error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+   68:44   error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+   98:30   error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+  110:6    warning  React Hook useEffect has a missing dependency: 'refreshPresets'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  113:62   error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+  120:63   error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+  120:133  error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+  126:6    warning  React Hook useCallback has a missing dependency: 'sourceFilter'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  128:44   error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+  143:45   error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+  236:45   error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+  243:36   error    Unexpected any. Specify a different type                                                                           @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\LeadDetail.tsx
+  21:36  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\Leaderboard.tsx
+  16:9   warning  The 'allCalls' logical expression could make the dependencies of useMemo Hook (at line 50) change on every render. To fix this, wrap the initialization of 'allCalls' in its own useMemo() Hook  react-hooks/exhaustive-deps
+  17:9   warning  The 'allLeads' logical expression could make the dependencies of useMemo Hook (at line 50) change on every render. To fix this, wrap the initialization of 'allLeads' in its own useMemo() Hook  react-hooks/exhaustive-deps
+  24:26  error    Unexpected any. Specify a different type                                                                                                                                                         @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\Lists.tsx
+   54:42  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   56:50  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   80:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   86:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   95:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  101:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  105:24  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  106:26  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  121:29  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  125:38  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  275:40  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\MissedCalls.tsx
+  61:42  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\ResetPassword.tsx
+  20:35  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  56:21  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\RingGroups.tsx
+   93:17  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  138:17  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  310:57  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\ScriptManager.tsx
+  66:6  warning  React Hook useEffect has a missing dependency: 'navigate'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\Settings.tsx
+  38:6  warning  React Hook useEffect has a missing dependency: 'checkGcalStatus'. Either include it or remove the dependency array                             react-hooks/exhaustive-deps
+  49:6  warning  React Hook useEffect has missing dependencies: 'exchangeGoogleCode' and 'setSearchParams'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\SmsTexting.tsx
+   37:64  error    Unexpected any. Specify a different type                                                                                                 @typescript-eslint/no-explicit-any
+   81:32  error    Unexpected any. Specify a different type                                                                                                 @typescript-eslint/no-explicit-any
+   82:23  error    Unexpected any. Specify a different type                                                                                                 @typescript-eslint/no-explicit-any
+   89:30  error    Unexpected any. Specify a different type                                                                                                 @typescript-eslint/no-explicit-any
+   96:31  error    Unexpected any. Specify a different type                                                                                                 @typescript-eslint/no-explicit-any
+  105:6   warning  React Hook useEffect has missing dependencies: 'conversations' and 'selectedLeadId'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+  247:38  error    Unexpected any. Specify a different type                                                                                                 @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\SuperAdminDashboard.tsx
+  60:6   warning  React Hook useEffect has a missing dependency: 'navigate'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  75:28  error    Unexpected any. Specify a different type                                                                     @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\SuperAdminOrgs.tsx
+   86:6   warning  React Hook useEffect has a missing dependency: 'navigate'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  142:19  error    Unexpected any. Specify a different type                                                                     @typescript-eslint/no-explicit-any
+  169:49  error    Unexpected any. Specify a different type                                                                     @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\Tags.tsx
+  34:42  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  52:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  58:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  62:24  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\TeamMembers.tsx
+   63:23  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   74:12  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  103:57  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  256:54  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\Training.tsx
+  23:34  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\Triggers.tsx
+   40:42  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   63:23  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   82:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   97:27  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  104:33  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  137:24  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  265:54  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\VoicemailDrops.tsx
+  22:42  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  40:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  46:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  50:24  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\VoicemailInbox.tsx
+  87:40  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\abhir\OneDrive\Desktop\remix-of-wonder-forge\src\pages\Workflows.tsx
+   48:26  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   56:42  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   82:23  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  102:20  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  121:20  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  131:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  146:27  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  153:33  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  181:24  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  190:27  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  205:60  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  521:47  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+Γ£û 338 problems (296 errors, 42 warnings)
+  9 errors and 0 warnings potentially fixable with the `--fix` option.
+

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -5,7 +6,6 @@ import { Trophy, Medal, TrendingUp, DollarSign, Clock, ThumbsUp } from "lucide-r
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis } from "recharts";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useMemo } from "react";
 import ExportButtons from "@/components/analytics/ExportButtons";
 
 const Leaderboard = () => {
@@ -13,8 +13,8 @@ const Leaderboard = () => {
   const { data: calls } = useQuery({ queryKey: ["leaderboard-calls"], queryFn: async () => { const { data } = await supabase.from("calls").select("*, leads(user_id)"); return data || []; } });
   const { data: leads } = useQuery({ queryKey: ["leaderboard-leads"], queryFn: async () => { const { data } = await supabase.from("leads").select("*"); return data || []; } });
 
-  const allCalls = calls || [];
-  const allLeads = leads || [];
+  const allCalls = useMemo(() => calls || [], [calls]);
+  const allLeads = useMemo(() => leads || [], [leads]);
 
   const rankings = useMemo(() => {
     const userStats: Record<string, { calls: number; name: string; totalDuration: number; totalCost: number; sentimentSum: number; sentimentCount: number; conversions: number }> = {};

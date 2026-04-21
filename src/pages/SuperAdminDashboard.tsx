@@ -57,6 +57,7 @@ export default function SuperAdminDashboard() {
       return;
     }
     fetchStats();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlatformAdmin, adminLoading]);
 
   const fetchStats = async () => {

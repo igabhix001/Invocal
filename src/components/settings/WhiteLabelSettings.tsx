@@ -24,7 +24,7 @@ const brandingSchema = z.object({
   terms_url: optionalUrl,
   privacy_url: optionalUrl,
   docs_url: optionalUrl,
-  custom_domain: z.string().regex(/^[a-z0-9][a-z0-9.\-]*\.[a-z]{2,}$/i, "Must be a valid domain (e.g. app.yourbrand.com)").optional().or(z.literal("")),
+  custom_domain: z.string().regex(/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/i, "Must be a valid domain (e.g. app.yourbrand.com)").optional().or(z.literal("")),
 });
 
 interface BrandingSettings {
