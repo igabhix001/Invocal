@@ -33,6 +33,26 @@ serve(async (req) => {
       );
     }
 
+    // Resolve org_id for multi-tenancy
+    let resolvedOrgId: string | null = callData.metadata?.org_id || null;
+    if (!resolvedOrgId) {
+      const { data: activeCall } = await supabase
+        .from('active_calls')
+        .select('org_id')
+        .eq('retell_call_id', retellCallId)
+        .maybeSingle();
+      resolvedOrgId = activeCall?.org_id || null;
+    }
+    if (!resolvedOrgId) {
+      const { data: firstOrg } = await supabase
+        .from('organizations')
+        .select('id')
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      resolvedOrgId = firstOrg?.id || null;
+    }
+
     // Try to find a lead matching the caller's phone
     let leadId: string | null = null;
     let userId: string | null = null;
@@ -81,6 +101,7 @@ serve(async (req) => {
           source: 'inbound_call',
           status: 'New',
           user_id: userId,
+          org_id: resolvedOrgId,
         })
         .select('id')
         .single();
@@ -101,6 +122,7 @@ serve(async (req) => {
         agent_id: agentId,
         phone_number: fromNumber,
         user_id: userId,
+        org_id: resolvedOrgId,
         status: 'ringing',
         direction: 'inbound',
       }, { onConflict: 'retell_call_id' });
@@ -110,6 +132,7 @@ serve(async (req) => {
         await supabase.from('calls').insert({
           lead_id: leadId,
           retell_call_id: retellCallId,
+          org_id: resolvedOrgId,
           direction: 'inbound',
           call_status: 'ringing',
           transcript: '',

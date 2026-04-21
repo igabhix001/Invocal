@@ -17,7 +17,19 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 
-    const { phone } = await req.json();
+    const body = await req.json();
+    
+    // Support Retell args format
+    let phone, org_id;
+    if (body.args) {
+      ({ phone, org_id } = body.args);
+    } else if (body.arguments) {
+      ({ phone, org_id } = body.arguments);
+    } else {
+      ({ phone, org_id } = body);
+    }
+    // Also check metadata for org_id
+    if (!org_id && body.metadata?.org_id) org_id = body.metadata.org_id;
 
     if (!phone) {
       return new Response(
@@ -29,19 +41,24 @@ serve(async (req) => {
     // Normalize phone number
     const cleanPhone = phone.replace(/\D/g, '');
 
-    // Search for lead by phone number (multiple formats)
-    const { data: lead, error } = await supabase
+    // Search for lead by phone number — scoped to org if provided
+    let query = supabase
       .from('leads')
       .select('*')
       .or(`phone.eq.${phone},phone.eq.+${cleanPhone},phone.eq.${cleanPhone}`)
-      .limit(1)
-      .maybeSingle();
+      .limit(1);
+
+    if (org_id) {
+      query = query.eq('org_id', org_id);
+    }
+
+    const { data: lead, error } = await query.maybeSingle();
 
     if (error && error.code !== 'PGRST116') {
       throw error;
     }
 
-    console.log(`Lead lookup for ${phone}:`, lead ? 'Found' : 'Not found');
+    console.log(`Lead lookup for ${phone} (org: ${org_id || 'any'}):`, lead ? 'Found' : 'Not found');
 
     return new Response(
       JSON.stringify({ 

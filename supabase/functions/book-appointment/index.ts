@@ -21,27 +21,27 @@ serve(async (req) => {
     console.log('REQUEST KEYS:', Object.keys(body).join(', '));
     
     // Retell sends parameters in body.args (not body.arguments!)
-    let phone, date, start_time, source, user_id, lead_id, title;
+    let phone, date, start_time, source, user_id, lead_id, title, org_id;
     
     if (body.args) {
-      // Retell format: { call: {...}, name: "bookAppointment", args: { date, phone, ... } }
-      ({ phone, date, start_time, source, user_id, lead_id, title } = body.args);
+      ({ phone, date, start_time, source, user_id, lead_id, title, org_id } = body.args);
       console.log('EXTRACTED FROM: body.args');
     } else if (body.arguments) {
-      // Alternative format
-      ({ phone, date, start_time, source, user_id, lead_id, title } = body.arguments);
+      ({ phone, date, start_time, source, user_id, lead_id, title, org_id } = body.arguments);
       console.log('EXTRACTED FROM: body.arguments');
     } else if (body.date || body.phone) {
-      // Direct in body
-      ({ phone, date, start_time, source, user_id, lead_id, title } = body);
+      ({ phone, date, start_time, source, user_id, lead_id, title, org_id } = body);
       console.log('EXTRACTED FROM: body (direct)');
     } else {
       console.log('ERROR: Could not find parameters in body.args, body.arguments, or body');
     }
+
+    // Also check metadata for org_id (Retell passes it in call metadata)
+    if (!org_id && body.metadata?.org_id) org_id = body.metadata.org_id;
     
     source = source || 'manual';
     
-    console.log('FINAL PARAMS:', JSON.stringify({ user_id, lead_id, phone, date, start_time, title, source }, null, 2));
+    console.log('FINAL PARAMS:', JSON.stringify({ user_id, lead_id, phone, date, start_time, title, source, org_id }, null, 2));
 
     if (!date || !start_time) {
       return new Response(JSON.stringify({ error: 'date and start_time are required' }), {
@@ -78,16 +78,17 @@ serve(async (req) => {
       });
     }
 
-    // Auto-resolve lead_id from phone if provided
+    // Auto-resolve lead_id from phone if provided — scoped to org
     let resolvedLeadId = lead_id;
     if (!resolvedLeadId && phone) {
       const normalizedPhone = phone.replace(/\D/g, '');
-      const { data: lead } = await supabase
+      let leadQuery = supabase
         .from('leads')
         .select('id')
         .or(`phone.eq.${phone},phone.eq.+${normalizedPhone},phone.ilike.%${normalizedPhone}`)
-        .limit(1)
-        .maybeSingle();
+        .limit(1);
+      if (org_id) leadQuery = leadQuery.eq('org_id', org_id);
+      const { data: lead } = await leadQuery.maybeSingle();
       resolvedLeadId = lead?.id;
     }
 
@@ -139,11 +140,12 @@ serve(async (req) => {
       }
     }
 
-    // Create the calendar event
+    // Create the calendar event — scoped to org
     const { data: event, error: insertErr } = await supabase
       .from('calendar_events')
       .insert({
         user_id: resolvedUserId,
+        org_id: org_id || null,
         title: eventTitle,
         event_type: 'meeting',
         start_time: slotStart.toISOString(),
