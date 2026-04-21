@@ -22,22 +22,27 @@ serve(async (req) => {
     console.log('REQUEST KEYS:', Object.keys(body).join(', '));
     
     // Retell sends parameters in body.args (not body.arguments!)
-    let phone, leadId, updates;
+    let phone, leadId, updates, org_id;
     
     if (body.args) {
-      ({ phone, leadId, updates } = body.args);
+      ({ phone, leadId, updates, org_id } = body.args);
       console.log('EXTRACTED FROM: body.args');
     } else if (body.arguments) {
-      ({ phone, leadId, updates } = body.arguments);
+      ({ phone, leadId, updates, org_id } = body.arguments);
       console.log('EXTRACTED FROM: body.arguments');
     } else if (body.phone || body.leadId || body.updates) {
-      ({ phone, leadId, updates } = body);
+      ({ phone, leadId, updates, org_id } = body);
       console.log('EXTRACTED FROM: body (direct)');
     } else {
       console.log('ERROR: Could not find parameters in body.args, body.arguments, or body');
     }
+
+    // Also check metadata for org_id (Retell passes it in call metadata)
+    if (!org_id && body.metadata?.org_id) {
+      org_id = body.metadata.org_id;
+    }
     
-    console.log('FINAL PARAMS:', JSON.stringify({ phone, leadId, updates }, null, 2));
+    console.log('FINAL PARAMS:', JSON.stringify({ phone, leadId, updates, org_id }, null, 2));
 
     if (!phone && !leadId) {
       return new Response(
@@ -92,6 +97,11 @@ serve(async (req) => {
     normalizedUpdates.updated_at = new Date().toISOString();
 
     let query = supabase.from('leads').update(normalizedUpdates);
+
+    // Scope to org if provided (critical for multi-tenancy)
+    if (org_id) {
+      query = query.eq('org_id', org_id);
+    }
 
     if (leadId) {
       query = query.eq('id', leadId);

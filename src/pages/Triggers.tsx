@@ -14,6 +14,7 @@ import { Plus, Zap, Settings, Trash2, History, CheckCircle, XCircle, Play, Loade
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useOrgId } from "@/hooks/useOrgId";
 import { toast } from "sonner";
 import { formatDistanceToNow, format } from "date-fns";
 
@@ -33,6 +34,7 @@ const actions = ["Send SMS", "Send Email", "Create Follow-up", "Add Tag", "Move 
 
 const Triggers = () => {
   const { user } = useAuth();
+  const { orgId } = useOrgId();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
@@ -68,7 +70,7 @@ const Triggers = () => {
         const { error } = await supabase.from("triggers").update({ name, event, action }).eq("id", editing.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("triggers").insert({ name, event, action, user_id: user!.id });
+        const { error } = await supabase.from("triggers").insert({ name, event, action, user_id: user!.id, org_id: orgId });
         if (error) throw error;
       }
     },

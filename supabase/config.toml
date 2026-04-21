@@ -75,14 +75,51 @@ enabled = true
 enabled = false
 
 # Edge Functions Configuration
-[functions.organization-management]
-verify_jwt = false
+# Frontend-facing functions: JWT verification ON (default)
+# These handle their own auth internally via supabase.auth.getUser()
+# but Supabase gateway JWT check adds defense-in-depth.
 
-[functions.retell-list-agents]
-verify_jwt = false
-
-[functions.retell-call]
-verify_jwt = false
-
+# Webhook endpoints: JWT verification OFF (external callers have no JWT)
 [functions.org-retell-webhook]
+verify_jwt = false
+
+[functions.retell-webhook]
+verify_jwt = false
+
+[functions.retell-inbound-webhook]
+verify_jwt = false
+
+[functions.twilio-sms-webhook]
+verify_jwt = false
+
+[functions.whatsapp-webhook]
+verify_jwt = false
+
+# Retell custom tool functions: JWT verification OFF
+# These are called by Retell AI during live calls, not by our frontend.
+[functions.create-lead]
+verify_jwt = false
+
+[functions.update-lead]
+verify_jwt = false
+
+[functions.find-lead-by-phone]
+verify_jwt = false
+
+[functions.book-appointment]
+verify_jwt = false
+
+[functions.check-availability]
+verify_jwt = false
+
+[functions.find-center-by-city]
+verify_jwt = false
+
+[functions.intent-router]
+verify_jwt = false
+
+[functions.get-branding]
+verify_jwt = false
+
+[functions.retell-booking]
 verify_jwt = false

@@ -13,6 +13,7 @@ import { Plus, Play, Pause, Pencil, Trash2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useOrgId } from "@/hooks/useOrgId";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ const ALL_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const Campaigns = () => {
   const { user } = useAuth();
+  const { orgId } = useOrgId();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -124,6 +126,7 @@ const Campaigns = () => {
         if (listId && listId !== editing.list_id) await syncCampaignLeads(editing.id, listId);
       } else {
         payload.user_id = user!.id;
+        payload.org_id = orgId;
         const { data, error } = await supabase.from("campaigns").insert(payload).select().single();
         if (error) throw error;
         if (listId && data) await syncCampaignLeads(data.id, listId);

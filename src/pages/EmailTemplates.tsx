@@ -11,6 +11,7 @@ import { Plus, Mail, Copy, Trash2, Send, Loader2, Users } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useOrgId } from "@/hooks/useOrgId";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -18,6 +19,7 @@ const categories = ["General", "Follow-up", "Welcome", "Promotional", "Nurture",
 
 const EmailTemplates = () => {
   const { user } = useAuth();
+  const { orgId } = useOrgId();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
@@ -80,7 +82,7 @@ const EmailTemplates = () => {
         const { error } = await supabase.from("email_templates").update(payload).eq("id", editing.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("email_templates").insert({ ...payload, user_id: user!.id });
+        const { error } = await supabase.from("email_templates").insert({ ...payload, user_id: user!.id, org_id: orgId });
         if (error) throw error;
       }
     },
@@ -96,7 +98,7 @@ const EmailTemplates = () => {
 
   const duplicate = useMutation({
     mutationFn: async (t: any) => {
-      const { error } = await supabase.from("email_templates").insert({ name: `${t.name} (Copy)`, subject: t.subject, body: t.body, category: t.category, user_id: user!.id });
+      const { error } = await supabase.from("email_templates").insert({ name: `${t.name} (Copy)`, subject: t.subject, body: t.body, category: t.category, user_id: user!.id, org_id: orgId });
       if (error) throw error;
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["email-templates"] }); toast.success("Template duplicated"); },

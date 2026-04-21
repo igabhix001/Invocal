@@ -10,6 +10,7 @@ import { Plus, Tag as TagIcon, X, Pencil } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useOrgId } from "@/hooks/useOrgId";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -27,6 +28,7 @@ const colors = Object.keys(colorMap);
 
 const Tags = () => {
   const { user } = useAuth();
+  const { orgId } = useOrgId();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
@@ -42,7 +44,7 @@ const Tags = () => {
         const { error } = await supabase.from("tags").update({ name, color }).eq("id", editing.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("tags").insert({ name, color, user_id: user!.id });
+        const { error } = await supabase.from("tags").insert({ name, color, user_id: user!.id, org_id: orgId });
         if (error) throw error;
       }
     },

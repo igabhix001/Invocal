@@ -30,6 +30,37 @@ serve(async (req) => {
       );
     }
 
+    // ─── Resolve org_id for multi-tenancy ───
+    // Priority: metadata.org_id -> existing active_call -> existing call record -> first org
+    let resolvedOrgId: string | null = callData.metadata?.org_id || null;
+    if (!resolvedOrgId) {
+      const { data: activeCall } = await supabase
+        .from('active_calls')
+        .select('org_id')
+        .eq('retell_call_id', retellCallId)
+        .maybeSingle();
+      resolvedOrgId = activeCall?.org_id || null;
+    }
+    if (!resolvedOrgId) {
+      const { data: existingCallRec } = await supabase
+        .from('calls')
+        .select('org_id')
+        .eq('retell_call_id', retellCallId)
+        .maybeSingle();
+      resolvedOrgId = existingCallRec?.org_id || null;
+    }
+    if (!resolvedOrgId) {
+      // Last resort: pick the first org (single-tenant backward compat)
+      const { data: firstOrg } = await supabase
+        .from('organizations')
+        .select('id')
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      resolvedOrgId = firstOrg?.id || null;
+    }
+    console.log(`retell-webhook: resolved org_id=${resolvedOrgId} for call ${retellCallId}`);
+
     // ─── Detect direction ───
     const isInbound =
       callData.direction === 'inbound' ||
@@ -96,6 +127,7 @@ serve(async (req) => {
                 source: 'inbound_call',
                 status: 'New',
                 user_id: userId,
+                org_id: resolvedOrgId,
               })
               .select('id')
               .single();
@@ -111,6 +143,7 @@ serve(async (req) => {
             agent_id: agentId,
             phone_number: fromNumber,
             user_id: userId,
+            org_id: resolvedOrgId,
             status: 'ringing',
             direction: 'inbound',
           }, { onConflict: 'retell_call_id' });
@@ -128,6 +161,7 @@ serve(async (req) => {
               await supabase.from('calls').insert({
                 lead_id: leadId,
                 retell_call_id: retellCallId,
+                org_id: resolvedOrgId,
                 direction: 'inbound',
                 call_status: 'ringing',
                 transcript: '',
@@ -323,6 +357,7 @@ serve(async (req) => {
               source: 'inbound_call',
               status: 'New',
               user_id: inboundUserId,
+              org_id: resolvedOrgId,
             })
             .select('id')
             .single();
@@ -333,6 +368,7 @@ serve(async (req) => {
           await supabase.from('calls').insert({
             lead_id: inboundLeadId,
             retell_call_id: retellCallId,
+            org_id: resolvedOrgId,
             ...updatePayload,
             direction: 'inbound',
           });
@@ -393,6 +429,7 @@ serve(async (req) => {
               source: 'softphone',
               status: 'Called',
               user_id: outboundUserId,
+              org_id: resolvedOrgId,
             })
             .select('id')
             .single();
@@ -422,6 +459,7 @@ serve(async (req) => {
             await supabase.from('calls').insert({
               lead_id: outboundLeadId,
               retell_call_id: retellCallId,
+              org_id: resolvedOrgId,
               ...updatePayload,
               direction: 'outbound',
             });
@@ -522,6 +560,7 @@ serve(async (req) => {
                 await supabase.from('follow_ups').insert({
                   lead_id: leadId,
                   user_id: assignedUserId,
+                  org_id: resolvedOrgId,
                   due_date: followUpDate.toISOString(),
                   type: 'call',
                   title: `Follow-up: ${parentName}${childName ? ' (re: ' + childName + ')' : ''}`,

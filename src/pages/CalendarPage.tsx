@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChevronLeft, ChevronRight, Plus, Settings, Clock, Link as LinkIcon, Copy, Edit, Trash2, MoreVertical } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useOrgId } from "@/hooks/useOrgId";
 import { format, startOfWeek, addDays, isSameDay } from "date-fns";
 import { toast } from "sonner";
 
@@ -27,6 +28,7 @@ const DAYS_OF_WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "F
 
 const CalendarPage = () => {
   const { user } = useAuth();
+  const { orgId } = useOrgId();
   const navigate = useNavigate();
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [open, setOpen] = useState(false);
@@ -112,7 +114,7 @@ const CalendarPage = () => {
     } else {
       // Create new event
       const { data: evt, error } = await supabase.from("calendar_events").insert({
-        title, event_type: eventType, start_time: startTime, end_time: endTime || null, user_id: user.id,
+        title, event_type: eventType, start_time: startTime, end_time: endTime || null, user_id: user.id, org_id: orgId,
       }).select("id").single();
       
       setSaving(false);

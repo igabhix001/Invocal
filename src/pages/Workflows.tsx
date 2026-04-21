@@ -13,6 +13,7 @@ import { Plus, GitBranch, Settings, Trash2, GripVertical, ArrowDown, Play, Loade
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useOrgId } from "@/hooks/useOrgId";
 import { toast } from "sonner";
 
 const triggerEvents = [
@@ -49,6 +50,7 @@ interface WorkflowStep {
 
 const Workflows = () => {
   const { user } = useAuth();
+  const { orgId } = useOrgId();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
@@ -104,7 +106,7 @@ const Workflows = () => {
       } else {
         const { data: wf, error } = await supabase
           .from("workflows")
-          .insert({ ...payload, user_id: user!.id })
+          .insert({ ...payload, user_id: user!.id, org_id: orgId })
           .select("id")
           .single();
         if (error) throw error;

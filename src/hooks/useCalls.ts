@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useOrgId } from "@/hooks/useOrgId";
 import { toast } from "sonner";
 
 export interface CallRecord {
@@ -12,6 +13,7 @@ export interface CallRecord {
 }
 
 export const useCalls = () => {
+  const { orgId } = useOrgId();
   const [calls, setCalls] = useState<CallRecord[]>([]);
 
   const fetchCallsForLead = useCallback(async (leadId: string) => {
@@ -46,6 +48,7 @@ export const useCalls = () => {
           transcript,
           duration_seconds: durationSeconds,
           recording_url: recordingUrl || "",
+          org_id: orgId,
         })
         .select()
         .single();

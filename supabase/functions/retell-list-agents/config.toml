@@ -1,2 +1,1 @@
-[functions.retell-list-agents]
-verify_jwt = false
+# JWT verification enabled (default) — this function is called from the frontend

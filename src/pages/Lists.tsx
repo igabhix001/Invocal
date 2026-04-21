@@ -10,6 +10,7 @@ import { Plus, Users, Pencil, Trash2, Settings2, Eye, Download } from "lucide-re
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useOrgId } from "@/hooks/useOrgId";
 import { format } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -47,6 +48,7 @@ const LIST_VIEW_COLUMNS: ColumnDef[] = [
 
 const Lists = () => {
   const { user } = useAuth();
+  const { orgId } = useOrgId();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
@@ -70,7 +72,7 @@ const Lists = () => {
         const { error } = await supabase.from("contact_lists").update({ name }).eq("id", editing.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("contact_lists").insert({ name, user_id: user!.id });
+        const { error } = await supabase.from("contact_lists").insert({ name, user_id: user!.id, org_id: orgId });
         if (error) throw error;
       }
     },

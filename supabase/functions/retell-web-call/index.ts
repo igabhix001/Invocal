@@ -12,36 +12,75 @@ serve(async (req) => {
   }
 
   try {
-    const RETELL_API_KEY = Deno.env.get('RETELL_API_KEY');
-    if (!RETELL_API_KEY) {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabase = createClient(supabaseUrl, supabaseKey);
+
+    // Authenticate the caller
+    const authHeader = req.headers.get('authorization');
+    if (!authHeader) {
       return new Response(
-        JSON.stringify({ error: 'RETELL_API_KEY not configured' }),
+        JSON.stringify({ error: 'Authorization required' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    const token = authHeader.replace('Bearer ', '');
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+    if (authError || !user) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid or expired token' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const { agent_id, metadata, org_id: requestOrgId } = await req.json();
+
+    // Resolve org_id: from request body or user's primary org
+    let orgId = requestOrgId;
+    if (!orgId) {
+      const { data: membership } = await supabase
+        .from('organization_members')
+        .select('org_id')
+        .eq('user_id', user.id)
+        .eq('is_active', true)
+        .order('joined_at', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      orgId = membership?.org_id;
+    }
+
+    if (!orgId) {
+      return new Response(
+        JSON.stringify({ error: 'No organization found for user' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Fetch org-specific API keys
+    const { data: org } = await supabase
+      .from('organizations')
+      .select('api_keys')
+      .eq('id', orgId)
+      .single();
+
+    const orgApiKeys = org?.api_keys as Record<string, any> | null;
+    const retellApiKey = orgApiKeys?.RETELL_API_KEY || Deno.env.get('RETELL_API_KEY');
+
+    if (!retellApiKey) {
+      return new Response(
+        JSON.stringify({ error: 'RETELL_API_KEY not configured for this organization' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    const { agent_id, metadata } = await req.json();
-
-    // Try to get agent_id from: request body -> database settings -> env var
-    let retellAgentId = agent_id;
-
-    if (!retellAgentId) {
-      const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-      const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-      const supabase = createClient(supabaseUrl, supabaseKey);
-
-      const { data } = await supabase
-        .from('app_settings')
-        .select('value')
-        .eq('key', 'retell_agent_id')
-        .maybeSingle();
-
-      retellAgentId = data?.value || Deno.env.get('RETELL_AGENT_ID');
-    }
+    // Resolve agent_id: request body -> org api_keys -> env var
+    const retellAgentId = agent_id
+      || orgApiKeys?.retell_agent_id
+      || Deno.env.get('RETELL_AGENT_ID');
 
     if (!retellAgentId) {
       return new Response(
-        JSON.stringify({ error: 'RETELL_AGENT_ID not configured. Set it in Admin > Settings.' }),
+        JSON.stringify({ error: 'RETELL_AGENT_ID not configured. Set it in Organization Settings > API Keys.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -49,12 +88,12 @@ serve(async (req) => {
     const response = await fetch('https://api.retellai.com/v2/create-web-call', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${RETELL_API_KEY}`,
+        'Authorization': `Bearer ${retellApiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
         agent_id: retellAgentId,
-        metadata: metadata || {},
+        metadata: { ...metadata, org_id: orgId, user_id: user.id },
       }),
     });
 

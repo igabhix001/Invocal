@@ -14,7 +14,6 @@ serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const retellApiKey = Deno.env.get('RETELL_API_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
     // Get the authenticated user from the JWT
@@ -33,11 +32,46 @@ serve(async (req) => {
       );
     }
 
-    // Build a phone→lead lookup from existing leads
+    // Resolve org_id from user's membership
+    const { data: membership } = await supabase
+      .from('organization_members')
+      .select('org_id')
+      .eq('user_id', userId)
+      .eq('is_active', true)
+      .order('joined_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    const orgId = membership?.org_id;
+    if (!orgId) {
+      return new Response(
+        JSON.stringify({ error: 'No organization found for user' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Fetch org-specific Retell API key (fall back to env var)
+    const { data: org } = await supabase
+      .from('organizations')
+      .select('api_keys')
+      .eq('id', orgId)
+      .single();
+
+    const orgApiKeys = org?.api_keys as Record<string, any> | null;
+    const retellApiKey = orgApiKeys?.RETELL_API_KEY || Deno.env.get('RETELL_API_KEY');
+
+    if (!retellApiKey) {
+      return new Response(
+        JSON.stringify({ error: 'RETELL_API_KEY not configured for this organization' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Build a phone→lead lookup from existing leads scoped to this org
     const { data: leads } = await supabase
       .from('leads')
       .select('id, phone, direct_phone_2')
-      .eq('user_id', userId);
+      .eq('org_id', orgId);
 
     const phoneToLeadId: Record<string, string> = {};
     for (const lead of leads || []) {
@@ -166,6 +200,7 @@ serve(async (req) => {
             .from('leads')
             .insert({
               user_id: userId,
+              org_id: orgId,
               first_name: externalPhone,
               phone: externalPhone,
               source: 'retell_sync',
@@ -243,6 +278,7 @@ serve(async (req) => {
         const callRecord = {
           retell_call_id: retellCallId,
           lead_id: leadId,
+          org_id: orgId,
           direction,
           transcript: transcriptText,
           recording_url: call.recording_url || '',

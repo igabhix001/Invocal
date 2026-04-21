@@ -17,9 +17,11 @@ import { format, isPast, isToday } from "date-fns";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import { useOrgId } from "@/hooks/useOrgId";
 
 const FollowUps = () => {
   const { user } = useAuth();
+  const { orgId } = useOrgId();
   const qc = useQueryClient();
   const [addOpen, setAddOpen] = useState(false);
   const [reminderTitle, setReminderTitle] = useState("");
@@ -67,6 +69,7 @@ const FollowUps = () => {
 
       const { error } = await supabase.from("reminders").insert({
         user_id: user!.id,
+        org_id: orgId,
         lead_id: selectedLeadId || null,
         title: reminderTitle.trim(),
         remind_at: remindAt.toISOString(),

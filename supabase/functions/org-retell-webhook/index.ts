@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { verifyRetellSignature } from "../_shared/webhook-verify.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -36,10 +37,10 @@ serve(async (req) => {
       );
     }
 
-    // Verify organization exists
+    // Verify organization exists and fetch API keys for signature verification
     const { data: org, error: orgError } = await supabase
       .from('organizations')
-      .select('id, name')
+      .select('id, name, api_keys')
       .eq('id', orgId)
       .maybeSingle();
 
@@ -51,7 +52,33 @@ serve(async (req) => {
       );
     }
 
-    const payload = await req.json();
+    // Read raw body for signature verification
+    const rawBody = await req.text();
+
+    // Verify Retell webhook signature if API key is configured
+    const orgApiKeys = org.api_keys as Record<string, any> | null;
+    const retellApiKey = orgApiKeys?.RETELL_API_KEY || Deno.env.get('RETELL_API_KEY');
+    const retellSignature = req.headers.get('x-retell-signature') || '';
+
+    if (retellApiKey && retellSignature) {
+      const isValid = await verifyRetellSignature(rawBody, retellSignature, retellApiKey);
+      if (!isValid) {
+        console.error(`[Org: ${org.name}] Invalid Retell webhook signature`);
+        return new Response(
+          JSON.stringify({ error: 'Invalid webhook signature' }),
+          { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    } else if (Deno.env.get('REQUIRE_WEBHOOK_SIGNATURE') === 'true') {
+      // In strict mode, reject unsigned webhooks
+      console.error(`[Org: ${org.name}] Missing webhook signature in strict mode`);
+      return new Response(
+        JSON.stringify({ error: 'Webhook signature required' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const payload = JSON.parse(rawBody);
     console.log(`[Org: ${org.name}] Retell webhook received:`, JSON.stringify(payload).slice(0, 500));
 
     const event = payload.event;

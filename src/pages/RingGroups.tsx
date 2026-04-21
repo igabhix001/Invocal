@@ -18,6 +18,7 @@ import { Plus, Trash2, Users, Settings, Phone } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useOrgId } from "@/hooks/useOrgId";
 import { toast } from "sonner";
 
 const STRATEGIES = [
@@ -28,6 +29,7 @@ const STRATEGIES = [
 
 const RingGroups = () => {
   const { user } = useAuth();
+  const { orgId } = useOrgId();
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -79,6 +81,7 @@ const RingGroups = () => {
         strategy,
         description: description.trim(),
         user_id: user.id,
+        org_id: orgId,
       });
       if (error) throw error;
       toast.success("Ring group created");

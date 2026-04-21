@@ -9,12 +9,14 @@ import { Plus, Search, Trash2, Ban, Upload } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useOrgId } from "@/hooks/useOrgId";
 import { format } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
 
 const DncList = () => {
   const { user } = useAuth();
+  const { orgId } = useOrgId();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState("");
@@ -26,7 +28,7 @@ const DncList = () => {
 
   const add = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("dnc_numbers").insert({ phone, name: dncName || null, reason, user_id: user!.id });
+      const { error } = await supabase.from("dnc_numbers").insert({ phone, name: dncName || null, reason, user_id: user!.id, org_id: orgId });
       if (error) throw error;
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["dnc-numbers"] }); closeDialog(); toast.success("Number added to DNC list"); },

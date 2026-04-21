@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useOrgId } from "@/hooks/useOrgId";
 import type { Lead } from "@/components/LeadsTable";
 import { toast } from "sonner";
 
@@ -71,6 +72,7 @@ async function fetchAllLeads() {
 
 export const useLeads = () => {
   const { user } = useAuth();
+  const { orgId } = useOrgId();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -96,11 +98,12 @@ export const useLeads = () => {
 
   const addLead = useCallback(
     async (lead: Omit<Lead, "id">) => {
-      if (!user) return null;
+      if (!user || !orgId) return null;
       const { data, error } = await supabase
         .from("leads")
         .insert({
           user_id: user.id,
+          org_id: orgId,
           first_name: lead.firstName,
           last_name: lead.lastName,
           phone: lead.phone,
@@ -144,9 +147,10 @@ export const useLeads = () => {
 
   const importLeads = useCallback(
     async (newLeads: Omit<Lead, "id">[]) => {
-      if (!user) return;
+      if (!user || !orgId) return;
       const rows = newLeads.map((l) => ({
         user_id: user.id,
+        org_id: orgId,
         first_name: l.firstName,
         last_name: l.lastName,
         phone: l.phone,
@@ -183,7 +187,7 @@ export const useLeads = () => {
       setLeads((prev) => [...prev, ...(data || []).map(mapRow)]);
       toast.success(`Imported ${data?.length || 0} contacts`);
     },
-    [user]
+    [user, orgId]
   );
 
   const updateLead = useCallback(
