@@ -19,28 +19,28 @@ const AnalyticsBar = ({ leads }: AnalyticsBarProps) => {
       value: total,
       icon: Users,
       color: "text-foreground",
-      bg: "bg-secondary",
+      bg: "bg-secondary/80",
     },
     {
       label: "Called",
       value: called,
       icon: PhoneCall,
       color: "text-[hsl(var(--status-success))]",
-      bg: "bg-[hsl(var(--status-success))]/10",
+      bg: "bg-[hsl(var(--status-success))]/15",
     },
     {
       label: "Waiting",
       value: waiting,
       icon: Phone,
       color: "text-[hsl(var(--status-waiting))]",
-      bg: "bg-[hsl(var(--status-waiting))]/10",
+      bg: "bg-[hsl(var(--status-waiting))]/15",
     },
     {
       label: "Failed",
       value: failed,
       icon: PhoneOff,
       color: "text-[hsl(var(--status-failed))]",
-      bg: "bg-[hsl(var(--status-failed))]/10",
+      bg: "bg-[hsl(var(--status-failed))]/15",
     },
     {
       label: "Reached",
@@ -48,34 +48,34 @@ const AnalyticsBar = ({ leads }: AnalyticsBarProps) => {
       suffix: called > 0 ? ` (${Math.round((reached / called) * 100)}%)` : "",
       icon: UserCheck,
       color: "text-primary",
-      bg: "bg-primary/10",
+      bg: "bg-primary/15",
     },
     {
       label: "Interested",
       value: interested,
       suffix: reached > 0 ? ` (${Math.round((interested / reached) * 100)}%)` : "",
       icon: ThumbsUp,
-      color: "text-primary",
-      bg: "bg-primary/10",
+      color: "text-emerald-500",
+      bg: "bg-emerald-500/15",
     },
   ];
 
   return (
-    <div className="flex items-center gap-4 px-4 py-3 bg-card border-b border-border overflow-x-auto">
+    <div className="flex items-center gap-3 sm:gap-6 px-4 py-2.5 bg-card/60 border-b border-border/80 overflow-x-auto shrink-0 scrollbar-none">
       {stats.map((stat) => (
         <div
           key={stat.label}
-          className="flex items-center gap-2.5 min-w-fit"
+          className="flex items-center gap-2.5 shrink-0 min-w-fit"
         >
-          <div className={`h-8 w-8 rounded-lg ${stat.bg} flex items-center justify-center`}>
-            <stat.icon className={`h-4 w-4 ${stat.color}`} />
+          <div className={`h-7 w-7 sm:h-8 sm:w-8 rounded-md ${stat.bg} flex items-center justify-center shrink-0`}>
+            <stat.icon className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${stat.color}`} />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground leading-none mb-0.5">{stat.label}</p>
-            <p className="text-sm font-semibold leading-none">
+            <p className="text-[10px] sm:text-xs text-muted-foreground leading-none mb-1 font-medium">{stat.label}</p>
+            <p className="text-xs sm:text-sm font-bold leading-none">
               {stat.value}
               {stat.suffix && (
-                <span className="text-xs font-normal text-muted-foreground">{stat.suffix}</span>
+                <span className="text-[10px] font-normal text-muted-foreground ml-1">{stat.suffix}</span>
               )}
             </p>
           </div>

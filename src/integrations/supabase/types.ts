@@ -64,24 +64,96 @@ export type Database = {
       agencies: {
         Row: {
           created_at: string
+          custom_domain: string | null
+          deleted_at: string | null
+          favicon_url: string | null
           id: string
           logo_url: string | null
           name: string
           owner_user_id: string
+          primary_color: string | null
+          retell_api_key_encrypted: string | null
+          secondary_color: string | null
+          status: string
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          stripe_subscription_status: string | null
+          subdomain: string | null
+          support_email: string | null
         }
         Insert: {
           created_at?: string
+          custom_domain?: string | null
+          deleted_at?: string | null
+          favicon_url?: string | null
           id?: string
           logo_url?: string | null
           name: string
           owner_user_id: string
+          primary_color?: string | null
+          retell_api_key_encrypted?: string | null
+          secondary_color?: string | null
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          stripe_subscription_status?: string | null
+          subdomain?: string | null
+          support_email?: string | null
         }
         Update: {
           created_at?: string
+          custom_domain?: string | null
+          deleted_at?: string | null
+          favicon_url?: string | null
           id?: string
           logo_url?: string | null
           name?: string
           owner_user_id?: string
+          primary_color?: string | null
+          retell_api_key_encrypted?: string | null
+          secondary_color?: string | null
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          stripe_subscription_status?: string | null
+          subdomain?: string | null
+          support_email?: string | null
+        }
+        Relationships: []
+      }
+      admin_audit_trail: {
+        Row: {
+          action: string
+          actor_id: string
+          actor_role: string
+          created_at: string
+          id: string
+          metadata: Json | null
+          reason: string
+          target_id: string
+          target_type: string
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          actor_role: string
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          reason: string
+          target_id: string
+          target_type: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          actor_role?: string
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          reason?: string
+          target_id?: string
+          target_type?: string
         }
         Relationships: []
       }
@@ -488,6 +560,8 @@ export type Database = {
       }
       campaigns: {
         Row: {
+          agency_id: string | null
+          agent_id: string | null
           created_at: string
           daily_call_limit: number | null
           id: string
@@ -503,6 +577,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          agency_id?: string | null
+          agent_id?: string | null
           created_at?: string
           daily_call_limit?: number | null
           id?: string
@@ -518,6 +594,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          agency_id?: string | null
+          agent_id?: string | null
           created_at?: string
           daily_call_limit?: number | null
           id?: string
@@ -1572,6 +1650,7 @@ export type Database = {
         Row: {
           agency_id: string
           created_at: string
+          deleted_at: string | null
           id: string
           name: string
           settings: Json | null
@@ -1580,6 +1659,7 @@ export type Database = {
         Insert: {
           agency_id: string
           created_at?: string
+          deleted_at?: string | null
           id?: string
           name: string
           settings?: Json | null
@@ -1588,6 +1668,7 @@ export type Database = {
         Update: {
           agency_id?: string
           created_at?: string
+          deleted_at?: string | null
           id?: string
           name?: string
           settings?: Json | null
@@ -1640,6 +1721,7 @@ export type Database = {
       }
       team_invitations: {
         Row: {
+          agency_id: string | null
           created_at: string
           email: string
           expires_at: string
@@ -1647,9 +1729,12 @@ export type Database = {
           invited_by: string
           role: string
           status: string
+          sub_account_id: string | null
           token: string
+          token_hash: string | null
         }
         Insert: {
+          agency_id?: string | null
           created_at?: string
           email: string
           expires_at?: string
@@ -1657,9 +1742,12 @@ export type Database = {
           invited_by: string
           role?: string
           status?: string
+          sub_account_id?: string | null
           token?: string
+          token_hash?: string | null
         }
         Update: {
+          agency_id?: string | null
           created_at?: string
           email?: string
           expires_at?: string
@@ -1667,7 +1755,9 @@ export type Database = {
           invited_by?: string
           role?: string
           status?: string
+          sub_account_id?: string | null
           token?: string
+          token_hash?: string | null
         }
         Relationships: []
       }
@@ -1986,6 +2076,25 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_secure_invitation: {
+        Args: {
+          p_agency_id: string | null
+          p_email: string
+          p_inviter_id: string
+          p_role: string
+          p_sub_account_id: string | null
+          p_token_hash: string
+        }
+        Returns: string
+      }
+      decrypt_agency_retell_key: {
+        Args: { agency_uuid: string; secret_phrase?: string }
+        Returns: string | null
+      }
+      encrypt_agency_retell_key: {
+        Args: { agency_uuid: string; raw_key: string; secret_phrase?: string }
+        Returns: boolean
+      }
       get_user_sub_account_ids: {
         Args: { _user_id: string }
         Returns: string[]
@@ -1997,6 +2106,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_workflow_runs: {
+        Args: { wf_id: string }
+        Returns: undefined
+      }
       is_agency_owner: {
         Args: { _agency_id: string; _user_id: string }
         Returns: boolean
@@ -2006,9 +2119,21 @@ export type Database = {
         Args: { _sub_account_id: string; _user_id: string }
         Returns: boolean
       }
+      is_super_admin: {
+        Args: { _user_id: string }
+        Returns: boolean
+      }
+      redeem_secure_invitation: {
+        Args: { p_token_hash: string; p_user_id: string }
+        Returns: Json
+      }
+      revoke_secure_invitation: {
+        Args: { p_invite_id: string; p_revoker_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
-      app_role: "admin" | "moderator" | "user"
+      app_role: "admin" | "moderator" | "user" | "super_admin" | "agency_owner" | "operator"
       call_intent:
         | "sales_inquiry"
         | "support"
@@ -2145,7 +2270,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "moderator", "user"],
+      app_role: ["admin", "moderator", "user", "super_admin", "agency_owner", "operator"],
       call_intent: [
         "sales_inquiry",
         "support",

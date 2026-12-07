@@ -6,9 +6,49 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
 };
 
+// Constant-time string comparison to prevent timing side-channel attacks
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let result = 0;
+  for (let i = 0; i < a.length; i++) {
+    result |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return result === 0;
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
+  }
+
+  // ─── Signature Verification ───
+  // Retell signs each webhook with HMAC-SHA256 using your signing key.
+  // Set RETELL_WEBHOOK_SECRET in your Supabase project secrets.
+  const webhookSecret = Deno.env.get('RETELL_WEBHOOK_SECRET');
+  if (webhookSecret) {
+    const signature = req.headers.get('x-retell-signature') || '';
+    if (!signature) {
+      return new Response(JSON.stringify({ error: 'Missing webhook signature' }), {
+        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    // We need the raw body bytes to verify the signature
+    const rawBody = await req.arrayBuffer();
+    const key = await crypto.subtle.importKey(
+      'raw', new TextEncoder().encode(webhookSecret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+    );
+    const mac = await crypto.subtle.sign('HMAC', key, rawBody);
+    const expected = Array.from(new Uint8Array(mac)).map(b => b.toString(16).padStart(2, '0')).join('');
+    // Constant-time comparison to prevent timing attacks
+    if (expected.length !== signature.length || !timingSafeEqual(expected, signature)) {
+      console.warn('Retell webhook signature mismatch');
+      return new Response(JSON.stringify({ error: 'Invalid signature' }), {
+        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    // Re-parse body from the already-consumed ArrayBuffer
+    const bodyText = new TextDecoder().decode(rawBody);
+    (req as any)._verifiedBody = bodyText;
   }
 
   try {
@@ -16,7 +56,10 @@ serve(async (req) => {
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    const payload = await req.json();
+    // Use pre-verified body if available, otherwise parse normally
+    const payload = (req as any)._verifiedBody
+      ? JSON.parse((req as any)._verifiedBody)
+      : await req.json();
     console.log("Retell webhook received:", JSON.stringify(payload).slice(0, 800));
 
     const event = payload.event;
@@ -437,12 +480,99 @@ serve(async (req) => {
           .delete()
           .eq('retell_call_id', retellCallId);
 
-        // If AMD detected, update lead status
-        if (answeredByMachine && leadId) {
-          await supabase
-            .from('leads')
-            .update({ status: 'Voicemail' })
-            .eq('id', leadId);
+        // Update lead with post-call data
+        if (leadId) {
+          const leadUpdate: Record<string, any> = {
+            status: answeredByMachine ? 'Voicemail' : 'Called',
+            reached: answeredByMachine ? 'false' : (durationSeconds > 5 ? 'true' : 'false'),
+          };
+
+          // Save sentiment to lead
+          if (updatePayload.sentiment_score) {
+            // no direct column on leads for sentiment, but we track via calls
+          }
+
+          // Save detected intent
+          if (updatePayload.detected_intent) {
+            leadUpdate.note = (leadUpdate.note || '') + `\n[AI Intent: ${updatePayload.detected_intent}]`;
+          }
+
+          // If call was successful and long enough, mark as Contacted
+          if (!answeredByMachine && durationSeconds > 30) {
+            leadUpdate.status = 'Contacted';
+          }
+
+          // If booking was detected in call analysis
+          if (callData.call_analysis?.custom_analysis_data?.booked === true ||
+              callData.call_analysis?.call_summary?.toLowerCase().includes('orientation booked') ||
+              callData.call_analysis?.call_summary?.toLowerCase().includes('appointment booked')) {
+            leadUpdate.status = 'Booked';
+          }
+
+          await supabase.from('leads').update(leadUpdate).eq('id', leadId);
+          console.log(`Lead ${leadId} updated: status=${leadUpdate.status}, reached=${leadUpdate.reached}`);
+        }
+
+        // ─── Auto-create Follow-up if call analysis says follow_up_needed ───
+        if (leadId && !answeredByMachine && durationSeconds > 10) {
+          try {
+            const followUpNeeded =
+              callData.call_analysis?.custom_analysis_data?.follow_up_needed === true ||
+              callData.call_analysis?.custom_analysis_data?.follow_up_needed === 'true';
+
+            if (followUpNeeded) {
+              // Schedule follow-up 2 days from now at 10:00 AM
+              const followUpDate = new Date();
+              followUpDate.setDate(followUpDate.getDate() + 2);
+              followUpDate.setHours(10, 0, 0, 0);
+
+              // Get lead's assigned user or first admin
+              const { data: leadForFollowup } = await supabase
+                .from('leads')
+                .select('user_id, first_name, last_name, child_name')
+                .eq('id', leadId)
+                .maybeSingle();
+
+              let assignedUserId = leadForFollowup?.user_id;
+              if (!assignedUserId) {
+                const { data: adminUser } = await supabase
+                  .from('user_roles')
+                  .select('user_id')
+                  .eq('role', 'admin')
+                  .limit(1)
+                  .maybeSingle();
+                assignedUserId = adminUser?.user_id;
+              }
+              if (!assignedUserId) {
+                const { data: anyUser } = await supabase
+                  .from('profiles')
+                  .select('id')
+                  .limit(1)
+                  .maybeSingle();
+                assignedUserId = anyUser?.id;
+              }
+
+              if (assignedUserId) {
+                const parentName = [leadForFollowup?.first_name, leadForFollowup?.last_name].filter(Boolean).join(' ') || 'Lead';
+                const childName = leadForFollowup?.child_name || '';
+                const summaryNote = callData.call_analysis?.call_summary || 'Follow-up needed after AI call';
+
+                await supabase.from('follow_ups').insert({
+                  lead_id: leadId,
+                  user_id: assignedUserId,
+                  due_date: followUpDate.toISOString(),
+                  type: 'call',
+                  title: `Follow-up: ${parentName}${childName ? ' (re: ' + childName + ')' : ''}`,
+                  notes: summaryNote,
+                  status: 'pending',
+                  priority: 'medium',
+                });
+                console.log(`Auto-created follow-up for lead ${leadId}, due ${followUpDate.toISOString()}`);
+              }
+            }
+          } catch (fuErr) {
+            console.warn("Auto follow-up creation error (non-fatal):", fuErr);
+          }
         }
 
         // ─── Fire Triggers ───

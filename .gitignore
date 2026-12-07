@@ -12,6 +12,13 @@ dist
 dist-ssr
 *.local
 
+# Environment files & local Supabase state
+.env
+.env.*
+!.env.example
+supabase/.temp/
+contacts-export-*.csv
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

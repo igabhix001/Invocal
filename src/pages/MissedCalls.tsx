@@ -6,20 +6,25 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PhoneMissed, Phone, Clock, Inbox } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useSubAccount } from "@/hooks/useSubAccount";
+import { invokeRetellFunction } from "@/lib/retellClient";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
 const MissedCalls = () => {
+  const { agency, activeSubAccountId } = useSubAccount();
   const { data: missedCalls, isLoading } = useQuery({
-    queryKey: ["missed-calls"],
+    queryKey: ["missed-calls", activeSubAccountId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let q = supabase
         .from("calls")
         .select("*, leads(id, first_name, last_name, phone)")
         .eq("direction", "inbound")
         .or("duration_seconds.lt.5,duration_seconds.is.null,call_status.eq.missed,call_status.eq.no-answer,end_reason.ilike.%no_answer%,end_reason.ilike.%missed%")
         .order("created_at", { ascending: false })
         .limit(200);
+      if (activeSubAccountId) q = q.eq("sub_account_id", activeSubAccountId);
+      const { data, error } = await q;
       if (error) throw error;
       return data || [];
     },
@@ -27,10 +32,10 @@ const MissedCalls = () => {
 
   const handleCallback = async (phone: string) => {
     try {
-      await supabase.functions.invoke("retell-call", { body: { phone_number: phone } });
+      await invokeRetellFunction("retell-call", { phone_number: phone }, { agencyId: agency?.id, subAccountId: activeSubAccountId });
       toast.success(`Calling ${phone}...`);
-    } catch {
-      toast.error("Failed to place callback");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to place callback");
     }
   };
 

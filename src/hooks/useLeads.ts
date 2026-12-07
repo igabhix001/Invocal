@@ -28,6 +28,9 @@ const mapRow = (row: any): Lead => ({
   followUp: row.follow_up || "",
   note: row.note || "",
   source: row.source || "manual",
+  childName: row.child_name || "",
+  childAge: row.child_age || "",
+  childGender: row.child_gender || "",
   address: row.address || "",
   city: row.city || "",
   state: row.state || "",
@@ -122,6 +125,9 @@ export const useLeads = () => {
           time_preference: lead.timePreference,
           follow_up: lead.followUp,
           note: lead.note,
+          child_name: (lead as any).childName || "",
+          child_age: (lead as any).childAge || "",
+          child_gender: (lead as any).childGender || "",
           address: (lead as any).address || "",
           city: (lead as any).city || "",
           state: (lead as any).state || "",
@@ -166,6 +172,9 @@ export const useLeads = () => {
         time_preference: l.timePreference,
         follow_up: l.followUp,
         note: l.note,
+        child_name: (l as any).childName || "",
+        child_age: (l as any).childAge || "",
+        child_gender: (l as any).childGender || "",
         address: (l as any).address || "",
         city: (l as any).city || "",
         state: (l as any).state || "",
@@ -180,6 +189,26 @@ export const useLeads = () => {
       }
       setLeads((prev) => [...prev, ...(data || []).map(mapRow)]);
       toast.success(`Imported ${data?.length || 0} contacts`);
+
+      // Dispatch lead.created event to trigger-engine for auto-triggers/workflows
+      if (data && data.length > 0) {
+        for (const newLead of data) {
+          supabase.functions.invoke("trigger-engine", {
+            body: {
+              event: "lead.created",
+              data: {
+                lead_id: newLead.id,
+                user_id: newLead.user_id,
+                phone: newLead.phone,
+                email: newLead.email,
+                first_name: newLead.first_name,
+                status: newLead.status,
+                sub_account_id: newLead.sub_account_id,
+              },
+            },
+          }).catch((err) => console.error("Lead creation trigger error:", err));
+        }
+      }
     },
     [user, activeSubAccountId]
   );
@@ -189,6 +218,9 @@ export const useLeads = () => {
       const fieldMap: Record<string, string> = {
         firstName: "first_name",
         lastName: "last_name",
+        childName: "child_name",
+        childAge: "child_age",
+        childGender: "child_gender",
         timePreference: "time_preference",
         followUp: "follow_up",
         companyName: "company_name",
@@ -196,6 +228,8 @@ export const useLeads = () => {
         companyState: "company_state",
         linkedinUrl: "linkedin_url",
         directPhone2: "direct_phone_2",
+        aiScore: "ai_score",
+        aiSummary: "ai_summary",
       };
       const dbField = fieldMap[field] || field;
 
@@ -212,8 +246,27 @@ export const useLeads = () => {
       setLeads((prev) =>
         prev.map((l) => (l.id === id ? { ...l, [field]: value } : l))
       );
+
+      // Fire trigger-engine for lead.updated / lead.converted
+      const updatedLead = leads.find((l) => l.id === id);
+      if (updatedLead) {
+        const triggerEvent = field === "status" && value === "Converted" ? "lead.converted" : "lead.updated";
+        supabase.functions.invoke("trigger-engine", {
+          body: {
+            event: triggerEvent,
+            data: {
+              lead_id: id,
+              user_id: user?.id,
+              phone: updatedLead.phone,
+              email: updatedLead.email,
+              first_name: updatedLead.firstName,
+              status: field === "status" ? String(value) : updatedLead.status,
+            },
+          },
+        }).catch((err) => console.error("Lead update trigger error:", err));
+      }
     },
-    []
+    [leads, user]
   );
 
   const updateLeadLocal = useCallback((id: string, updates: Partial<Lead>) => {

@@ -1,11 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { useSubAccount } from "@/hooks/useSubAccount";
-import logoDarkDefault from "@/assets/logo-dark.png";
+import { resolveTenantFromDomain, type ResolvedTenant } from "@/lib/tenantResolver";
 
 export interface BrandingContextValue {
   brandName: string;
   logoUrl: string;
   logoDarkUrl: string;
+  faviconUrl: string;
   accentColor: string | null;
   secondaryColor: string | null;
   borderRadius: string | null;
@@ -19,9 +20,10 @@ export interface BrandingContextValue {
 }
 
 const defaults: BrandingContextValue = {
-  brandName: "Black Box Agent",
-  logoUrl: logoDarkDefault,
-  logoDarkUrl: logoDarkDefault,
+  brandName: "INVOCAL",
+  logoUrl: "",
+  logoDarkUrl: "",
+  faviconUrl: "",
   accentColor: null,
   secondaryColor: null,
   borderRadius: null,
@@ -35,16 +37,15 @@ const defaults: BrandingContextValue = {
 };
 
 const STORAGE_KEY = "whitelabel_branding";
-
 const BrandingContext = createContext<BrandingContextValue>(defaults);
 
 /** Convert hex color to HSL string (space-separated) for CSS variables */
 export function hexToHsl(hex: string): string | null {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   if (!result) return null;
-  let r = parseInt(result[1], 16) / 255;
-  let g = parseInt(result[2], 16) / 255;
-  let b = parseInt(result[3], 16) / 255;
+  const r = parseInt(result[1], 16) / 255;
+  const g = parseInt(result[2], 16) / 255;
+  const b = parseInt(result[3], 16) / 255;
   const max = Math.max(r, g, b), min = Math.min(r, g, b);
   let h = 0, s = 0;
   const l = (max + min) / 2;
@@ -60,7 +61,6 @@ export function hexToHsl(hex: string): string | null {
   return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
 }
 
-/** Parse HSL string "H S% L%" into components */
 function parseHsl(hsl: string): { h: number; s: number; l: number } | null {
   const m = hsl.match(/(\d+)\s+(\d+)%\s+(\d+)%/);
   if (!m) return null;
@@ -70,29 +70,44 @@ function parseHsl(hsl: string): { h: number; s: number; l: number } | null {
 const GOOGLE_FONTS = ["Poppins", "Roboto", "Montserrat", "Raleway", "Open Sans", "Lato"];
 
 export function BrandingProvider({ children }: { children: ReactNode }) {
-  const { activeSubAccount } = useSubAccount();
+  const { agency, activeSubAccount } = useSubAccount();
+  const [domainTenant, setDomainTenant] = useState<ResolvedTenant | null>(null);
+
+  useEffect(() => {
+    resolveTenantFromDomain().then((t) => {
+      if (t) setDomainTenant(t);
+    });
+  }, []);
 
   const value = useMemo<BrandingContextValue>(() => {
-    const s = activeSubAccount?.settings as Record<string, any> | null;
-    if (!s) return defaults;
+    const s = (activeSubAccount?.settings as Record<string, any> | null) || {};
+    const hasCustomAgency = !!agency;
+    const hasSubSettings = Object.keys(s).length > 0;
+
+    if (!hasCustomAgency && !hasSubSettings && !domainTenant) {
+      return defaults;
+    }
+
+    const resolvedLogo = s.logo_url || agency?.logo_url || domainTenant?.logoUrl || defaults.logoUrl;
     return {
-      brandName: s.brand_name || defaults.brandName,
-      logoUrl: s.logo_url || defaults.logoUrl,
-      logoDarkUrl: s.logo_dark_url || s.logo_url || defaults.logoDarkUrl,
-      accentColor: s.accent_color || null,
-      secondaryColor: s.secondary_color || null,
+      brandName: s.brand_name || agency?.name || domainTenant?.brandName || defaults.brandName,
+      logoUrl: resolvedLogo,
+      logoDarkUrl: s.logo_dark_url || resolvedLogo || defaults.logoDarkUrl,
+      faviconUrl: s.favicon_url || agency?.favicon_url || domainTenant?.faviconUrl || resolvedLogo || defaults.faviconUrl,
+      accentColor: s.accent_color || agency?.primary_color || domainTenant?.primaryColor || null,
+      secondaryColor: s.secondary_color || agency?.secondary_color || domainTenant?.secondaryColor || null,
       borderRadius: s.border_radius || null,
-      supportEmail: s.support_email || null,
-      fontFamily: s.font_family || null,
+      supportEmail: s.support_email || agency?.support_email || domainTenant?.supportEmail || null,
+      fontFamily: s.font_family || domainTenant?.fontFamily || null,
       sidebarTint: !!s.sidebar_tint,
-      loginBgColor: s.login_bg_color || null,
+      loginBgColor: s.login_bg_color || domainTenant?.loginBgColor || null,
       termsUrl: s.terms_url || null,
       privacyUrl: s.privacy_url || null,
       docsUrl: s.docs_url || null,
     };
-  }, [activeSubAccount]);
+  }, [agency, activeSubAccount, domainTenant]);
 
-  // Persist branding to localStorage for the auth page
+  // Persist branding to localStorage for unauthenticated fallback
   useEffect(() => {
     if (value.brandName !== defaults.brandName || value.logoUrl !== defaults.logoUrl || value.accentColor) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
@@ -117,10 +132,14 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
         }
       }
     } else {
-      ["--primary", "--primary-foreground", "--ring", "--sidebar-primary", "--sidebar-primary-foreground", "--primary-dark"].forEach(v => root.style.removeProperty(v));
+      ["--primary", "--primary-foreground", "--ring", "--sidebar-primary", "--sidebar-primary-foreground", "--primary-dark"].forEach((v) =>
+        root.style.removeProperty(v)
+      );
     }
     return () => {
-      ["--primary", "--primary-foreground", "--ring", "--sidebar-primary", "--sidebar-primary-foreground", "--primary-dark"].forEach(v => root.style.removeProperty(v));
+      ["--primary", "--primary-foreground", "--ring", "--sidebar-primary", "--sidebar-primary-foreground", "--primary-dark"].forEach((v) =>
+        root.style.removeProperty(v)
+      );
     };
   }, [value.accentColor]);
 
@@ -151,7 +170,9 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     } else {
       root.style.removeProperty("--radius");
     }
-    return () => { root.style.removeProperty("--radius"); };
+    return () => {
+      root.style.removeProperty("--radius");
+    };
   }, [value.borderRadius]);
 
   // Sidebar tint injection
@@ -181,7 +202,6 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     if (value.fontFamily && value.fontFamily !== "System") {
       root.style.setProperty("--font-sans", `"${value.fontFamily}", ui-sans-serif, system-ui, sans-serif`);
-      // Load Google Font if needed
       if (GOOGLE_FONTS.includes(value.fontFamily)) {
         const id = `brand-font-${value.fontFamily.replace(/\s/g, "-")}`;
         if (!document.getElementById(id)) {
@@ -195,27 +215,30 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     } else {
       root.style.removeProperty("--font-sans");
     }
-    return () => { root.style.removeProperty("--font-sans"); };
+    return () => {
+      root.style.removeProperty("--font-sans");
+    };
   }, [value.fontFamily]);
 
-  // Dynamic favicon injection
+  // Dynamic favicon injection (prefer explicit faviconUrl, fallback to logoUrl)
   useEffect(() => {
-    if (value.logoUrl && value.logoUrl !== defaults.logoUrl) {
+    const iconHref = value.faviconUrl || value.logoUrl;
+    if (iconHref) {
       let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
       if (!link) {
         link = document.createElement("link");
         link.rel = "icon";
         document.head.appendChild(link);
       }
-      link.href = value.logoUrl;
+      link.href = iconHref;
       link.type = "image/png";
     } else {
       const link = document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
       if (link) link.href = "/favicon.ico";
     }
-  }, [value.logoUrl]);
+  }, [value.faviconUrl, value.logoUrl]);
 
-  // Dynamic meta tags (title, OG)
+  // Dynamic meta tags
   useEffect(() => {
     const name = value.brandName;
     const ogTitle = document.querySelector('meta[property="og:title"]');
@@ -233,7 +256,9 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
         data.name = name;
         data.description = `${name} — AI-powered outbound call center platform.`;
         jsonLd.textContent = JSON.stringify(data);
-      } catch {}
+      } catch {
+        // ignore JSON-LD parse failure
+      }
     }
   }, [value.brandName]);
 
@@ -246,10 +271,12 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       display: "standalone",
       background_color: "#09090b",
       theme_color: value.accentColor || "#6366f1",
-      icons: [
-        { src: value.logoUrl, sizes: "192x192", type: "image/png" },
-        { src: value.logoUrl, sizes: "512x512", type: "image/png" },
-      ],
+      icons: value.logoUrl
+        ? [
+            { src: value.logoUrl, sizes: "192x192", type: "image/png" },
+            { src: value.logoUrl, sizes: "512x512", type: "image/png" },
+          ]
+        : [],
     };
     const blob = new Blob([JSON.stringify(manifest)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -263,11 +290,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     return () => URL.revokeObjectURL(url);
   }, [value.brandName, value.logoUrl, value.accentColor]);
 
-  return (
-    <BrandingContext.Provider value={value}>
-      {children}
-    </BrandingContext.Provider>
-  );
+  return <BrandingContext.Provider value={value}>{children}</BrandingContext.Provider>;
 }
 
 export function useBranding() {

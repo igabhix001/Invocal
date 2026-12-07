@@ -11,6 +11,8 @@ import {
   Delete, StickyNote, History,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useSubAccount } from "@/hooks/useSubAccount";
+import { invokeRetellFunction } from "@/lib/retellClient";
 import { toast } from "sonner";
 import { RetellWebClient } from "retell-client-js-sdk";
 import { useQuery } from "@tanstack/react-query";
@@ -33,6 +35,7 @@ type SoftphoneView = "dialpad" | "transfer" | "dtmf" | "notes" | "recents";
 const DIAL_KEYS = ["1","2","3","4","5","6","7","8","9","*","0","#"];
 
 const InboundCallAlert = () => {
+  const { agency, activeSubAccountId } = useSubAccount();
   const [inboundCalls, setInboundCalls] = useState<InboundCall[]>([]);
   const [answering, setAnswering] = useState<string | null>(null);
   const [activeWebCall, setActiveWebCall] = useState<string | null>(null);
@@ -136,20 +139,28 @@ const InboundCallAlert = () => {
 
   const handleAnswerCall = useCallback(async (call: InboundCall) => {
     setAnswering(call.retell_call_id);
+    // NOTE: This opens a new AI web call for monitoring/interaction.
+    // Retell's v2 API does not support browser-side PSTN bridging.
+    // The inbound PSTN call is already being handled by the AI agent.
+    // This web call allows the agent to listen in or interact with the AI session.
+    toast.info('Opening AI monitoring session for this inbound call...');
     try {
-      const { data, error } = await supabase.functions.invoke("retell-web-call", {
-        body: { agent_id: call.agent_id, metadata: { source: "inbound-answer", inbound_call_id: call.retell_call_id, lead_id: call.lead_id } },
-      });
-      if (error || !data?.access_token) throw new Error(data?.error || error?.message || "Failed to create web call");
+      const data = await invokeRetellFunction<{ access_token?: string }>(
+        'retell-web-call',
+        { agent_id: call.agent_id, metadata: { source: 'inbound-monitor', inbound_call_id: call.retell_call_id, lead_id: call.lead_id } },
+        { agencyId: agency?.id, subAccountId: activeSubAccountId },
+      );
+      if (!data?.access_token) throw new Error('Failed to create monitoring session');
       const client = new RetellWebClient();
       clientRef.current = client;
-      client.on("call_started", () => { setActiveWebCall(call.retell_call_id); setCallStartTime(Date.now()); toast.success("Connected to inbound call"); });
-      client.on("call_ended", () => { setActiveWebCall(null); setCallStartTime(null); clientRef.current = null; toast.info("Call ended"); setDismissed(prev => new Set(prev).add(call.retell_call_id)); });
-      client.on("error", (err) => { console.error("Retell web call error:", err); toast.error("Call connection error"); setActiveWebCall(null); setCallStartTime(null); clientRef.current = null; });
+      client.on('call_started', () => { setActiveWebCall(call.retell_call_id); setCallStartTime(Date.now()); toast.success('Monitoring session active — AI is handling the PSTN call'); });
+      client.on('call_ended', () => { setActiveWebCall(null); setCallStartTime(null); clientRef.current = null; toast.info('Monitoring session ended'); setDismissed(prev => new Set(prev).add(call.retell_call_id)); });
+      client.on('error', (err) => { console.error('Retell web call error:', err); toast.error('Monitoring session error'); setActiveWebCall(null); setCallStartTime(null); clientRef.current = null; });
       await client.startCall({ accessToken: data.access_token });
-      await supabase.from("active_calls").update({ status: "in-progress" }).eq("retell_call_id", call.retell_call_id);
+      await supabase.from('active_calls').update({ status: 'in-progress' }).eq('retell_call_id', call.retell_call_id);
     } catch (e: any) { toast.error(e.message); } finally { setAnswering(null); }
-  }, []);
+  }, [agency?.id, activeSubAccountId]);
+
 
   const handleSendToAgent = useCallback(async (call: InboundCall) => {
     await supabase.from("active_calls").update({ status: "in-progress" }).eq("retell_call_id", call.retell_call_id);
@@ -176,10 +187,11 @@ const InboundCallAlert = () => {
     if (!phoneNumber) return;
     setDialing(true);
     try {
-      const { data, error } = await supabase.functions.invoke("retell-call", {
-        body: { phone_number: phoneNumber },
-      });
-      if (error) throw new Error(error.message);
+      await invokeRetellFunction(
+        "retell-call",
+        { phone_number: phoneNumber },
+        { agencyId: agency?.id, subAccountId: activeSubAccountId },
+      );
       toast.success(`Calling ${phoneNumber}...`);
       setDialInput("");
     } catch (e: any) {
@@ -187,31 +199,35 @@ const InboundCallAlert = () => {
     } finally {
       setDialing(false);
     }
-  }, [dialInput]);
+  }, [dialInput, agency?.id, activeSubAccountId]);
 
   // Mute toggle
   const handleMuteToggle = useCallback(async () => {
     if (!activeWebCall) return;
     try {
-      await supabase.functions.invoke("retell-mute-call", {
-        body: { call_id: activeWebCall, mute: !muted },
-      });
+      await invokeRetellFunction(
+        "retell-mute-call",
+        { call_id: activeWebCall, mute: !muted },
+        { agencyId: agency?.id, subAccountId: activeSubAccountId },
+      );
       setMuted(!muted);
-    } catch { toast.error("Failed to toggle mute"); }
-  }, [activeWebCall, muted]);
+    } catch (e: unknown) { toast.error(e instanceof Error ? e.message : "Failed to toggle mute"); }
+  }, [activeWebCall, muted, agency?.id, activeSubAccountId]);
 
   // Transfer
   const handleTransfer = useCallback(async (number: string) => {
     if (!activeWebCall || !number.trim()) return;
     try {
-      await supabase.functions.invoke("retell-transfer", {
-        body: { call_id: activeWebCall, transfer_number: number.trim() },
-      });
+      await invokeRetellFunction(
+        "retell-transfer",
+        { call_id: activeWebCall, transfer_number: number.trim() },
+        { agencyId: agency?.id, subAccountId: activeSubAccountId },
+      );
       toast.success(`Transferring to ${number}...`);
       setView("dialpad");
       setTransferNumber("");
-    } catch { toast.error("Transfer failed"); }
-  }, [activeWebCall]);
+    } catch (e: unknown) { toast.error(e instanceof Error ? e.message : "Transfer failed"); }
+  }, [activeWebCall, agency?.id, activeSubAccountId]);
 
   const handleDialKey = (key: string) => {
     if (view === "dtmf") {

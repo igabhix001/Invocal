@@ -15,7 +15,18 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 
-const triggerEvents = ["Manual", "lead.created", "lead.updated", "call.completed", "call.missed", "lead.converted"];
+const triggerEvents = [
+  "Manual", 
+  "lead.created", 
+  "lead.updated", 
+  "call.completed", 
+  "call.missed", 
+  "lead.converted",
+  "appointment.booked",
+  "appointment.updated",
+  "appointment.cancelled",
+  "appointment.completed"
+];
 const actionTypes = [
   { value: "send_sms", label: "Send SMS", icon: "📱" },
   { value: "send_email", label: "Send Email", icon: "📧" },
@@ -140,14 +151,32 @@ const Workflows = () => {
   const runWorkflow = async (w: any) => {
     setRunningId(w.id);
     try {
-      // Fire trigger-engine for manual workflows
+      // Fetch a test lead to give the trigger-engine the minimum required context
+      // so steps like send_sms, add_tag, create_reminder don't fail with missing fields
+      const { data: testLead } = await supabase
+        .from("leads")
+        .select("id, phone, email, user_id")
+        .limit(1)
+        .maybeSingle();
+
       const { error } = await supabase.functions.invoke("trigger-engine", {
-        body: { event: "manual.workflow", data: { workflow_id: w.id, workflow_name: w.name } },
+        body: {
+          event: "manual.workflow",
+          data: {
+            workflow_id: w.id,
+            workflow_name: w.name,
+            // Provide lead context so step actions have the required fields
+            lead_id: testLead?.id || null,
+            phone: testLead?.phone || null,
+            email: testLead?.email || null,
+            user_id: testLead?.user_id || user?.id || null,
+          },
+        },
       });
       if (error) throw error;
 
-      // Increment runs count
-      await supabase.from("workflows").update({ runs_count: (w.runs_count || 0) + 1 }).eq("id", w.id);
+      // Atomic increment — avoids race conditions with stale client value
+      await supabase.rpc("increment_workflow_runs", { wf_id: w.id });
       qc.invalidateQueries({ queryKey: ["workflows"] });
       toast.success(`Workflow "${w.name}" executed`);
     } catch (e) {
@@ -155,6 +184,7 @@ const Workflows = () => {
     }
     setRunningId(null);
   };
+
 
   const closeDialog = () => {
     setOpen(false);
@@ -165,14 +195,21 @@ const Workflows = () => {
     setSteps([]);
   };
 
-  const openEdit = (w: any) => {
+  const openEdit = async (w: any) => {
     setEditing(w);
     setName(w.name);
     setDescription(w.description || "");
     setTriggerEvent(w.trigger_event || "Manual");
-    setSteps([]);
+    // Load existing steps so editing doesn't wipe them
+    const { data: existingSteps } = await supabase
+      .from("workflow_steps")
+      .select("*")
+      .eq("workflow_id", w.id)
+      .order("step_order", { ascending: true });
+    setSteps((existingSteps as WorkflowStep[]) || []);
     setOpen(true);
   };
+
 
   const openBuilder = (w: any) => {
     setBuilderOpen(w.id);

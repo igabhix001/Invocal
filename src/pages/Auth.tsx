@@ -6,13 +6,14 @@ import { Input } from "@/components/ui/input";
 import { Mail, Lock, User, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
-import logoDark from "@/assets/logo-dark.png";
+
 import { getCachedBranding } from "@/hooks/useBranding";
+import { resolveTenantFromDomain } from "@/lib/tenantResolver";
 
 interface AuthBranding {
   brand_name: string | null;
   accent_color: string | null;
-  logo_url: string | null;
+  logo_url?: string | null;
   support_email: string | null;
   login_bg_color?: string | null;
 }
@@ -27,9 +28,9 @@ const passwordSchema = z
 function hexToHsl(hex: string): string | null {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   if (!result) return null;
-  let r = parseInt(result[1], 16) / 255;
-  let g = parseInt(result[2], 16) / 255;
-  let b = parseInt(result[3], 16) / 255;
+  const r = parseInt(result[1], 16) / 255;
+  const g = parseInt(result[2], 16) / 255;
+  const b = parseInt(result[3], 16) / 255;
   const max = Math.max(r, g, b), min = Math.min(r, g, b);
   let h = 0, s = 0;
   const l = (max + min) / 2;
@@ -56,35 +57,9 @@ const Auth = () => {
   const [passwordErrors, setPasswordErrors] = useState<string[]>([]);
   const [branding, setBranding] = useState<AuthBranding | null>(null);
 
-  // Load branding: URL param → hostname detection → localStorage fallback
+  // Load branding: URL param → domain/subdomain detection → localStorage fallback
   useEffect(() => {
     const accountId = searchParams.get("account");
-    const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-    const baseUrl = `https://${projectId}.supabase.co/functions/v1/get-branding`;
-
-    if (accountId) {
-      // Fetch branding by account ID
-      fetch(`${baseUrl}?account_id=${accountId}`)
-        .then((r) => r.json())
-        .then((data) => { if (data && !data.error) setBranding(data); })
-        .catch(() => {});
-    } else {
-      // Try hostname-based detection for custom domains
-      const hostname = window.location.hostname;
-      const isDefaultDomain = hostname.endsWith(".lovable.app") || hostname === "localhost" || hostname === "127.0.0.1";
-
-      if (!isDefaultDomain) {
-        fetch(`${baseUrl}?hostname=${encodeURIComponent(hostname)}`)
-          .then((r) => r.json())
-          .then((data) => { if (data && !data.error) setBranding(data); })
-          .catch(() => {
-            // Fall back to cached branding
-            applyCache();
-          });
-      } else {
-        applyCache();
-      }
-    }
 
     function applyCache() {
       const cached = getCachedBranding();
@@ -94,10 +69,26 @@ const Auth = () => {
           accent_color: cached.accentColor || null,
           logo_url: cached.logoUrl || null,
           support_email: cached.supportEmail || null,
-          login_bg_color: (cached as any).loginBgColor || null,
+          login_bg_color: cached.loginBgColor || null,
         });
       }
     }
+
+    resolveTenantFromDomain(accountId).then((tenant) => {
+      if (tenant) {
+        setBranding({
+          brand_name: tenant.brandName,
+          accent_color: tenant.primaryColor,
+          logo_url: tenant.logoUrl,
+          support_email: tenant.supportEmail,
+          login_bg_color: tenant.loginBgColor || null,
+        });
+      } else {
+        applyCache();
+      }
+    }).catch(() => {
+      applyCache();
+    });
   }, [searchParams]);
 
   // Inject accent color for the auth page
@@ -115,8 +106,7 @@ const Auth = () => {
     };
   }, [branding?.accent_color]);
 
-  const displayLogo = branding?.logo_url || logoDark;
-  const displayName = branding?.brand_name || "Black Box Agent";
+  const displayName = branding?.brand_name || "INVOCAL";
 
   // Login background color from branding or cached
   const loginBgColor = branding?.login_bg_color || (getCachedBranding() as any)?.loginBgColor || null;
@@ -163,8 +153,8 @@ const Auth = () => {
 
   if (signupSuccess) {
     return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4" style={loginBgStyle}>
-      <div className="w-full max-w-md text-center space-y-4">
+      <div className="min-h-screen bg-background flex items-center justify-center p-4" style={loginBgStyle}>
+        <div className="w-full max-w-md text-center space-y-4">
           <CheckCircle2 className="h-16 w-16 text-primary mx-auto" />
           <h1 className="text-2xl font-bold font-display">Check Your Email</h1>
           <p className="text-muted-foreground">
@@ -183,7 +173,7 @@ const Auth = () => {
     <div className="min-h-screen bg-background flex items-center justify-center p-4" style={loginBgStyle}>
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <img src={displayLogo} alt={displayName} className="h-14 mx-auto mb-4 rounded-lg" />
+  
           <h1 className="text-4xl font-bold font-display text-gradient mb-2">
             {displayName}
           </h1>

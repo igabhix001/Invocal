@@ -9,10 +9,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Plus, Play, Pause, Pencil, Trash2 } from "lucide-react";
+import { Plus, Play, Pause, Pencil, Trash2, AlertCircle } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useSubAccount } from "@/hooks/useSubAccount";
+import { invokeRetellFunction } from "@/lib/retellClient";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -28,6 +30,7 @@ const ALL_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const Campaigns = () => {
   const { user } = useAuth();
+  const { agency, activeSubAccountId } = useSubAccount();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -42,17 +45,19 @@ const Campaigns = () => {
   const [endTime, setEndTime] = useState("17:00");
   const [dailyLimit, setDailyLimit] = useState(50);
 
-  const { data: campaigns } = useQuery({
-    queryKey: ["campaigns"],
+  const { data: campaigns, isError, refetch } = useQuery({
+    queryKey: ["campaigns", activeSubAccountId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("campaigns").select("*").order("created_at", { ascending: false });
+      let q = supabase.from("campaigns").select("*").order("created_at", { ascending: false });
+      if (activeSubAccountId) q = q.eq("sub_account_id", activeSubAccountId);
+      const { data, error } = await q;
       if (error) throw error;
       return data;
     },
   });
 
   const { data: campaignLeads } = useQuery({
-    queryKey: ["campaign-leads"],
+    queryKey: ["campaign-leads", activeSubAccountId],
     queryFn: async () => {
       const { data, error } = await supabase.from("campaign_leads").select("*");
       if (error) throw error;
@@ -61,9 +66,11 @@ const Campaigns = () => {
   });
 
   const { data: contactLists } = useQuery({
-    queryKey: ["contact-lists"],
+    queryKey: ["contact-lists", activeSubAccountId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("contact_lists").select("*").order("name");
+      let q = supabase.from("contact_lists").select("*").order("name");
+      if (activeSubAccountId) q = q.eq("sub_account_id", activeSubAccountId);
+      const { data, error } = await q;
       if (error) throw error;
       return data;
     },
@@ -79,18 +86,24 @@ const Campaigns = () => {
   });
 
   const { data: retellAgents } = useQuery({
-    queryKey: ["retell-live-agents"],
+    queryKey: ["retell-live-agents", agency?.id, activeSubAccountId],
     queryFn: async () => {
-      const { data, error } = await supabase.functions.invoke("retell-list-agents", { body: {} });
-      if (error || data?.error) return [];
-      const agents = (data?.agents || []) as Array<{ agent_id: string; agent_name: string; version?: number }>;
-      // Deduplicate by agent_id, keep latest version
-      const map = new Map<string, typeof agents[0]>();
-      agents.forEach(a => {
-        const existing = map.get(a.agent_id);
-        if (!existing || (a.version || 0) > (existing.version || 0)) map.set(a.agent_id, a);
-      });
-      return Array.from(map.values());
+      try {
+        const data = await invokeRetellFunction<{ agents?: Array<{ agent_id: string; agent_name: string; version?: number }> }>(
+          "retell-list-agents",
+          {},
+          { agencyId: agency?.id, subAccountId: activeSubAccountId },
+        );
+        const agents = data?.agents || [];
+        const map = new Map<string, (typeof agents)[0]>();
+        agents.forEach((a) => {
+          const existing = map.get(a.agent_id);
+          if (!existing || (a.version || 0) > (existing.version || 0)) map.set(a.agent_id, a);
+        });
+        return Array.from(map.values());
+      } catch {
+        return [];
+      }
     },
   });
 
@@ -108,11 +121,12 @@ const Campaigns = () => {
 
   const save = useMutation({
     mutationFn: async () => {
-      const payload: any = {
+      const payload: Record<string, unknown> = {
         name,
         status,
         list_id: listId || null,
         script_id: scriptId || null,
+        agent_id: agentId && agentId !== "_none" ? agentId : null,
         schedule_days: scheduleDays,
         schedule_start_time: startTime,
         schedule_end_time: endTime,
@@ -124,7 +138,9 @@ const Campaigns = () => {
         if (listId && listId !== editing.list_id) await syncCampaignLeads(editing.id, listId);
       } else {
         payload.user_id = user!.id;
-        const { data, error } = await supabase.from("campaigns").insert(payload).select().single();
+        if (activeSubAccountId) payload.sub_account_id = activeSubAccountId;
+        if (agency?.id) payload.agency_id = agency.id;
+        const { data, error } = await supabase.from("campaigns").insert(payload as any).select().single();
         if (error) throw error;
         if (listId && data) await syncCampaignLeads(data.id, listId);
       }
@@ -159,6 +175,22 @@ const Campaigns = () => {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["campaigns"] }),
   });
 
+  const runCampaign = useMutation({
+    mutationFn: async (campaignId: string) => {
+      return await invokeRetellFunction<{ called_count: number; failed_count: number }>(
+        "run-campaign",
+        { campaign_id: campaignId },
+        { agencyId: agency?.id, subAccountId: activeSubAccountId },
+      );
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ["campaigns"] });
+      qc.invalidateQueries({ queryKey: ["campaign-leads"] });
+      toast.success(`Server-side run: ${data.called_count} called, ${data.failed_count} failed`);
+    },
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Failed to run campaign"),
+  });
+
   const closeDialog = () => {
     setOpen(false);
     setEditing(null);
@@ -179,7 +211,7 @@ const Campaigns = () => {
     setStatus(c.status);
     setListId(c.list_id || "");
     setScriptId(c.script_id || "");
-    setAgentId("");
+    setAgentId(c.agent_id || "");
     setScheduleDays(c.schedule_days || ["Mon", "Tue", "Wed", "Thu", "Fri"]);
     setStartTime(c.schedule_start_time || "09:00");
     setEndTime(c.schedule_end_time || "17:00");
@@ -204,6 +236,16 @@ const Campaigns = () => {
   const totalLeads = enriched.reduce((s, c) => s + c.totalLeads, 0);
   const totalConverted = enriched.reduce((s, c) => s + c.converted, 0);
   const overallConv = totalLeads > 0 ? ((totalConverted / totalLeads) * 100).toFixed(1) : "0";
+
+  if (isError) return (
+    <DashboardLayout title="Campaigns" subtitle="Manage calling campaigns">
+      <div className="flex flex-col items-center justify-center p-12 gap-4">
+        <AlertCircle className="h-8 w-8 text-destructive" />
+        <p className="text-muted-foreground">Failed to load data. Please try again.</p>
+        <Button variant="outline" onClick={() => refetch()}>Retry</Button>
+      </div>
+    </DashboardLayout>
+  );
 
   return (
     <DashboardLayout title="Campaigns" subtitle="Manage calling campaigns" actions={
@@ -230,6 +272,7 @@ const Campaigns = () => {
                       <TableCell><div className="flex items-center gap-2"><Progress value={c.progress} className="w-20 h-2" /><span className="text-xs text-muted-foreground">{c.progress}%</span></div></TableCell>
                       <TableCell>
                         <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+                          <Button variant="outline" size="sm" onClick={() => runCampaign.mutate(c.id)}>Run Server-Side</Button>
                           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => toggleStatus.mutate(c)}>{c.status === "Active" ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</Button>
                           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(c)}><Pencil className="h-4 w-4" /></Button>
                           <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => del.mutate(c.id)}><Trash2 className="h-4 w-4" /></Button>

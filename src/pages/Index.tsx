@@ -318,19 +318,20 @@ const Index = () => {
   }, [selectedLeadIds, executeDelete]);
 
   const handleSelectAll = useCallback(() => {
+    if (filteredLeads.length === 0) return;
     if (selectedLeadIds.size === filteredLeads.length) {
       setSelectedLeadIds(new Set());
     } else {
-      setSelectedLeadIds(new Set(filteredLeads.map(l => l.id)));
+      setSelectedLeadIds(new Set(filteredLeads.map((l) => l.id)));
     }
   }, [filteredLeads, selectedLeadIds]);
 
   const headerActions = (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 overflow-x-auto">
       <Button
         variant={autoDialer.status.isDialing ? "destructive" : "default"}
         size="sm"
-        className="gap-1.5"
+        className="gap-1 text-xs h-8 px-2.5 shrink-0 font-medium"
         onClick={() => {
           if (autoDialer.status.isDialing) {
             autoDialer.stopDialing();
@@ -341,47 +342,46 @@ const Index = () => {
       >
         {autoDialer.status.isDialing ? (
           <>
-            <span className="h-2.5 w-2.5 rounded-full bg-primary-foreground animate-pulse" />
-            Stop ({autoDialer.status.callsCompleted}/{autoDialer.status.totalLeads})
+            <span className="h-2 w-2 rounded-full bg-primary-foreground animate-pulse" />
+            <span className="truncate">Stop</span>
           </>
         ) : (
           <>
-            <Phone className="h-4 w-4" />
-            Start Calling
+            <Phone className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Start Calling</span>
           </>
         )}
       </Button>
       {importListId ? (
         <CsvImport listId={importListId} onComplete={() => { refreshListMembers(); setImportListId(""); }} />
       ) : (
-        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setImportPickerOpen(true)}>
-          <Upload className="h-4 w-4" />
-          Import CSV
+        <Button variant="outline" size="sm" className="gap-1 text-xs h-8 px-2 shrink-0 border-border/80" onClick={() => setImportPickerOpen(true)}>
+          <Upload className="h-3.5 w-3.5 shrink-0" />
+          <span className="hidden sm:inline">Import</span>
         </Button>
       )}
-      <Button variant="outline" size="sm" className="gap-1.5" onClick={exportCsv}>
-        <Download className="h-4 w-4" />
-        Export CSV
+      <Button variant="outline" size="sm" className="gap-1 text-xs h-8 px-2 shrink-0 border-border/80" onClick={exportCsv}>
+        <Download className="h-3.5 w-3.5 shrink-0" />
+        <span className="hidden sm:inline">Export</span>
       </Button>
-      <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setShowAI(!showAI)}>
-        <Sparkles className="h-4 w-4" />
-        {showAI ? "Hide AI" : "AI Assistant"}
+      <Button variant="outline" size="sm" className="gap-1 text-xs h-8 px-2 shrink-0 border-border/80" onClick={() => setShowAI(!showAI)}>
+        <Sparkles className="h-3.5 w-3.5 shrink-0" />
+        <span className="hidden md:inline">{showAI ? "Hide AI" : "AI"}</span>
       </Button>
       {selectedLeadIds.size > 0 ? (
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setSelectedLeadIds(new Set())}>
-            <X className="h-4 w-4" />
-            Deselect All
+        <div className="flex items-center gap-1 shrink-0">
+          <Button variant="outline" size="sm" className="h-8 px-2 text-xs" onClick={() => setSelectedLeadIds(new Set())}>
+            <X className="h-3.5 w-3.5" />
           </Button>
-          <Button variant="destructive" size="sm" className="gap-1.5" onClick={() => setShowDeleteAllConfirm(true)}>
-            <Trash2 className="h-4 w-4" />
-            Delete ({selectedLeadIds.size})
+          <Button variant="destructive" size="sm" className="h-8 px-2.5 text-xs gap-1" onClick={() => setShowDeleteAllConfirm(true)}>
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>({selectedLeadIds.size})</span>
           </Button>
         </div>
       ) : filteredLeads.length > 0 ? (
-        <Button variant="outline" size="sm" className="gap-1.5" onClick={handleSelectAll}>
-          <Checkbox checked={false} className="pointer-events-none" />
-          Select All
+        <Button variant="outline" size="sm" className="gap-1 text-xs h-8 px-2 shrink-0 border-border/80" onClick={handleSelectAll}>
+          <Checkbox checked={false} className="pointer-events-none h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Select</span>
         </Button>
       ) : null}
     </div>
@@ -484,6 +484,8 @@ const Index = () => {
           <LeadsTable
             leads={filteredLeads}
             isLoading={loading}
+            selectedIds={selectedLeadIds}
+            onSelectedIdsChange={setSelectedLeadIds}
             leadListMap={leadListMap}
             availableLists={availableLists}
             onAssignToList={assignToList}

@@ -6,9 +6,11 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
-import { SubAccountProvider } from "@/hooks/useSubAccount";
+import { SubAccountProvider, useSubAccount } from "@/hooks/useSubAccount";
+import { useAdmin } from "@/hooks/useAdmin";
 import { BrandingProvider } from "@/hooks/useBranding";
 import { AdminRoute } from "@/components/AdminRoute";
+import { AgencyRoute } from "@/components/AgencyRoute";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import OfflineBanner from "@/components/OfflineBanner";
 import GlobalListeners from "@/components/GlobalListeners";
@@ -58,6 +60,7 @@ const RetellDashboard = lazy(() => import("./pages/RetellDashboard"));
 const BookingPage = lazy(() => import("./pages/BookingPage"));
 const AgencyDashboard = lazy(() => import("./pages/AgencyDashboard"));
 const SubAccountsList = lazy(() => import("./pages/SubAccountsList"));
+const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
 const SubAccountDetail = lazy(() => import("./pages/SubAccountDetail"));
 const CallQueue = lazy(() => import("./pages/CallQueue"));
 const ActiveCalls = lazy(() => import("./pages/ActiveCalls"));
@@ -68,6 +71,8 @@ const MissedCalls = lazy(() => import("./pages/MissedCalls"));
 const RingGroups = lazy(() => import("./pages/RingGroups"));
 const AgentAvailability = lazy(() => import("./pages/AgentAvailability"));
 const ConversationIntelligence = lazy(() => import("./pages/ConversationIntelligence"));
+const ChatbotAgent = lazy(() => import("./pages/ChatbotAgent"));
+const OrganizationSettings = lazy(() => import("./pages/OrganizationSettings"));
 
 // Lazy-loaded non-critical global components
 const CommandPalette = lazy(() => import("@/components/CommandPalette"));
@@ -90,6 +95,22 @@ const queryClient = new QueryClient({
 const PageFallback = () => <LoadingSplash />;
 
 
+const TenantSuspendedScreen = ({ reason, onSignOut }: { reason: string; onSignOut: () => void }) => (
+  <div className="min-h-screen flex items-center justify-center bg-background p-6">
+    <div className="max-w-md w-full rounded-xl border border-destructive/40 bg-card p-6 text-center space-y-4 shadow-lg">
+      <div className="mx-auto h-12 w-12 rounded-full bg-destructive/10 flex items-center justify-center text-destructive font-bold text-lg">!</div>
+      <h1 className="text-xl font-bold font-display">Account Suspended</h1>
+      <p className="text-sm text-muted-foreground">{reason}</p>
+      <button
+        onClick={onSignOut}
+        className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+      >
+        Sign Out
+      </button>
+    </div>
+  </div>
+);
+
 const AuthRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
   if (loading) return null;
@@ -98,9 +119,34 @@ const AuthRoute = ({ children }: { children: React.ReactNode }) => {
 };
 
 const ProtectedShell = () => {
-  const { user, loading } = useAuth();
-  if (loading) return <PageFallback />;
+  const { user, loading: authLoading, signOut } = useAuth();
+  const { isAdmin, loading: adminLoading } = useAdmin();
+  const { agency, activeSubAccountId, isTenantSuspended, tenantSuspensionReason, loading: subLoading } = useSubAccount();
+
+  if (authLoading || adminLoading || subLoading) return <PageFallback />;
   if (!user) return <Navigate to="/auth" replace />;
+
+  // 1. Super Admins should strictly land on and stay in /admin
+  if (isAdmin) {
+    return <Navigate to="/admin" replace />;
+  }
+
+  // 2. Block suspended / soft-deleted agency or operator accounts
+  if (isTenantSuspended) {
+    return (
+      <TenantSuspendedScreen
+        reason={tenantSuspensionReason || "Your account access has been suspended. Please contact your administrator."}
+        onSignOut={signOut}
+      />
+    );
+  }
+
+  // 3. Agency Owners with no active sub-account context must go to /agency dashboard
+  const isAgencyOwner = !!agency && agency.owner_user_id === user.id;
+  if (isAgencyOwner && !activeSubAccountId) {
+    return <Navigate to="/agency" replace />;
+  }
+
   return (
     <DashboardShell>
       <Suspense fallback={<PageFallback />}>
@@ -110,12 +156,40 @@ const ProtectedShell = () => {
   );
 };
 
+const AgencyShell = () => {
+  const { user, loading, signOut } = useAuth();
+  const { isAdmin, loading: adminLoading } = useAdmin();
+  const { agency, isTenantSuspended, tenantSuspensionReason, loading: subLoading } = useSubAccount();
+
+  if (loading || adminLoading || subLoading) return <PageFallback />;
+  if (!user) return <Navigate to="/auth" replace />;
+
+  if (!isAdmin && agency && isTenantSuspended) {
+    return (
+      <TenantSuspendedScreen
+        reason={tenantSuspensionReason || "This agency has been suspended or deactivated."}
+        onSignOut={signOut}
+      />
+    );
+  }
+
+  return (
+    <DashboardShell context="agency">
+      <AgencyRoute>
+        <Suspense fallback={<PageFallback />}>
+          <Outlet />
+        </Suspense>
+      </AgencyRoute>
+    </DashboardShell>
+  );
+};
+
 const AdminShell = () => {
   const { user, loading } = useAuth();
   if (loading) return <PageFallback />;
   if (!user) return <Navigate to="/auth" replace />;
   return (
-    <DashboardShell>
+    <DashboardShell context="admin">
       <AdminRoute>
         <Suspense fallback={<PageFallback />}>
           <Outlet />
@@ -143,9 +217,11 @@ const App = () => (
               <CommandPalette />
               <OnboardingWizard />
             </Suspense>
-            <Suspense fallback={<PageFallback />}>
-              <Routes>
+            <ErrorBoundary>
+              <Suspense fallback={<PageFallback />}>
+                <Routes>
                 <Route path="/auth" element={<AuthRoute><Auth /></AuthRoute>} />
+                <Route path="/accept-invite" element={<AcceptInvite />} />
                 <Route path="/verify-email" element={<VerifyEmail />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
@@ -179,6 +255,7 @@ const App = () => (
                   <Route path="/calendar" element={<CalendarPage />} />
                   <Route path="/follow-ups" element={<FollowUps />} />
                   <Route path="/retell" element={<RetellDashboard />} />
+                  <Route path="/chatbot-agent" element={<ChatbotAgent />} />
                   <Route path="/workflows" element={<Workflows />} />
                   <Route path="/triggers" element={<Triggers />} />
                   <Route path="/training" element={<Training />} />
@@ -188,6 +265,11 @@ const App = () => (
                   <Route path="/conversions" element={<ConversionTracking />} />
                   <Route path="/conversation-intelligence" element={<ConversationIntelligence />} />
                   <Route path="/settings" element={<Settings />} />
+                  <Route path="/organization-settings" element={<OrganizationSettings />} />
+                </Route>
+
+                {/* Agency routes share a single DashboardShell with agency guard */}
+                <Route element={<AgencyShell />}>
                   <Route path="/agency" element={<AgencyDashboard />} />
                   <Route path="/agency/accounts" element={<SubAccountsList />} />
                   <Route path="/agency/accounts/:id" element={<SubAccountDetail />} />
@@ -207,6 +289,7 @@ const App = () => (
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
+            </ErrorBoundary>
           </BrowserRouter>
         </TooltipProvider>
         </BrandingProvider>

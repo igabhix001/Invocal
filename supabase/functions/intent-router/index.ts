@@ -13,7 +13,7 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    const { type, transcript, call_id, lead_context } = await req.json();
+    const { type, transcript, call_id, lead_context, intent: bodyIntent } = await req.json();
 
     if (type === "classify_intent") {
       // Classify the intent from initial conversation or lead context
@@ -186,7 +186,7 @@ serve(async (req) => {
       const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
       const supabase = createClient(supabaseUrl, supabaseKey);
 
-      const { intent } = await req.json().catch(() => ({ intent: "general_inquiry" }));
+      const intent = bodyIntent || "general_inquiry";
 
       const { data: scripts } = await supabase
         .from("call_scripts")

@@ -15,7 +15,8 @@ import {
 } from "@/components/ui/select";
 import { Bot, RefreshCw, Loader2, Globe, Volume2, Pencil, CheckCircle2, FileText } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { useSubAccount } from "@/hooks/useSubAccount";
+import { invokeRetellFunction } from "@/lib/retellClient";
 import { toast } from "sonner";
 
 type RetellAgent = {
@@ -41,6 +42,7 @@ const AMBIENT_SOUNDS = ["none", "coffee-shop", "convention-hall", "summer-outdoo
 
 const AgentsTab = () => {
   const queryClient = useQueryClient();
+  const { agency, activeSubAccountId } = useSubAccount();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editTab, setEditTab] = useState("settings");
@@ -60,14 +62,14 @@ const AgentsTab = () => {
   });
 
   const { data: rawAgents, isLoading, refetch, isRefetching } = useQuery({
-    queryKey: ["retell-live-agents"],
+    queryKey: ["retell-live-agents", agency?.id, activeSubAccountId],
     queryFn: async () => {
-      const { data, error } = await supabase.functions.invoke("retell-list-agents", {
-        body: {},
-      });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(data.error);
-      return (data?.agents || []) as RetellAgent[];
+      const data = await invokeRetellFunction<{ agents?: RetellAgent[] }>(
+        "retell-list-agents",
+        {},
+        { agencyId: agency?.id, subAccountId: activeSubAccountId },
+      );
+      return data?.agents || [];
     },
   });
 
@@ -87,8 +89,9 @@ const AgentsTab = () => {
   const updateMutation = useMutation({
     mutationFn: async () => {
       if (!selectedId) return;
-      const { data, error } = await supabase.functions.invoke("retell-list-agents", {
-        body: {
+      return await invokeRetellFunction(
+        "retell-list-agents",
+        {
           action: "update",
           agent_id: selectedId,
           updates: {
@@ -100,10 +103,8 @@ const AgentsTab = () => {
             end_call_after_silence_ms: editForm.end_call_after_silence_ms,
           },
         },
-      });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(typeof data.error === 'string' ? data.error : JSON.stringify(data.details));
-      return data;
+        { agencyId: agency?.id, subAccountId: activeSubAccountId },
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["retell-live-agents"] });
@@ -116,8 +117,9 @@ const AgentsTab = () => {
   const updatePromptMutation = useMutation({
     mutationFn: async () => {
       if (!promptForm.llm_id) throw new Error("No LLM linked to this agent");
-      const { data, error } = await supabase.functions.invoke("retell-list-agents", {
-        body: {
+      return await invokeRetellFunction(
+        "retell-list-agents",
+        {
           action: "update-llm",
           llm_id: promptForm.llm_id,
           llm_updates: {
@@ -125,10 +127,8 @@ const AgentsTab = () => {
             begin_message: promptForm.begin_message || null,
           },
         },
-      });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(typeof data.error === 'string' ? data.error : JSON.stringify(data.details));
-      return data;
+        { agencyId: agency?.id, subAccountId: activeSubAccountId },
+      );
     },
     onSuccess: () => {
       toast.success("Script / prompt updated in Retell AI");
@@ -140,10 +140,11 @@ const AgentsTab = () => {
   const fetchLlmPrompt = async (llmId: string) => {
     setLoadingPrompt(true);
     try {
-      const { data, error } = await supabase.functions.invoke("retell-list-agents", {
-        body: { action: "get-llm", llm_id: llmId },
-      });
-      if (error) throw error;
+      const data = await invokeRetellFunction<{ llm?: { general_prompt?: string; begin_message?: string } }>(
+        "retell-list-agents",
+        { action: "get-llm", llm_id: llmId },
+        { agencyId: agency?.id, subAccountId: activeSubAccountId },
+      );
       const llm = data?.llm;
       setPromptForm({
         llm_id: llmId,

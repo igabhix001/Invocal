@@ -1,5 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useSubAccount } from "@/hooks/useSubAccount";
+import { invokeRetellFunction } from "@/lib/retellClient";
 import type { Lead } from "@/components/LeadsTable";
 import { toast } from "sonner";
 
@@ -21,6 +23,7 @@ export interface DialerStatus {
 export const useAutoDialer = (
   onLeadStatusUpdate?: (leadId: string, field: string, value: string) => void,
 ) => {
+  const { agency, activeSubAccountId } = useSubAccount();
   const [status, setStatus] = useState<DialerStatus>({
     isDialing: false,
     currentIndex: 0,
@@ -71,24 +74,23 @@ export const useAutoDialer = (
     return false;
   };
 
-  const dialLead = async (lead: Lead): Promise<{ success: boolean; callId?: string }> => {
+  const dialLead = async (lead: Lead): Promise<{ success: boolean; callId?: string; balanceError?: boolean }> => {
     if (!lead.phone) return { success: false };
 
     try {
-      const { data, error } = await supabase.functions.invoke("retell-call", {
-        body: {
+      onLeadStatusUpdate?.(lead.id, "status", "Calling");
+
+      const data = await invokeRetellFunction<{ call?: { call_id?: string } }>(
+        "retell-call",
+        {
           phone_number: lead.phone,
           metadata: {
             lead_id: lead.id,
             lead_name: `${lead.firstName} ${lead.lastName}`.trim(),
           },
         },
-      });
-
-      if (error || data?.error) {
-        console.error("Call failed for", lead.phone, error || data?.error);
-        return { success: false };
-      }
+        { agencyId: agency?.id, subAccountId: activeSubAccountId },
+      );
 
       const call = data?.call;
       if (call) {
@@ -101,32 +103,72 @@ export const useAutoDialer = (
           sentiment_score: null,
           retell_call_id: call.call_id || null,
           call_status: "initiated",
-        });
-
-        onLeadStatusUpdate?.(lead.id, "status", "Called");
+          ...(activeSubAccountId ? { sub_account_id: activeSubAccountId } : {}),
+          ...(agency?.id ? { agency_id: agency.id } : {}),
+        } as any);
       }
 
       return { success: true, callId: call?.call_id };
-    } catch (err) {
-      console.error("Dial error:", err);
+    } catch (err: unknown) {
+      const errObj = err as Error & { code?: string };
+      console.error("Dial error:", errObj.message);
+      if (errObj.code === "DNC_BLOCKED") {
+        onLeadStatusUpdate?.(lead.id, "status", "Do Not Call");
+        toast.warning(`${lead.firstName || lead.phone} — blocked (DNC list).`);
+      } else if (errObj.code === "RETELL_INSUFFICIENT_BALANCE") {
+        onLeadStatusUpdate?.(lead.id, "status", "Failed");
+        toast.error(errObj.message);
+        abortRef.current = true;
+        return { success: false, balanceError: true };
+      } else {
+        onLeadStatusUpdate?.(lead.id, "status", "Failed");
+        toast.error(errObj.message || "Call failed");
+      }
       return { success: false };
     }
   };
 
   const cancelCall = async (callId: string) => {
     try {
-      await supabase.functions.invoke("retell-cancel-call", {
-        body: { call_id: callId },
-      });
+      await invokeRetellFunction(
+        "retell-cancel-call",
+        { call_id: callId },
+        { agencyId: agency?.id, subAccountId: activeSubAccountId },
+      );
     } catch (err) {
       console.error("Cancel call error:", err);
     }
   };
 
   const startDialing = useCallback(async (leads: Lead[], mode: DialerMode = "sequential", concurrency = 3) => {
+    // ── Prefetch DNC list from DB (server-of-truth, not just status field) ──
+    let dncSet: Set<string> = new Set();
+    try {
+      const { data: dncRows } = await supabase.from('dnc_numbers').select('phone');
+      dncSet = new Set(
+        (dncRows || []).flatMap((r) => [
+          r.phone,
+          r.phone.replace(/\D/g, ''),
+          '+' + r.phone.replace(/\D/g, ''),
+        ])
+      );
+    } catch (e) {
+      console.warn('[useAutoDialer] Could not load DNC list, proceeding without:', e);
+    }
+    const isDNC = (phone: string) =>
+      dncSet.has(phone) ||
+      dncSet.has(phone.replace(/\D/g, '')) ||
+      dncSet.has('+' + phone.replace(/\D/g, ''));
+
     const callable = leads.filter(
-      (l) => l.phone && l.consent && l.status !== "Called" && l.status !== "Do Not Call"
+      (l) => l.phone && l.consent && l.status !== 'Called' && l.status !== 'Do Not Call' && !isDNC(l.phone)
     );
+    const dncSkipped = leads.filter(
+      (l) => l.phone && l.consent && l.status !== 'Called' && isDNC(l.phone)
+    ).length;
+    if (dncSkipped > 0) {
+      toast.warning(`${dncSkipped} contact(s) skipped — on the DNC list.`);
+    }
 
     if (callable.length === 0) {
       toast.info("No callable contacts in current view. Check filters, consent, and status.");

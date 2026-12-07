@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useLeads } from "@/hooks/useLeads";
 import { useCalls } from "@/hooks/useCalls";
+import { useSubAccount } from "@/hooks/useSubAccount";
+import { invokeRetellFunction } from "@/lib/retellClient";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -52,6 +54,7 @@ const CampaignDetail = () => {
   const qc = useQueryClient();
   const { leads, updateLead, updateLeadLocal } = useLeads();
   const { addCall } = useCalls();
+  const { agency, activeSubAccountId } = useSubAccount();
   const { visible: visibleCols, setVisible: setVisibleCols, isVisible } = useColumnVisibility(CAMPAIGN_COLUMNS);
 
   const [isCalling, setIsCalling] = useState(false);
@@ -108,25 +111,34 @@ const CampaignDetail = () => {
   const makeOutboundCall = useCallback(async (lead: any) => {
     try {
       setCallStatus(`Calling ${lead.firstName} at ${lead.phone}...`);
-      const { data, error } = await supabase.functions.invoke("retell-call", {
-        body: {
+      const data = await invokeRetellFunction<{ success?: boolean; call?: { transcript?: string; duration_seconds?: number; recording_url?: string } }>(
+        "retell-call",
+        {
           phone_number: lead.phone,
-          metadata: { lead_id: lead.id, first_name: lead.firstName, last_name: lead.lastName, phone: lead.phone, reason: lead.reason },
+          agent_id: campaign?.agent_id || undefined,
+          metadata: {
+            lead_id: lead.id,
+            campaign_id: id,
+            first_name: lead.firstName,
+            last_name: lead.lastName,
+            phone: lead.phone,
+            reason: lead.reason,
+          },
         },
-      });
-      if (error || !data?.success) {
-        toast.error(`Failed: ${lead.firstName} — ${data?.error || error?.message || "Failed"}`);
-        setCallStatus("");
-        return null;
-      }
-      const call = data.call;
+        {
+          agencyId: agency?.id || campaign?.agency_id,
+          subAccountId: activeSubAccountId || campaign?.sub_account_id,
+        },
+      );
+      const call = data.call || {};
       setCallStatus("");
       return { transcript: call.transcript || "", durationSeconds: call.duration_seconds || 0, recordingUrl: call.recording_url || "" };
-    } catch {
+    } catch (e: unknown) {
+      toast.error(`Failed: ${lead.firstName} — ${e instanceof Error ? e.message : "Failed"}`);
       setCallStatus("");
       return null;
     }
-  }, []);
+  }, [agency?.id, activeSubAccountId, campaign?.agent_id, campaign?.agency_id, campaign?.sub_account_id, id]);
 
   const calcIntervalMs = () => {
     if (!campaign) return 1500;
@@ -145,9 +157,71 @@ const CampaignDetail = () => {
       stopRef.current = true;
       return;
     }
-    const waitingLeads = queueLeads.filter((l) => !calledIds.has(l.id) && l.status === "Waiting" && l.consent);
+
+    // ── 1. Schedule Window Enforcement ─────────────────────────────────────────
+    if (campaign?.schedule_days && (campaign.schedule_days as string[]).length > 0) {
+      const now = new Date();
+      const dayName = now.toLocaleDateString('en-US', { weekday: 'long' });
+      const scheduledDays = campaign.schedule_days as string[];
+      if (!scheduledDays.includes(dayName)) {
+        toast.error(`Campaign is not scheduled for ${dayName}. Allowed days: ${scheduledDays.join(', ')}.`);
+        return;
+      }
+    }
+    if (campaign?.schedule_start_time && campaign?.schedule_end_time) {
+      const now = new Date();
+      const currentTime = now.toTimeString().slice(0, 5); // "HH:MM"
+      if (currentTime < campaign.schedule_start_time || currentTime > campaign.schedule_end_time) {
+        toast.error(`Outside calling hours. Allowed: ${campaign.schedule_start_time} – ${campaign.schedule_end_time}.`);
+        return;
+      }
+    }
+    // ────────────────────────────────────────────────────────────────────────────
+
+    // ── 2. Daily Call Limit Enforcement ─────────────────────────────────────────
+    const dailyLimit = campaign?.daily_call_limit ?? 0;
+    let callsMadeToday = 0;
+    if (dailyLimit > 0) {
+      const today = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
+      const { count } = await supabase
+        .from('calls')
+        .select('id', { count: 'exact', head: true })
+        .gte('created_at', `${today}T00:00:00.000Z`)
+        .lte('created_at', `${today}T23:59:59.999Z`);
+      callsMadeToday = count ?? 0;
+      if (callsMadeToday >= dailyLimit) {
+        toast.error(`Daily call limit of ${dailyLimit} reached (${callsMadeToday} calls made today).`);
+        return;
+      }
+    }
+    // ────────────────────────────────────────────────────────────────────────────
+
+    // ── 3. DNC Prefetch ──────────────────────────────────────────────────────────
+    const { data: dncRows } = await supabase.from('dnc_numbers').select('phone');
+    const dncSet = new Set(
+      (dncRows || []).flatMap((r) => [
+        r.phone,
+        r.phone.replace(/\D/g, ''),
+        '+' + r.phone.replace(/\D/g, ''),
+      ])
+    );
+    const isDNC = (phone: string) =>
+      dncSet.has(phone) ||
+      dncSet.has(phone.replace(/\D/g, '')) ||
+      dncSet.has('+' + phone.replace(/\D/g, ''));
+    // ────────────────────────────────────────────────────────────────────────────
+
+    const waitingLeads = queueLeads.filter(
+      (l) => !calledIds.has(l.id) && l.status === 'Waiting' && l.consent && !isDNC(l.phone || '')
+    );
+    const dncSkipped = queueLeads.filter(
+      (l) => !calledIds.has(l.id) && l.status === 'Waiting' && l.consent && isDNC(l.phone || '')
+    ).length;
+    if (dncSkipped > 0) {
+      toast.warning(`${dncSkipped} lead(s) skipped — numbers are on the DNC list.`);
+    }
     if (waitingLeads.length === 0) {
-      toast.info("No consented leads waiting in this campaign.");
+      toast.info('No consented, non-DNC leads waiting in this campaign.');
       return;
     }
 
@@ -155,27 +229,63 @@ const CampaignDetail = () => {
     setIsCalling(true);
     const interval = calcIntervalMs();
     toast.success(`Starting calls — ${waitingLeads.length} leads, ~${Math.round(interval / 1000)}s between calls.`);
+    let dialedToday = callsMadeToday;
 
     for (const lead of waitingLeads) {
-      if (stopRef.current) { toast.info("Calling stopped."); break; }
-      updateLeadLocal(lead.id, { status: "Calling..." });
+      if (stopRef.current) { toast.info('Calling stopped.'); break; }
+
+      // ── Daily limit mid-campaign check ─────────────────────────────────────
+      if (dailyLimit > 0 && dialedToday >= dailyLimit) {
+        toast.warning(`Daily limit of ${dailyLimit} calls reached. Stopping campaign.`);
+        break;
+      }
+      // ── Re-check schedule window mid-campaign ─────────────────────────────
+      if (campaign?.schedule_end_time) {
+        const currentTime = new Date().toTimeString().slice(0, 5);
+        if (currentTime > campaign.schedule_end_time) {
+          toast.warning('Calling hours ended. Stopping campaign.');
+          break;
+        }
+      }
+
+      // ── Atomic lead lock: only proceed if we can claim 'Waiting' status ────
+      const { count: lockCount } = await supabase
+        .from('campaign_leads')
+        .update({ called: true })
+        .eq('campaign_id', id!)
+        .eq('lead_id', lead.id)
+        .eq('called', false) // only claim if not already taken by another session
+        .select('lead_id', { count: 'exact', head: true });
+      if ((lockCount ?? 0) === 0) {
+        // Another session already claimed this lead — skip silently
+        continue;
+      }
+
+      updateLeadLocal(lead.id, { status: 'Calling...' });
       const result = await makeOutboundCall(lead);
       if (result) {
-        await updateLead(lead.id, "status", "Called");
+        await updateLead(lead.id, 'status', 'Called');
         await addCall(lead.id, result.transcript, result.durationSeconds, result.recordingUrl);
-        await supabase.from("campaign_leads").update({ called: true }).eq("campaign_id", id!).eq("lead_id", lead.id);
         toast.success(`✅ Finished call with ${lead.firstName}`);
+        dialedToday++;
       } else {
-        await updateLead(lead.id, "status", "Failed");
+        await updateLead(lead.id, 'status', 'Failed');
+        // Unlock so it can be retried if needed
+        await supabase
+          .from('campaign_leads')
+          .update({ called: false })
+          .eq('campaign_id', id!)
+          .eq('lead_id', lead.id);
       }
       if (stopRef.current) break;
       await sleep(interval);
     }
     setIsCalling(false);
-    setCallStatus("");
-    qc.invalidateQueries({ queryKey: ["campaign-leads", id] });
-    if (!stopRef.current) toast.success("All campaign leads called!");
+    setCallStatus('');
+    qc.invalidateQueries({ queryKey: ['campaign-leads', id] });
+    if (!stopRef.current) toast.success('All campaign leads called!');
   }, [isCalling, queueLeads, calledIds, campaign, id, updateLead, updateLeadLocal, addCall, makeOutboundCall, qc]);
+
 
   if (isLoading) {
     return (

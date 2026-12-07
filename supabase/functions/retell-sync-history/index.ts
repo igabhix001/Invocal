@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { authenticateCaller, resolveRetellContext } from "../_shared/retell.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,30 +15,46 @@ serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const retellApiKey = Deno.env.get('RETELL_API_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    // Get the authenticated user from the JWT
-    const authHeader = req.headers.get('authorization');
-    let userId: string | null = null;
-    if (authHeader) {
-      const token = authHeader.replace('Bearer ', '');
-      const { data: { user } } = await supabase.auth.getUser(token);
-      userId = user?.id || null;
-    }
-
-    if (!userId) {
+    const caller = await authenticateCaller(req, supabase);
+    if (!caller || !caller.userId) {
       return new Response(
         JSON.stringify({ error: 'Authentication required' }),
         { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    // Build a phone→lead lookup from existing leads
-    const { data: leads } = await supabase
+    const reqBody = await req.json().catch(() => ({}));
+    const retellCtx = await resolveRetellContext(supabase, {
+      userId: caller.userId,
+      isServiceRole: caller.isServiceRole,
+      agencyId: reqBody?.agency_id || null,
+      subAccountId: reqBody?.sub_account_id || null,
+    });
+
+    if (!retellCtx.ok) {
+      return new Response(
+        JSON.stringify({ error: retellCtx.error, code: retellCtx.code }),
+        { status: retellCtx.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const retellApiKey = retellCtx.retellApiKey;
+    const userId = caller.userId;
+
+    // Build a phone→lead lookup from existing tenant leads
+    let leadsQuery = supabase
       .from('leads')
-      .select('id, phone, direct_phone_2')
-      .eq('user_id', userId);
+      .select('id, phone, direct_phone_2');
+    if (retellCtx.subAccountId) {
+      leadsQuery = leadsQuery.eq('sub_account_id', retellCtx.subAccountId);
+    } else if (retellCtx.agencyId) {
+      leadsQuery = leadsQuery.eq('agency_id', retellCtx.agencyId);
+    } else {
+      leadsQuery = leadsQuery.eq('user_id', userId);
+    }
+    const { data: leads } = await leadsQuery;
 
     const phoneToLeadId: Record<string, string> = {};
     for (const lead of leads || []) {
@@ -115,6 +132,40 @@ serve(async (req) => {
 
         if (existing) {
           totalSkipped++;
+          
+          // Still update lead status for existing calls if they're completed
+          const leadId = findLeadByPhone(call.from_number, call.to_number);
+          if (leadId && call.call_status === 'ended') {
+            const durationMs = call.end_timestamp && call.start_timestamp
+              ? call.end_timestamp - call.start_timestamp
+              : 0;
+            const durationSeconds = Math.round(durationMs / 1000)
+              || (call.duration_ms ? Math.round(call.duration_ms / 1000) : 0);
+            
+            const disconnectReason = call.disconnection_reason || '';
+            const answeredByMachine =
+              call.answering_machine_detected === true ||
+              disconnectReason === 'voicemail_reached' ||
+              disconnectReason === 'answering_machine_detected';
+            
+            const leadUpdate: Record<string, any> = {
+              status: answeredByMachine ? 'Voicemail' : 'Called',
+              reached: answeredByMachine ? 'false' : (durationSeconds > 5 ? 'true' : 'false'),
+            };
+
+            if (!answeredByMachine && durationSeconds > 30) {
+              leadUpdate.status = 'Contacted';
+            }
+
+            if (call.call_analysis?.custom_analysis_data?.booked === true ||
+                call.call_analysis?.call_summary?.toLowerCase().includes('orientation booked') ||
+                call.call_analysis?.call_summary?.toLowerCase().includes('appointment booked')) {
+              leadUpdate.status = 'Booked';
+            }
+
+            await supabase.from('leads').update(leadUpdate).eq('id', leadId);
+          }
+          
           continue;
         }
 
@@ -244,6 +295,28 @@ serve(async (req) => {
           console.error(`Failed to insert call ${retellCallId}:`, insertError.message);
         } else {
           totalSynced++;
+          
+          // Update lead status based on call outcome
+          if (leadId && callStatus === 'ended') {
+            const leadUpdate: Record<string, any> = {
+              status: answeredByMachine ? 'Voicemail' : 'Called',
+              reached: answeredByMachine ? 'false' : (durationSeconds > 5 ? 'true' : 'false'),
+            };
+
+            // If call was successful and long enough, mark as Contacted
+            if (!answeredByMachine && durationSeconds > 30) {
+              leadUpdate.status = 'Contacted';
+            }
+
+            // If booking was detected in call analysis
+            if (call.call_analysis?.custom_analysis_data?.booked === true ||
+                call.call_analysis?.call_summary?.toLowerCase().includes('orientation booked') ||
+                call.call_analysis?.call_summary?.toLowerCase().includes('appointment booked')) {
+              leadUpdate.status = 'Booked';
+            }
+
+            await supabase.from('leads').update(leadUpdate).eq('id', leadId);
+          }
         }
       }
 

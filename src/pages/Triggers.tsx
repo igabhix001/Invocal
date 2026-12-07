@@ -17,7 +17,18 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { formatDistanceToNow, format } from "date-fns";
 
-const events = ["lead.created", "lead.updated", "call.completed", "call.missed", "lead.converted", "lead.interested"];
+const events = [
+  "lead.created", 
+  "lead.updated", 
+  "call.completed", 
+  "call.missed", 
+  "lead.converted", 
+  "lead.interested",
+  "appointment.booked",
+  "appointment.updated",
+  "appointment.cancelled",
+  "appointment.completed"
+];
 const actions = ["Send SMS", "Send Email", "Create Follow-up", "Add Tag", "Move to List", "Notify Team"];
 
 const Triggers = () => {
@@ -28,6 +39,7 @@ const Triggers = () => {
   const [name, setName] = useState("");
   const [event, setEvent] = useState(events[0]);
   const [action, setAction] = useState(actions[0]);
+  const [actionConfig, setActionConfig] = useState<Record<string, any>>({});
   const [testingId, setTestingId] = useState<string | null>(null);
 
   const { data: triggers } = useQuery({
@@ -53,11 +65,12 @@ const Triggers = () => {
 
   const save = useMutation({
     mutationFn: async () => {
+      const payload = { name, event, action, config: actionConfig };
       if (editing) {
-        const { error } = await supabase.from("triggers").update({ name, event, action }).eq("id", editing.id);
+        const { error } = await supabase.from("triggers").update(payload).eq("id", editing.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("triggers").insert({ name, event, action, user_id: user!.id });
+        const { error } = await supabase.from("triggers").insert({ ...payload, user_id: user!.id });
         if (error) throw error;
       }
     },
@@ -91,15 +104,22 @@ const Triggers = () => {
   const testTrigger = async (t: any) => {
     setTestingId(t.id);
     try {
+      // Find a test lead for context
+      const { data: testLead } = await supabase
+        .from("leads")
+        .select("id, phone, email, first_name")
+        .limit(1)
+        .maybeSingle();
+
       const { data, error } = await supabase.functions.invoke("trigger-engine", {
         body: {
           event: t.event,
           data: {
-            lead_id: null,
+            lead_id: testLead?.id || null,
             user_id: user?.id,
-            first_name: "Test",
-            phone: "+10000000000",
-            email: "test@example.com",
+            first_name: testLead?.first_name || "Test",
+            phone: testLead?.phone || "+10000000000",
+            email: testLead?.email || "test@example.com",
           },
         },
       });
@@ -119,6 +139,7 @@ const Triggers = () => {
     setName("");
     setEvent(events[0]);
     setAction(actions[0]);
+    setActionConfig({});
   };
 
   const openEdit = (t: any) => {
@@ -126,6 +147,7 @@ const Triggers = () => {
     setName(t.name);
     setEvent(t.event);
     setAction(t.action);
+    setActionConfig(t.config || {});
     setOpen(true);
   };
 
@@ -312,6 +334,61 @@ const Triggers = () => {
                 <SelectContent>{actions.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent>
               </Select>
             </div>
+
+            {/* Dynamic Action Config Fields */}
+            {action === "Send SMS" && (
+              <div className="space-y-2">
+                <Label>SMS Message</Label>
+                <Textarea
+                  value={actionConfig.message || ""}
+                  onChange={(e) => setActionConfig({ ...actionConfig, message: e.target.value })}
+                  placeholder="Enter SMS text template..."
+                />
+              </div>
+            )}
+
+            {action === "Send Email" && (
+              <>
+                <div className="space-y-2">
+                  <Label>Email Subject</Label>
+                  <Input
+                    value={actionConfig.subject || ""}
+                    onChange={(e) => setActionConfig({ ...actionConfig, subject: e.target.value })}
+                    placeholder="Subject line"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Email Body</Label>
+                  <Textarea
+                    value={actionConfig.body || ""}
+                    onChange={(e) => setActionConfig({ ...actionConfig, body: e.target.value })}
+                    placeholder="Email content..."
+                  />
+                </div>
+              </>
+            )}
+
+            {action === "Add Tag" && (
+              <div className="space-y-2">
+                <Label>Tag Name</Label>
+                <Input
+                  value={actionConfig.tag || ""}
+                  onChange={(e) => setActionConfig({ ...actionConfig, tag: e.target.value })}
+                  placeholder="e.g. FollowUpRequired"
+                />
+              </div>
+            )}
+
+            {action === "Create Follow-up" && (
+              <div className="space-y-2">
+                <Label>Reminder Title</Label>
+                <Input
+                  value={actionConfig.title || ""}
+                  onChange={(e) => setActionConfig({ ...actionConfig, title: e.target.value })}
+                  placeholder="e.g. Call lead back tomorrow"
+                />
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={closeDialog}>Cancel</Button>

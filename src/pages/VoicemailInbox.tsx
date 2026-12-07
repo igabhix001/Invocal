@@ -8,22 +8,27 @@ import AudioWaveformPlayer from "@/components/AudioWaveformPlayer";
 import { Voicemail, Phone, Check, Clock, Inbox } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useSubAccount } from "@/hooks/useSubAccount";
+import { invokeRetellFunction } from "@/lib/retellClient";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
 const VoicemailInbox = () => {
   const queryClient = useQueryClient();
+  const { agency, activeSubAccountId } = useSubAccount();
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const { data: voicemails, isLoading } = useQuery({
-    queryKey: ["voicemail-inbox"],
+    queryKey: ["voicemail-inbox", activeSubAccountId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let q = supabase
         .from("calls")
         .select("*, leads(id, first_name, last_name, phone)")
         .or("answered_by_machine.eq.true,end_reason.ilike.%voicemail%")
         .order("created_at", { ascending: false })
         .limit(200);
+      if (activeSubAccountId) q = q.eq("sub_account_id", activeSubAccountId);
+      const { data, error } = await q;
       if (error) throw error;
       return data || [];
     },
@@ -48,10 +53,10 @@ const VoicemailInbox = () => {
 
   const handleCallback = async (phone: string) => {
     try {
-      await supabase.functions.invoke("retell-call", { body: { phone_number: phone } });
+      await invokeRetellFunction("retell-call", { phone_number: phone }, { agencyId: agency?.id, subAccountId: activeSubAccountId });
       toast.success(`Calling ${phone}...`);
-    } catch {
-      toast.error("Failed to place callback");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to place callback");
     }
   };
 

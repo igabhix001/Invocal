@@ -47,7 +47,7 @@ serve(async (req) => {
           },
           {
             role: "user",
-            content: `Format this email body as HTML:\n\nBrand: ${brand_name || "Black Box Agent"}\nTo: ${to_name || to_email}\nSubject: ${subject}\nSupport Email: ${support_email || ""}\n\n${body}`,
+            content: `Format this email body as HTML:\n\nBrand: ${brand_name || "INVOCAL"}\nTo: ${to_name || to_email}\nSubject: ${subject}\nSupport Email: ${support_email || ""}\n\n${body}`,
           },
         ],
       }),
@@ -97,14 +97,54 @@ serve(async (req) => {
       );
     }
 
-    // For now, return success with the formatted HTML
-    // In production, integrate with a transactional email service
+    // Send email via Resend
+    const resendApiKey = Deno.env.get("RESEND_API_KEY");
+    
+    if (!resendApiKey) {
+      return new Response(
+        JSON.stringify({ 
+          success: false, 
+          error: "RESEND_API_KEY not configured. Add it to your Supabase environment variables.",
+          html: htmlBody 
+        }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const resendRes = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${resendApiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: support_email
+          ? `${brand_name || "INVOCAL"} <${support_email}>`
+          : Deno.env.get("RESEND_FROM_EMAIL") || `${brand_name || "INVOCAL"} <onboarding@resend.dev>`,
+        to: [to_email],
+        subject: subject,
+        html: htmlBody,
+      }),
+    });
+
+    if (!resendRes.ok) {
+      const errorData = await resendRes.json();
+      throw new Error(`Resend API error: ${errorData.message || 'Unknown error'}`);
+    }
+
+    const resendData = await resendRes.json();
+
     return new Response(
-      JSON.stringify({ success: true, html: htmlBody, message: "Email prepared. Connect a transactional email service (e.g., Resend) to send." }),
+      JSON.stringify({ 
+        success: true, 
+        messageId: resendData.id,
+        message: "Email sent successfully via Resend" 
+      }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
-  } catch (e) {
-    return new Response(JSON.stringify({ error: e.message }), {
+  } catch (e: any) {
+    console.error('Error in send-email:', e);
+    return new Response(JSON.stringify({ error: e.message || 'Failed to send email' }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

@@ -1,4 +1,3 @@
-
 -- Team invitations table
 CREATE TABLE public.team_invitations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -6,7 +5,7 @@ CREATE TABLE public.team_invitations (
   role text NOT NULL DEFAULT 'user',
   invited_by uuid NOT NULL,
   status text NOT NULL DEFAULT 'pending',
-  token text NOT NULL DEFAULT encode(gen_random_bytes(32), 'hex'),
+  token text NOT NULL DEFAULT replace(gen_random_uuid()::text, '-', ''),
   created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL DEFAULT (now() + interval '7 days')
 );
@@ -52,7 +51,7 @@ CREATE TABLE public.webhook_configs (
   url text NOT NULL,
   events text[] NOT NULL DEFAULT '{}',
   is_active boolean NOT NULL DEFAULT true,
-  secret text DEFAULT encode(gen_random_bytes(16), 'hex'),
+  secret text DEFAULT replace(gen_random_uuid()::text, '-', ''),
   last_triggered_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()

@@ -19,7 +19,7 @@ const SubAccountDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { subAccounts, isAgencyOwner, setActiveSubAccountId } = useSubAccount();
+  const { subAccounts, activeSubAccountId, isAgencyOwner, setActiveSubAccountId } = useSubAccount();
   const sub = subAccounts.find((s) => s.id === id);
 
   const [editName, setEditName] = useState("");
@@ -119,7 +119,7 @@ const SubAccountDetail = () => {
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="active">Active</SelectItem>
-                    <SelectItem value="paused">Paused</SelectItem>
+                    <SelectItem value="suspended">Suspended</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -171,62 +171,37 @@ const SubAccountDetail = () => {
           </CardContent>
         </Card>
 
-        {/* White-label Branding */}
-        <WhiteLabelSettings />
+        {/* White-label Branding (only shown when active sub-account matches this detail page) */}
+        {isAgencyOwner && activeSubAccountId === sub.id && <WhiteLabelSettings />}
       </div>
 
       <Dialog open={addMemberOpen} onOpenChange={setAddMemberOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Add Member</DialogTitle></DialogHeader>
-          <p className="text-xs text-muted-foreground">Enter the email address of the user to add.</p>
-          <Input placeholder="user@example.com" type="email" value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} />
+          <DialogHeader><DialogTitle>Invite Operator</DialogTitle></DialogHeader>
+          <p className="text-xs text-muted-foreground">Enter the operator email address to dispatch a single-use 72h invitation link locked to this sub-account.</p>
+          <Input placeholder="operator@example.com" type="email" value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} />
           <DialogFooter>
             <Button onClick={async () => {
               if (!memberEmail.trim() || !id) return;
-              // Look up user by email via profiles + auth
-              const { data: profileData, error: lookupError } = await supabase
-                .from("profiles")
-                .select("id")
-                .limit(100);
-              
-              if (lookupError || !profileData) {
-                toast.error("Failed to search users");
-                return;
-              }
-
-              // We need to find the user by email - use a different approach
-              // Since we can't query auth.users directly, search by the email in team_invitations
-              // or ask the edge function. For now, try to find via the provided email
-              // by checking if any profile matches. A practical approach: use supabase admin search
-              
-              // Try direct UUID if it looks like one, otherwise search by looking up via RPC or invite
               const emailVal = memberEmail.trim().toLowerCase();
-              
-              // Create an invitation instead of direct add
-              const { data: { session } } = await supabase.auth.getSession();
-              if (!session) { toast.error("Not authenticated"); return; }
-              
-              const { error: inviteError } = await supabase.from("team_invitations").insert({
-                email: emailVal,
-                invited_by: session.user.id,
-                role: "user",
+              const { data, error: inviteError } = await supabase.functions.invoke("create-invitation", {
+                body: {
+                  email: emailVal,
+                  role: "operator",
+                  agency_id: sub.agency_id,
+                  sub_account_id: id,
+                  host_domain: window.location.origin,
+                },
               });
-              
-              if (inviteError) {
-                // If invitation fails, try direct UUID approach as fallback
-                if (emailVal.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
-                  const { error } = await supabase.from("sub_account_members").insert({ sub_account_id: id, user_id: emailVal, role: "user" });
-                  if (error) toast.error("Failed to add member");
-                  else { toast.success("Member added"); setAddMemberOpen(false); setMemberEmail(""); refetchMembers(); }
-                } else {
-                  toast.error("User not found. Make sure they have an account.");
-                }
+              if (inviteError || data?.error) {
+                toast.error(data?.error || inviteError?.message || "Failed to send invitation");
               } else {
-                toast.success("Invitation sent! They'll be added when they accept.");
+                toast.success("Single-use operator invitation dispatched!");
                 setAddMemberOpen(false);
                 setMemberEmail("");
+                refetchMembers();
               }
-            }}>Invite</Button>
+            }}>Send Invite</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -16,6 +16,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { DialerMode } from "@/hooks/useAutoDialer";
+import { useSubAccount } from "@/hooks/useSubAccount";
+import { invokeRetellFunction } from "@/lib/retellClient";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
@@ -57,6 +59,7 @@ const MAX_CONCURRENT_CALLS = 20;
 
 const CallQueue = () => {
   const queryClient = useQueryClient();
+  const { activeSubAccountId, agency } = useSubAccount();
   const { visible: visibleCols, setVisible: setVisibleCols, isVisible } = useColumnVisibility(QUEUE_COLUMNS);
 
   const [dialing, setDialing] = useState(false);
@@ -88,35 +91,47 @@ const CallQueue = () => {
 
   // Data
   const { data: leads } = useQuery({
-    queryKey: ["call-queue", showSkipped],
+    queryKey: ["call-queue", showSkipped, activeSubAccountId],
     queryFn: async () => {
       const statuses = showSkipped
         ? ["Waiting", "Skipped", "Failed"]
         : ["Waiting"];
-      const { data, error } = await supabase
+      let query = supabase
         .from("leads")
         .select("*")
         .in("status", statuses)
         .eq("consent", true)
         .order("created_at", { ascending: true });
+      if (activeSubAccountId) {
+        query = query.eq("sub_account_id", activeSubAccountId);
+      }
+      const { data, error } = await query;
       if (error) throw error;
       return data;
     },
   });
 
   const { data: dncNumbers } = useQuery({
-    queryKey: ["dnc-phones"],
+    queryKey: ["dnc-phones", activeSubAccountId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("dnc_numbers").select("phone");
+      let query = supabase.from("dnc_numbers").select("phone");
+      if (activeSubAccountId) {
+        query = query.eq("sub_account_id", activeSubAccountId);
+      }
+      const { data, error } = await query;
       if (error) throw error;
       return new Set((data || []).map((d) => d.phone.replace(/\D/g, "")));
     },
   });
 
   const { data: campaigns } = useQuery({
-    queryKey: ["campaigns-list"],
+    queryKey: ["campaigns-list", activeSubAccountId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("campaigns").select("id, name").order("name");
+      let query = supabase.from("campaigns").select("id, name").order("name");
+      if (activeSubAccountId) {
+        query = query.eq("sub_account_id", activeSubAccountId);
+      }
+      const { data, error } = await query;
       if (error) throw error;
       return data || [];
     },
@@ -220,17 +235,26 @@ const CallQueue = () => {
 
   const dialLead = async (lead: any) => {
     try {
-      const { data, error } = await supabase.functions.invoke("retell-call", {
-        body: {
+      const targetSubAccountId = activeSubAccountId || lead.sub_account_id || null;
+      const targetAgencyId = agency?.id || lead.agency_id || null;
+      const data = await invokeRetellFunction<{ call?: { call_id?: string | null } }>(
+        "retell-call",
+        {
           phone_number: lead.phone,
           metadata: { lead_id: lead.id, lead_name: `${lead.first_name} ${lead.last_name || ""}`.trim() },
         },
-      });
-      if (error || data?.error) throw new Error(data?.error || error?.message);
+        { agencyId: targetAgencyId, subAccountId: targetSubAccountId }
+      );
       const retellCallId = data?.call?.call_id || null;
       await supabase.from("calls").insert({
-        lead_id: lead.id, transcript: "", recording_url: "",
-        duration_seconds: 0, retell_call_id: retellCallId, call_status: "initiated",
+        lead_id: lead.id,
+        sub_account_id: targetSubAccountId,
+        agency_id: targetAgencyId,
+        transcript: "",
+        recording_url: "",
+        duration_seconds: 0,
+        retell_call_id: retellCallId,
+        call_status: "initiated",
       });
       await supabase.from("leads").update({ status: "Called" }).eq("id", lead.id);
       return { success: true, callId: retellCallId };
@@ -243,8 +267,14 @@ const CallQueue = () => {
 
   const cancelCall = async (callId: string) => {
     try {
-      await supabase.functions.invoke("retell-cancel-call", { body: { call_id: callId } });
-    } catch {}
+      await invokeRetellFunction(
+        "retell-cancel-call",
+        { call_id: callId },
+        { agencyId: agency?.id, subAccountId: activeSubAccountId }
+      );
+    } catch (err) {
+      console.warn("Failed to cancel surplus call:", err);
+    }
   };
 
   /* ─── Concurrency guard: wait until active calls < cap ─── */
@@ -254,9 +284,13 @@ const CallQueue = () => {
     const start = Date.now();
     while (Date.now() - start < maxWait) {
       if (abortRef.current) return false;
-      const { count } = await supabase
+      let query = supabase
         .from("active_calls")
         .select("id", { count: "exact", head: true });
+      if (activeSubAccountId) {
+        query = query.eq("sub_account_id", activeSubAccountId);
+      }
+      const { count } = await query;
       if ((count ?? 0) + needed <= MAX_CONCURRENT_CALLS) return true;
       await new Promise((r) => setTimeout(r, poll));
     }

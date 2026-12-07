@@ -6,10 +6,12 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Phone, PhoneCall, Loader2, ExternalLink } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { useSubAccount } from "@/hooks/useSubAccount";
+import { invokeRetellFunction } from "@/lib/retellClient";
 import { toast } from "sonner";
 
 const LiveCallTab = () => {
+  const { agency, activeSubAccountId } = useSubAccount();
   const [phoneNumber, setPhoneNumber] = useState("");
   const [calling, setCalling] = useState(false);
   const [callResult, setCallResult] = useState<any>(null);
@@ -22,11 +24,11 @@ const LiveCallTab = () => {
     setCalling(true);
     setCallResult(null);
     try {
-      const { data, error } = await supabase.functions.invoke("retell-call", {
-        body: { phone_number: phoneNumber },
-      });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(data.error);
+      const data = await invokeRetellFunction<{ call?: any }>(
+        "retell-call",
+        { phone_number: phoneNumber },
+        { agencyId: agency?.id, subAccountId: activeSubAccountId },
+      );
       setCallResult(data.call || data);
       toast.success("Call initiated");
     } catch (e: any) {

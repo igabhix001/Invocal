@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { useSubAccount } from "@/hooks/useSubAccount";
+import { invokeRetellFunction } from "@/lib/retellClient";
 import DashboardLayout from "@/components/DashboardLayout";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -68,16 +70,22 @@ const LeadDetail = () => {
     navigate("/");
   };
 
+  const { agency, activeSubAccountId } = useSubAccount();
+
   const handleCall = async () => {
     if (!lead?.phone) return;
     try {
-      const { data, error } = await supabase.functions.invoke("retell-call", {
-        body: { phone_number: lead.phone },
-      });
-      if (error) throw error;
+      await invokeRetellFunction(
+        "retell-call",
+        {
+          phone_number: lead.phone,
+          metadata: { lead_id: lead.id },
+        },
+        { agencyId: agency?.id, subAccountId: activeSubAccountId },
+      );
       toast.success("Call initiated!");
-    } catch {
-      toast.error("Failed to initiate call");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to initiate call");
     }
   };
 

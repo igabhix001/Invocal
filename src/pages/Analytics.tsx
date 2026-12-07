@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Phone, PhoneCall, PhoneOff, Users, ThumbsUp, UserCheck, TrendingUp, Voicemail,
+  Phone, PhoneCall, PhoneOff, Users, ThumbsUp, UserCheck, TrendingUp, Voicemail, AlertCircle
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -43,10 +43,13 @@ const Analytics = () => {
   const [leads, setLeads] = useState<any[]>([]);
   const [calls, setCalls] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isError, setIsError] = useState(false);
   const [range, setRange] = useState(30);
 
-  useEffect(() => {
+  const fetchData = () => {
     if (!user) return;
+    setLoading(true);
+    setIsError(false);
     Promise.all([
       supabase.from("leads").select("*"),
       supabase.from("calls").select("*"),
@@ -54,7 +57,15 @@ const Analytics = () => {
       setLeads(leadsRes.data || []);
       setCalls(callsRes.data || []);
       setLoading(false);
+    }).catch((err) => {
+      console.error(err);
+      setIsError(true);
+      setLoading(false);
     });
+  };
+
+  useEffect(() => {
+    fetchData();
   }, [user]);
 
   const filteredCalls = useMemo(() => {
@@ -141,6 +152,16 @@ const Analytics = () => {
       </DashboardLayout>
     );
   }
+
+  if (isError) return (
+    <DashboardLayout title="Analytics" subtitle="Call performance and conversion insights">
+      <div className="flex flex-col items-center justify-center p-12 gap-4">
+        <AlertCircle className="h-8 w-8 text-destructive" />
+        <p className="text-muted-foreground">Failed to load data. Please try again.</p>
+        <Button variant="outline" onClick={() => fetchData()}>Retry</Button>
+      </div>
+    </DashboardLayout>
+  );
 
   const statCards = [
     { label: "Total Leads", value: stats.total, icon: Users },

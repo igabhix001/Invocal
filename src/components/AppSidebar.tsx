@@ -19,10 +19,8 @@ import {
   Voicemail,
   PhoneCall,
   Radio,
-  
   List,
   Tag,
-  
   Ban,
   Star,
   Flame,
@@ -30,7 +28,6 @@ import {
   Mail,
   Calendar,
   Clock,
-  
   GitBranch,
   Zap,
   GraduationCap,
@@ -47,8 +44,10 @@ import {
   Wifi,
   Moon,
   Sun,
+  Palette,
+  ShieldAlert
 } from "lucide-react";
-import { NavLink } from "@/components/NavLink";
+import { NavLink } from "react-router-dom";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAuth } from "@/hooks/useAuth";
 import { useSubAccount } from "@/hooks/useSubAccount";
@@ -68,6 +67,22 @@ import {
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 
+const agencyNav = [
+  { title: "Agency Overview", url: "/agency", icon: Building2 },
+  { title: "Sub-Accounts / Clients", url: "/agency/accounts", icon: Users },
+  { title: "White-Label Brand", url: "/agency?tab=branding", icon: Palette },
+];
+
+const superAdminNav = [
+  { title: "Super Admin Platform", url: "/admin", icon: ShieldAlert },
+  { title: "Global User Directory", url: "/admin/team", icon: UserPlus },
+  { title: "Call Scripts", url: "/admin/scripts", icon: FileText },
+  { title: "Platform Integrations", url: "/admin/integrations", icon: Puzzle },
+  { title: "Roles & Permissions", url: "/admin/roles", icon: Lock },
+  { title: "Platform Billing", url: "/admin/billing", icon: CreditCard },
+  { title: "Platform Audit Log", url: "/admin/audit-log", icon: ScrollText },
+];
+
 const coreOps = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Contacts", url: "/", icon: Users },
@@ -75,13 +90,8 @@ const coreOps = [
   { title: "Call History", url: "/call-history", icon: History },
   { title: "Call Queue", url: "/call-queue", icon: PhoneCall },
   { title: "Active Calls", url: "/active-calls", icon: Radio },
-  { title: "Call Scripts", url: "/admin/scripts", icon: FileText },
   { title: "Voicemail Drops", url: "/voicemail-drops", icon: Voicemail },
-  { title: "Voicemail Inbox", url: "/voicemail-inbox", icon: Mic },
-  { title: "Missed Calls", url: "/missed-calls", icon: PhoneForwarded },
   { title: "Warm Transfer", url: "/warm-transfer", icon: PhoneForwarded },
-  { title: "Ring Groups", url: "/ring-groups", icon: CircleDot },
-  { title: "Agent Status", url: "/agent-availability", icon: Wifi },
 ];
 
 const leadMgmt = [
@@ -111,90 +121,72 @@ const reportingNav = [
   { title: "Conversions", url: "/conversions", icon: Target },
 ];
 
-const adminNav = [
-  { title: "Admin", url: "/admin", icon: Shield },
-  { title: "Team Members", url: "/admin/team", icon: UserPlus },
-  { title: "Roles & Permissions", url: "/admin/roles", icon: Lock },
-  { title: "Training", url: "/training", icon: GraduationCap },
-  { title: "Integrations", url: "/admin/integrations", icon: Puzzle },
-  { title: "Billing", url: "/admin/billing", icon: CreditCard },
-  { title: "Settings", url: "/settings", icon: Settings },
-  { title: "Audit Log", url: "/admin/audit-log", icon: ScrollText },
-];
-
-const agencyNav = [
-  { title: "Agency Overview", url: "/agency", icon: Building2 },
-  { title: "Sub-Accounts", url: "/agency/accounts", icon: Users },
-];
-
 type NavSection = { label: string; items: typeof coreOps };
 
-export function AppSidebar() {
+export function AppSidebar({ context = "workspace" }: { context?: "workspace" | "agency" | "admin" }) {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const { isAdmin } = useAdmin();
   const { signOut } = useAuth();
-  const { agency, isAgencyOwner } = useSubAccount();
   const { logoUrl, logoDarkUrl, brandName } = useBranding();
-  const { theme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const currentLogo = theme === "dark" ? logoDarkUrl : logoUrl;
+
+  const isSuperAdminView = context === "admin";
+  const isAgencyView = context === "agency";
 
   const sections: NavSection[] = [];
 
-  if (agency && isAgencyOwner) {
-    sections.push({ label: "Agency", items: agencyNav });
-  }
-
-  const ThemeToggle = ({ collapsed }: { collapsed: boolean }) => {
-    const { theme, setTheme } = useTheme();
-    const isDark = theme === "dark";
-    return (
-      <Button
-        variant="ghost"
-        size={collapsed ? "icon" : "sm"}
-        className={`w-full ${collapsed ? "" : "justify-start"} text-muted-foreground hover:text-foreground`}
-        onClick={() => setTheme(isDark ? "light" : "dark")}
-      >
-        {isDark ? <Sun className={`h-4 w-4 ${collapsed ? "" : "mr-2"}`} /> : <Moon className={`h-4 w-4 ${collapsed ? "" : "mr-2"}`} />}
-        {!collapsed && <span>{isDark ? "Light Mode" : "Dark Mode"}</span>}
-      </Button>
+  // Super Admin view ONLY shows super admin controls
+  if (isSuperAdminView && isAdmin) {
+    sections.push({ label: "Super Admin Control", items: superAdminNav });
+  } 
+  // Agency view ONLY shows agency management
+  else if (isAgencyView) {
+    sections.push({ label: "Agency & Workspaces", items: agencyNav });
+  } 
+  // Default workspace view shows everything else
+  else {
+    sections.push(
+      { label: "Core Operations", items: coreOps },
+      { label: "Lead Management", items: leadMgmt },
+      { label: "Communication & AI", items: commAi },
+      { label: "Reporting", items: reportingNav }
     );
-  };
-
-  sections.push(
-    { label: "Core Operations", items: coreOps },
-    { label: "Lead Management", items: leadMgmt },
-    { label: "Communication & AI", items: commAi },
-    { label: "Reporting", items: reportingNav },
-  );
-
-  if (isAdmin) {
-    sections.push({ label: "Administration", items: adminNav });
   }
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" className="border-r border-border/80 bg-sidebar transition-all duration-200">
       <SidebarContent>
-        {/* Brand */}
-        <div className={`flex flex-col items-center justify-center px-4 pt-5 pb-2`}>
-          <img
-            src={currentLogo}
-            alt="Logo"
-            className={`object-contain rounded-lg ${collapsed ? "h-8 w-8" : "h-14 w-auto"}`}
-          />
-          {!collapsed && (
-            <span className="mt-1.5 text-sm font-semibold text-foreground truncate max-w-[180px]">
-              {brandName}
-            </span>
+        {/* Brand Header */}
+        <div className="flex flex-col items-center justify-center px-4 pt-4 pb-2 border-b border-border/40">
+          {currentLogo && !collapsed ? (
+            <img src={currentLogo} alt={brandName} className="h-8 w-auto object-contain" />
+          ) : collapsed ? (
+            <div className="h-8 w-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold text-sm">
+              VA
+            </div>
+          ) : (
+            <div className="flex flex-col items-start w-full px-1">
+              <h1 className="text-base font-bold bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 bg-clip-text text-transparent tracking-tight">
+                {brandName || "Voice Telecalling AI"}
+              </h1>
+              <p className="text-[10px] text-muted-foreground font-medium">
+                Enterprise Multi-Tenant AI Platform
+              </p>
+            </div>
           )}
         </div>
 
-        {/* Account Switcher */}
-        {agency && <AccountSwitcher collapsed={collapsed} />}
+        {/* Tenant / Account Switcher (Hidden in Super Admin view) */}
+        {!isSuperAdminView && <AccountSwitcher collapsed={collapsed} />}
 
+        {/* Navigation Sections */}
         {sections.map((section) => (
-          <SidebarGroup key={section.label}>
-            <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
+          <SidebarGroup key={section.label} className="py-1.5">
+            <SidebarGroupLabel className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider px-3">
+              {section.label}
+            </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {section.items.map((item) => (
@@ -203,10 +195,10 @@ export function AppSidebar() {
                       <NavLink
                         to={item.url}
                         end={item.url === "/"}
-                        className="hover:bg-muted/50"
-                        activeClassName="bg-muted text-primary font-medium"
+                        className="hover:bg-accent/60 transition-colors text-xs font-medium"
+                        activeClassName="bg-primary/10 text-primary font-semibold border-r-2 border-primary"
                       >
-                        <item.icon className="mr-2 h-4 w-4" />
+                        <item.icon className="mr-2 h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary transition-colors" />
                         {!collapsed && <span>{item.title}</span>}
                       </NavLink>
                     </SidebarMenuButton>
@@ -218,16 +210,24 @@ export function AppSidebar() {
         ))}
       </SidebarContent>
 
-      <SidebarFooter className="p-2 space-y-1">
-        <BrandedFooter collapsed={collapsed} className="pb-1" />
-        <ThemeToggle collapsed={collapsed} />
+      <SidebarFooter className="border-t border-border/40 p-3 space-y-2">
         <Button
           variant="ghost"
-          size={collapsed ? "icon" : "sm"}
-          className={`w-full ${collapsed ? "" : "justify-start"} text-muted-foreground hover:text-foreground`}
-          onClick={signOut}
+          size="sm"
+          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          className="w-full justify-start text-xs text-muted-foreground hover:text-foreground"
         >
-          <LogOut className={`h-4 w-4 ${collapsed ? "" : "mr-2"}`} />
+          {theme === "dark" ? <Sun className="mr-2 h-4 w-4 text-amber-500" /> : <Moon className="mr-2 h-4 w-4 text-indigo-500" />}
+          {!collapsed && <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>}
+        </Button>
+
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={signOut}
+          className="w-full justify-start text-xs text-muted-foreground hover:text-destructive"
+        >
+          <LogOut className="mr-2 h-4 w-4" />
           {!collapsed && <span>Sign Out</span>}
         </Button>
       </SidebarFooter>

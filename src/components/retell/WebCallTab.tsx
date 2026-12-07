@@ -4,11 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Phone, PhoneOff, Loader2, Mic, MicOff } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { useSubAccount } from "@/hooks/useSubAccount";
+import { invokeRetellFunction } from "@/lib/retellClient";
 import { toast } from "sonner";
 import { RetellWebClient } from "retell-client-js-sdk";
 
 const WebCallTab = () => {
+  const { agency, activeSubAccountId } = useSubAccount();
   const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "ended">("idle");
   const [transcript, setTranscript] = useState<Array<{ role: string; content: string }>>([]);
   const [muted, setMuted] = useState(false);
@@ -19,12 +21,14 @@ const WebCallTab = () => {
     setTranscript([]);
 
     try {
-      const { data, error } = await supabase.functions.invoke("retell-web-call", {
-        body: { metadata: { source: "web-dashboard" } },
-      });
+      const data = await invokeRetellFunction<{ access_token?: string }>(
+        "retell-web-call",
+        { metadata: { source: "web-dashboard" } },
+        { agencyId: agency?.id, subAccountId: activeSubAccountId },
+      );
 
-      if (error || !data?.access_token) {
-        throw new Error(data?.error || error?.message || "Failed to create web call");
+      if (!data?.access_token) {
+        throw new Error("Failed to create web call");
       }
 
       const client = new RetellWebClient();
@@ -55,7 +59,7 @@ const WebCallTab = () => {
       toast.error(e.message);
       setStatus("idle");
     }
-  }, []);
+  }, [agency?.id, activeSubAccountId]);
 
   const endCall = useCallback(() => {
     clientRef.current?.stopCall();

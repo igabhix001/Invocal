@@ -1,47 +1,70 @@
-import React from "react";
+import React, { Component, ErrorInfo, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 
 interface Props {
-  children: React.ReactNode;
+  children?: ReactNode;
+  fallback?: ReactNode;
 }
 
 interface State {
   hasError: boolean;
-  error?: Error;
+  error: Error | null;
 }
 
-export class ErrorBoundary extends React.Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    this.state = { hasError: false };
-  }
+export class ErrorBoundary extends Component<Props, State> {
+  public state: State = {
+    hasError: false,
+    error: null,
+  };
 
-  static getDerivedStateFromError(error: Error): State {
+  public static getDerivedStateFromError(error: Error): State {
     return { hasError: true, error };
   }
 
-  componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error("ErrorBoundary caught:", error, info);
+  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error("Uncaught error:", error, errorInfo);
   }
 
-  render() {
+  public render() {
     if (this.state.hasError) {
+      if (this.props.fallback) {
+        return this.props.fallback;
+      }
+      
+      const isDev = (typeof process !== "undefined" && process.env && process.env.NODE_ENV === "development") ||
+                    import.meta.env.DEV;
+
       return (
-        <div className="min-h-screen bg-background flex items-center justify-center p-4">
-          <div className="max-w-md text-center space-y-4">
-            <AlertTriangle className="h-12 w-12 text-destructive mx-auto" />
-            <h2 className="text-xl font-bold">Something went wrong</h2>
-            <p className="text-muted-foreground text-sm">
-              {this.state.error?.message || "An unexpected error occurred."}
-            </p>
-            <Button onClick={() => { this.setState({ hasError: false }); window.location.reload(); }}>
-              Reload Page
-            </Button>
-          </div>
+        <div className="flex flex-col items-center justify-center p-12 gap-4 min-h-[400px]">
+          <AlertCircle className="h-10 w-10 text-destructive" />
+          <h2 className="text-xl font-semibold">Something went wrong</h2>
+          <p className="text-muted-foreground">We encountered an unexpected error.</p>
+          {isDev && this.state.error && (
+            <pre className="text-xs bg-muted p-4 rounded-md max-w-2xl overflow-auto text-left w-full">
+              {this.state.error.message}
+            </pre>
+          )}
+          <Button variant="outline" onClick={() => window.location.reload()}>
+            Try Again
+          </Button>
         </div>
       );
     }
+
     return this.props.children;
   }
+}
+
+export function withErrorBoundary<P extends object>(
+  Component: React.ComponentType<P>,
+  fallback?: ReactNode
+) {
+  return function WithErrorBoundary(props: P) {
+    return (
+      <ErrorBoundary fallback={fallback}>
+        <Component {...props} />
+      </ErrorBoundary>
+    );
+  };
 }

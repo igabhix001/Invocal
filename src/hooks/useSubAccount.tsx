@@ -2,18 +2,31 @@ import { createContext, useContext, useState, useEffect, useCallback, ReactNode 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 
-type Agency = {
+export type Agency = {
   id: string;
   name: string;
   logo_url: string | null;
+  favicon_url?: string | null;
+  primary_color?: string | null;
+  secondary_color?: string | null;
+  support_email?: string | null;
+  subdomain?: string | null;
+  custom_domain?: string | null;
+  status?: string;
+  deleted_at?: string | null;
+  retell_api_key_encrypted?: string | null;
+  stripe_customer_id?: string | null;
+  stripe_subscription_id?: string | null;
+  stripe_subscription_status?: string | null;
   owner_user_id: string;
 };
 
-type SubAccount = {
+export type SubAccount = {
   id: string;
   agency_id: string;
   name: string;
   status: string;
+  deleted_at?: string | null;
   settings: Record<string, any>;
   created_at: string;
 };
@@ -25,6 +38,8 @@ type SubAccountContextType = {
   activeSubAccount: SubAccount | null;
   setActiveSubAccountId: (id: string | null) => void;
   isAgencyOwner: boolean;
+  isTenantSuspended: boolean;
+  tenantSuspensionReason: string | null;
   loading: boolean;
   refreshSubAccounts: () => Promise<void>;
   createSubAccount: (name: string) => Promise<SubAccount | null>;
@@ -38,6 +53,8 @@ const SubAccountContext = createContext<SubAccountContextType>({
   activeSubAccount: null,
   setActiveSubAccountId: () => {},
   isAgencyOwner: false,
+  isTenantSuspended: false,
+  tenantSuspensionReason: null,
   loading: true,
   refreshSubAccounts: async () => {},
   createSubAccount: async () => null,
@@ -50,15 +67,29 @@ export const SubAccountProvider = ({ children }: { children: ReactNode }) => {
   const { user } = useAuth();
   const [agency, setAgency] = useState<Agency | null>(null);
   const [subAccounts, setSubAccounts] = useState<SubAccount[]>([]);
-  const [activeSubAccountId, setActiveSubAccountId] = useState<string | null>(null);
+  const [activeSubAccountId, setActiveSubAccountIdState] = useState<string | null>(
+    () => localStorage.getItem("activeSubAccountId")
+  );
   const [loading, setLoading] = useState(true);
 
-  const isAgencyOwner = !!agency && agency.owner_user_id === user?.id;
+  const setActiveSubAccountId = useCallback((id: string | null) => {
+    setActiveSubAccountIdState(id);
+    if (id) localStorage.setItem("activeSubAccountId", id);
+    else localStorage.removeItem("activeSubAccountId");
+  }, []);
+
+  const isAgencyOwner = !!agency && !!user && agency.owner_user_id === user.id;
 
   const refreshSubAccounts = useCallback(async () => {
-    if (!user) return;
+    if (!user) {
+      setAgency(null);
+      setSubAccounts([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
     try {
-      // Check if user owns an agency
       const { data: agencyData } = await supabase
         .from("agencies")
         .select("*")
@@ -71,13 +102,20 @@ export const SubAccountProvider = ({ children }: { children: ReactNode }) => {
           .from("sub_accounts")
           .select("*")
           .eq("agency_id", agencyData.id)
+          .neq("status", "soft_deleted")
           .order("created_at");
-        setSubAccounts((subs || []) as SubAccount[]);
-        if (!activeSubAccountId && subs && subs.length > 0) {
-          setActiveSubAccountId(subs[0].id);
+
+        const loadedSubs = (subs || []) as SubAccount[];
+        setSubAccounts(loadedSubs);
+
+        const storedId = localStorage.getItem("activeSubAccountId");
+        const isValidStored = storedId && loadedSubs.some((s) => s.id === storedId);
+        if (storedId && !isValidStored) {
+          setActiveSubAccountId(loadedSubs[0]?.id || null);
+        } else if (!storedId && loadedSubs.length > 0) {
+          setActiveSubAccountId(loadedSubs[0].id);
         }
       } else {
-        // Check if user is a member of any sub-account
         const { data: memberships } = await supabase
           .from("sub_account_members")
           .select("sub_account_id")
@@ -90,22 +128,32 @@ export const SubAccountProvider = ({ children }: { children: ReactNode }) => {
             .select("*")
             .in("id", subIds)
             .order("created_at");
-          setSubAccounts((subs || []) as SubAccount[]);
-          if (!activeSubAccountId && subs && subs.length > 0) {
-            setActiveSubAccountId(subs[0].id);
+
+          const loadedSubs = (subs || []) as SubAccount[];
+          setSubAccounts(loadedSubs);
+
+          const activeSubs = loadedSubs.filter((s) => s.status === "active" && !s.deleted_at);
+          const storedId = localStorage.getItem("activeSubAccountId");
+          const isValidStored = storedId && activeSubs.some((s) => s.id === storedId);
+
+          if (storedId && !isValidStored) {
+            setActiveSubAccountId(activeSubs[0]?.id || loadedSubs[0]?.id || null);
+          } else if (!storedId && loadedSubs.length > 0) {
+            setActiveSubAccountId(activeSubs[0]?.id || loadedSubs[0].id);
           }
-          // Get the agency
-          if (subs && subs.length > 0) {
+
+          if (loadedSubs.length > 0) {
             const { data: ag } = await supabase
               .from("agencies")
               .select("*")
-              .eq("id", subs[0].agency_id)
+              .eq("id", loadedSubs[0].agency_id)
               .maybeSingle();
-            setAgency(ag as Agency | null);
+            setAgency((ag as Agency | null) || null);
           }
         } else {
           setAgency(null);
           setSubAccounts([]);
+          setActiveSubAccountId(null);
         }
       }
     } catch (err) {
@@ -113,13 +161,31 @@ export const SubAccountProvider = ({ children }: { children: ReactNode }) => {
     } finally {
       setLoading(false);
     }
-  }, [user, activeSubAccountId]);
+  }, [user, setActiveSubAccountId]);
 
   useEffect(() => {
     refreshSubAccounts();
-  }, [user]);
+  }, [refreshSubAccounts]);
 
   const activeSubAccount = subAccounts.find((s) => s.id === activeSubAccountId) || null;
+
+  // Suspension / soft-delete detection (locks logins/routes for suspended agencies & operators)
+  let isTenantSuspended = false;
+  let tenantSuspensionReason: string | null = null;
+
+  if (agency && (agency.status === "suspended" || agency.status === "soft_deleted" || !!agency.deleted_at)) {
+    isTenantSuspended = true;
+    tenantSuspensionReason =
+      agency.status === "soft_deleted" || agency.deleted_at
+        ? `The agency "${agency.name}" has been deactivated and scheduled for deletion.`
+        : `The agency "${agency.name}" has been suspended by the platform administrator.`;
+  } else if (!isAgencyOwner && subAccounts.length > 0) {
+    const hasAnyActiveSub = subAccounts.some((s) => s.status === "active" && !s.deleted_at);
+    if (!hasAnyActiveSub) {
+      isTenantSuspended = true;
+      tenantSuspensionReason = "Your sub-account workspace has been suspended or deactivated by your agency administrator.";
+    }
+  }
 
   const createAgency = useCallback(
     async (name: string) => {
@@ -139,7 +205,7 @@ export const SubAccountProvider = ({ children }: { children: ReactNode }) => {
 
   const createSubAccount = useCallback(
     async (name: string) => {
-      if (!agency) return null;
+      if (!agency || !user) return null;
       const { data, error } = await supabase
         .from("sub_accounts")
         .insert({ name, agency_id: agency.id })
@@ -147,11 +213,15 @@ export const SubAccountProvider = ({ children }: { children: ReactNode }) => {
         .single();
       if (error) return null;
       const sa = data as SubAccount;
+      await supabase.from("sub_account_members").upsert(
+        { sub_account_id: sa.id, user_id: user.id, role: "admin" },
+        { onConflict: "sub_account_id,user_id", ignoreDuplicates: true }
+      );
       setSubAccounts((prev) => [...prev, sa]);
       if (!activeSubAccountId) setActiveSubAccountId(sa.id);
       return sa;
     },
-    [agency, activeSubAccountId]
+    [agency, activeSubAccountId, user, setActiveSubAccountId]
   );
 
   return (
@@ -163,6 +233,8 @@ export const SubAccountProvider = ({ children }: { children: ReactNode }) => {
         activeSubAccount,
         setActiveSubAccountId,
         isAgencyOwner,
+        isTenantSuspended,
+        tenantSuspensionReason,
         loading,
         refreshSubAccounts,
         createSubAccount,

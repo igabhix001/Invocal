@@ -2,11 +2,18 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
-import { Phone, Users, TrendingUp, Clock, Activity, CheckCircle, Zap, Upload, Plus, FileText } from "lucide-react";
+import { Phone, Users, TrendingUp, Clock, Activity, CheckCircle, Zap, Upload, Plus, FileText, AlertCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { KpiSkeleton, ChartSkeleton, TableSkeleton } from "@/components/DashboardSkeleton";
 import { supabase } from "@/integrations/supabase/client";
-import { format, subDays, isToday, startOfDay, endOfDay } from "date-fns";
+import { format, subDays, isToday } from "date-fns";
+
+// Safely parse a date string — returns null if the input is missing or invalid
+const safeDate = (s: string | null | undefined): Date | null => {
+  if (!s) return null;
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? null : d;
+};
 import { useNavigate } from "react-router-dom";
 import { useSubAccount } from "@/hooks/useSubAccount";
 
@@ -16,7 +23,7 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const { activeSubAccountId } = useSubAccount();
 
-  const { data: leads } = useQuery({
+  const { data: leads, isError: isLeadsError, refetch: refetchLeads } = useQuery({
     queryKey: ["dashboard-leads", activeSubAccountId],
     queryFn: async () => {
       let q = supabase.from("leads").select("*");
@@ -54,7 +61,7 @@ const Dashboard = () => {
   });
 
   const { data: activeCalls } = useQuery({
-    queryKey: ["dashboard-active-calls"],
+    queryKey: ["dashboard-active-calls", activeSubAccountId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("active_calls")
@@ -67,45 +74,53 @@ const Dashboard = () => {
   });
 
   const { data: followUpLeads } = useQuery({
-    queryKey: ["dashboard-followups"],
+    queryKey: ["dashboard-followups", activeSubAccountId],
     queryFn: async () => {
       const todayStr = format(new Date(), "yyyy-MM-dd");
-      const { data, error } = await supabase
+      let q = supabase
         .from("leads")
         .select("id, first_name, last_name, phone, follow_up, status")
         .gte("follow_up", todayStr)
         .lte("follow_up", todayStr + "T23:59:59")
         .limit(8);
+      if (activeSubAccountId) q = q.eq("sub_account_id", activeSubAccountId);
+      const { data, error } = await q;
       if (error) throw error;
       return data;
     },
   });
 
   const { data: campaigns } = useQuery({
-    queryKey: ["dashboard-campaigns"],
+    queryKey: ["dashboard-campaigns", activeSubAccountId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let q = supabase
         .from("campaigns")
         .select("id, name, status")
         .in("status", ["Active", "Running", "Scheduled"]);
+      if (activeSubAccountId) q = q.eq("sub_account_id", activeSubAccountId);
+      const { data, error } = await q;
       if (error) throw error;
       return data;
     },
   });
 
   const { data: campaignLeads } = useQuery({
-    queryKey: ["dashboard-campaign-leads"],
+    queryKey: ["dashboard-campaign-leads", activeSubAccountId, campaigns?.length],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("campaign_leads")
-        .select("campaign_id, called, converted");
+      const campaignIds = (campaigns || []).map((c) => c.id);
+      if (activeSubAccountId && campaignIds.length === 0) return [];
+      let q = supabase.from("campaign_leads").select("campaign_id, called, converted");
+      if (activeSubAccountId && campaignIds.length > 0) {
+        q = q.in("campaign_id", campaignIds);
+      }
+      const { data, error } = await q;
       if (error) throw error;
       return data;
     },
   });
 
   // KPI calculations
-  const todayCalls = calls?.filter((c) => isToday(new Date(c.created_at))) || [];
+  const todayCalls = calls?.filter((c) => { const d = safeDate(c.created_at); return d ? isToday(d) : false; }) || [];
   const totalCallsToday = todayCalls.length;
   const activeLeads = leads?.length || 0;
   const avgDuration = calls?.length
@@ -133,7 +148,8 @@ const Dashboard = () => {
   const callVolume = Array.from({ length: 7 }, (_, i) => {
     const day = subDays(new Date(), 6 - i);
     const dayStr = format(day, "EEE");
-    const count = calls?.filter((c) => format(new Date(c.created_at), "yyyy-MM-dd") === format(day, "yyyy-MM-dd")).length || 0;
+    const dayKey = format(day, "yyyy-MM-dd");
+    const count = calls?.filter((c) => { const d = safeDate(c.created_at); return d ? format(d, "yyyy-MM-dd") === dayKey : false; }).length || 0;
     return { day: dayStr, calls: count };
   });
 
@@ -153,9 +169,8 @@ const Dashboard = () => {
   // Sentiment trend (last 7 days)
   const sentimentTrend = Array.from({ length: 7 }, (_, i) => {
     const day = subDays(new Date(), 6 - i);
-    const dayCalls = calls?.filter(
-      (c) => format(new Date(c.created_at), "yyyy-MM-dd") === format(day, "yyyy-MM-dd") && c.sentiment_score != null
-    ) || [];
+    const dayKey2 = format(day, "yyyy-MM-dd");
+    const dayCalls = calls?.filter((c) => { const d = safeDate(c.created_at); return d ? format(d, "yyyy-MM-dd") === dayKey2 && c.sentiment_score != null : false; }) || [];
     const avg = dayCalls.length > 0
       ? Math.round(dayCalls.reduce((s, c) => s + (c.sentiment_score || 0), 0) / dayCalls.length)
       : null;
@@ -177,12 +192,23 @@ const Dashboard = () => {
 
   const quickActions = [
     { label: "Start Dialer", icon: Phone, path: "/call-queue" },
-    { label: "Import Contacts", icon: Upload, path: "/contacts" },
+    { label: "Import Contacts", icon: Upload, path: "/" },
     { label: "New Campaign", icon: Plus, path: "/campaigns" },
     { label: "View Reports", icon: FileText, path: "/reports" },
   ];
 
   const isLoading = !leads && !calls;
+  const isError = isLeadsError;
+
+  if (isError) return (
+    <DashboardLayout title="Dashboard" subtitle="Overview of your performance">
+      <div className="flex flex-col items-center justify-center p-12 gap-4">
+        <AlertCircle className="h-8 w-8 text-destructive" />
+        <p className="text-muted-foreground">Failed to load data. Please try again.</p>
+        <Button variant="outline" onClick={() => refetchLeads()}>Retry</Button>
+      </div>
+    </DashboardLayout>
+  );
 
   return (
     <DashboardLayout title="Dashboard" subtitle="Overview of your performance">
@@ -329,7 +355,7 @@ const Dashboard = () => {
               <div className="space-y-3">
                 {recentCalls.map((c: any) => (
                   <div key={c.id} className="flex gap-3 text-sm">
-                    <span className="text-muted-foreground text-xs whitespace-nowrap w-24 shrink-0">{format(new Date(c.created_at), "MMM d, h:mm a")}</span>
+                    <span className="text-muted-foreground text-xs whitespace-nowrap w-24 shrink-0">{safeDate(c.created_at) ? format(safeDate(c.created_at)!, "MMM d, h:mm a") : "—"}</span>
                     <span className="text-foreground">Call with {c.leads?.first_name} {c.leads?.last_name} — {c.detected_intent || "Unknown"} ({c.duration_seconds || 0}s)</span>
                   </div>
                 ))}

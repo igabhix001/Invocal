@@ -278,7 +278,9 @@ const ActiveCalls = () => {
         const audio = new Audio("data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdG+Jk5WHbGB3cYqWl4Fxam6Bj5SMeW5zgIuTjXx0eIGKkIh9dniAiY+LfXZ4gImPi312eICJj4t9dniAiY+LfXZ4gImPi312eA==");
         audio.volume = 0.3;
         audio.play().catch(() => {});
-      } catch {}
+      } catch (audioErr) {
+        console.debug("Audio alert skipped:", audioErr);
+      }
     }
     prevCallCountRef.current = calls.length;
   }, [activeCalls, notificationsEnabled]);
@@ -316,12 +318,16 @@ const ActiveCalls = () => {
               }
             }
           }
-        } catch {}
+        } catch (parseErr) {
+          console.debug("Invalid WebSocket transcript frame:", parseErr);
+        }
       };
 
       ws.onerror = () => {};
       ws.onclose = () => { wsRef.current = null; };
-    } catch {}
+    } catch (wsErr) {
+      console.warn("Live transcript WebSocket error:", wsErr);
+    }
 
     return () => {
       wsRef.current?.close();

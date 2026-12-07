@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { resolveTenantFromDomain, getEdgeFunctionBaseUrl } from "@/lib/tenantResolver";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,14 +47,19 @@ const BookingPage = () => {
           .eq("user_id", userId)
           .limit(1);
         if (members && members.length > 0) {
-          const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-          const res = await fetch(
-            `https://${projectId}.supabase.co/functions/v1/get-branding?account_id=${members[0].sub_account_id}`
-          );
-          const data = await res.json();
-          if (data && !data.error) setBranding(data);
+          const tenant = await resolveTenantFromDomain(members[0].sub_account_id);
+          if (tenant) {
+            setBranding({
+              brand_name: tenant.brandName,
+              logo_url: tenant.logoUrl,
+              accent_color: tenant.primaryColor,
+              support_email: tenant.supportEmail,
+            });
+          }
         }
-      } catch {}
+      } catch (brandErr) {
+        console.debug("Booking branding lookup skipped:", brandErr);
+      }
     };
     fetchBranding();
   }, [userId]);
@@ -100,25 +106,35 @@ const BookingPage = () => {
 
     setBooking(true);
     try {
-      // First create or find the lead
-      const { data: leadData, error: leadErr } = await supabase
-        .from("leads")
-        .insert({
-          first_name: name.split(" ")[0] || name,
-          last_name: name.split(" ").slice(1).join(" ") || "",
-          phone: phone,
-          user_id: userId,
-          status: "Waiting",
-          reason: "Booked appointment via booking page",
-        })
-        .select("id")
-        .single();
+      // Create or resolve lead via Edge Function (works safely for unauthenticated public visitors under strict RLS)
+      let resolvedLeadId: string | undefined;
+      const fnBase = getEdgeFunctionBaseUrl();
+      if (fnBase) {
+        const leadRes = await fetch(`${fnBase}/create-lead`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "",
+          },
+          body: JSON.stringify({
+            firstName: name.split(" ")[0] || name,
+            lastName: name.split(" ").slice(1).join(" ") || "",
+            phone,
+            userId,
+            status: "Waiting",
+            source: "booking_page",
+            reason: "Booked appointment via booking page",
+          }),
+        });
+        const leadJson = await leadRes.json().catch(() => ({}));
+        resolvedLeadId = leadJson?.lead?.id || leadJson?.leadId || undefined;
+      }
 
       // Book the appointment
       const { data, error: bookErr } = await supabase.functions.invoke("book-appointment", {
         body: {
           user_id: userId,
-          lead_id: leadData?.id || undefined,
+          lead_id: resolvedLeadId,
           date: selectedDate,
           start_time: selectedSlot.start,
           title: `Appointment with ${name}`,

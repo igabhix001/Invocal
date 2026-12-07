@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import {
   CommandDialog,
   CommandEmpty,
@@ -8,12 +8,16 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
+import { useAdmin } from "@/hooks/useAdmin";
+import { useSubAccount } from "@/hooks/useSubAccount";
 import {
   LayoutDashboard, Users, History, Megaphone, PhoneCall, Settings,
   BarChart3, Bot, FileText, Radio, Mail, Calendar, MessageSquare,
+  Building2, ShieldAlert, CreditCard, ScrollText, UserPlus,
 } from "lucide-react";
 
-const routes = [
+const workspaceRoutes = [
   { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
   { label: "Contacts", path: "/", icon: Users },
   { label: "Call History", path: "/call-history", icon: History },
@@ -21,17 +25,42 @@ const routes = [
   { label: "Call Queue", path: "/call-queue", icon: PhoneCall },
   { label: "Active Calls", path: "/active-calls", icon: Radio },
   { label: "Analytics", path: "/analytics", icon: BarChart3 },
-  { label: "AI Agents", path: "/ai-agents", icon: Bot },
-  { label: "Call Scripts", path: "/admin/scripts", icon: FileText },
+  { label: "AI Voice Agent", path: "/retell", icon: Bot },
   { label: "Email Templates", path: "/email-templates", icon: Mail },
   { label: "SMS Texting", path: "/sms", icon: MessageSquare },
   { label: "Calendar", path: "/calendar", icon: Calendar },
   { label: "Settings", path: "/settings", icon: Settings },
+  { label: "Organization Settings", path: "/organization-settings", icon: Settings },
+];
+
+const agencyRoutes = [
+  { label: "Agency Overview", path: "/agency", icon: Building2 },
+  { label: "Sub-Accounts / Clients", path: "/agency/accounts", icon: Users },
+];
+
+const adminRoutes = [
+  { label: "Super Admin Platform", path: "/admin", icon: ShieldAlert },
+  { label: "Global User Directory", path: "/admin/team", icon: UserPlus },
+  { label: "Call Scripts", path: "/admin/scripts", icon: FileText },
+  { label: "Platform Billing", path: "/admin/billing", icon: CreditCard },
+  { label: "Platform Audit Log", path: "/admin/audit-log", icon: ScrollText },
 ];
 
 const CommandPalette = () => {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { isAdmin } = useAdmin();
+  const { isAgencyOwner, activeSubAccountId } = useSubAccount();
+
+  const routes = useMemo(() => {
+    if (!user) return [];
+    if (isAdmin) return adminRoutes;
+    if (isAgencyOwner) {
+      return activeSubAccountId ? [...agencyRoutes, ...workspaceRoutes] : agencyRoutes;
+    }
+    return workspaceRoutes;
+  }, [user, isAdmin, isAgencyOwner, activeSubAccountId]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -51,6 +80,8 @@ const CommandPalette = () => {
     },
     [navigate]
   );
+
+  if (!user) return null;
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>

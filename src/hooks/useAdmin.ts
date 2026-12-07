@@ -15,13 +15,24 @@ export const useAdmin = () => {
     }
 
     const checkAdmin = async () => {
-      const { data, error } = await supabase.rpc("has_role", {
-        _user_id: user.id,
-        _role: "admin",
-      });
+      try {
+        const { data, error } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", user.id);
 
-      setIsAdmin(!!data && !error);
-      setLoading(false);
+        if (!error && data) {
+          const roles = data.map((r: any) => String(r.role).toLowerCase());
+          const isSuperOrAdmin = roles.includes("admin") || roles.includes("super_admin");
+          setIsAdmin(isSuperOrAdmin);
+        } else {
+          setIsAdmin(false);
+        }
+      } catch (e) {
+        setIsAdmin(false);
+      } finally {
+        setLoading(false);
+      }
     };
 
     checkAdmin();
